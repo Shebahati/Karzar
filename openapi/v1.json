@@ -3183,386 +3183,6 @@
         }
       }
     },
-    "/api/v1/admin/brand-bulk-pricing/preview": {
-      "post": {
-        "tags": [
-          "Admin — Brand Bulk Pricing"
-        ],
-        "summary": "Preview brand bulk base_price changes",
-        "operationId": "preview_brand_bulk_pricing_api_v1_admin_brand_bulk_pricing_preview_post",
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "karzar_access",
-            "in": "cookie",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Karzar Access"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BrandBulkPricingAdjustRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrandBulkPricingPreviewResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/admin/brand-bulk-pricing/confirm": {
-      "post": {
-        "tags": [
-          "Admin — Brand Bulk Pricing"
-        ],
-        "summary": "Confirm and persist a bulk pricing operation",
-        "operationId": "confirm_brand_bulk_pricing_api_v1_admin_brand_bulk_pricing_confirm_post",
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "karzar_access",
-            "in": "cookie",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Karzar Access"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BrandBulkPricingConfirmRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrandBulkPricingOperationDetail"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/admin/brand-bulk-pricing/operations/{operation_id}/apply": {
-      "post": {
-        "tags": [
-          "Admin — Brand Bulk Pricing"
-        ],
-        "summary": "Apply a confirmed bulk pricing operation (step-up required)",
-        "operationId": "apply_brand_bulk_pricing_api_v1_admin_brand_bulk_pricing_operations__operation_id__apply_post",
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "operation_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Operation Id"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Idempotency-Key"
-            }
-          },
-          {
-            "name": "X-Step-Up-Token",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Step-Up-Token"
-            }
-          },
-          {
-            "name": "karzar_access",
-            "in": "cookie",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Karzar Access"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrandBulkPricingApplyResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/admin/brand-bulk-pricing/operations": {
-      "get": {
-        "tags": [
-          "Admin — Brand Bulk Pricing"
-        ],
-        "summary": "List bulk pricing operation history",
-        "operationId": "list_brand_bulk_pricing_operations_api_v1_admin_brand_bulk_pricing_operations_get",
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "skip",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "default": 0,
-              "title": "Skip"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 100,
-              "minimum": 1,
-              "default": 50,
-              "title": "Limit"
-            }
-          },
-          {
-            "name": "brand_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer",
-                  "minimum": 1
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Brand Id"
-            }
-          },
-          {
-            "name": "karzar_access",
-            "in": "cookie",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Karzar Access"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrandBulkPricingOperationListResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/admin/brand-bulk-pricing/operations/{operation_id}": {
-      "get": {
-        "tags": [
-          "Admin — Brand Bulk Pricing"
-        ],
-        "summary": "Get bulk pricing operation detail",
-        "operationId": "get_brand_bulk_pricing_operation_api_v1_admin_brand_bulk_pricing_operations__operation_id__get",
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "operation_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Operation Id"
-            }
-          },
-          {
-            "name": "karzar_access",
-            "in": "cookie",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Karzar Access"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrandBulkPricingOperationDetail"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/cart": {
       "get": {
         "tags": [
@@ -4040,6 +3660,94 @@
         }
       }
     },
+    "/api/v1/orders/reports/acquisition": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Acquisition channel report (admin)",
+        "operationId": "acquisition_report_api_v1_orders_reports_acquisition_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "from_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From Date"
+            }
+          },
+          {
+            "name": "to_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To Date"
+            }
+          },
+          {
+            "name": "karzar_access",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Karzar Access"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcquisitionReportResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/orders/track/{tracking_code}": {
       "get": {
         "tags": [
@@ -4257,6 +3965,22 @@
               "type": "string",
               "default": "newest",
               "title": "Sort"
+            }
+          },
+          {
+            "name": "acquisition_source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Acquisition Source"
             }
           },
           {
@@ -13439,6 +13163,207 @@
         ],
         "title": "AbandonedCartSummary"
       },
+      "AcquisitionCampaign": {
+        "properties": {
+          "utm_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Source"
+          },
+          "utm_medium": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Medium"
+          },
+          "utm_campaign": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utm Campaign"
+          }
+        },
+        "type": "object",
+        "title": "AcquisitionCampaign"
+      },
+      "AcquisitionCheckoutSnapshot": {
+        "properties": {
+          "first_touch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AcquisitionTouch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_non_direct_touch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AcquisitionTouch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "AcquisitionCheckoutSnapshot",
+        "description": "Untrusted client snapshot; re-validated server-side."
+      },
+      "AcquisitionReportResponse": {
+        "properties": {
+          "from_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Date"
+          },
+          "to_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Date"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/AcquisitionReportRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "title": "AcquisitionReportResponse"
+      },
+      "AcquisitionReportRow": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "source_label": {
+            "type": "string",
+            "title": "Source Label"
+          },
+          "order_count": {
+            "type": "integer",
+            "title": "Order Count"
+          },
+          "paid_order_count": {
+            "type": "integer",
+            "title": "Paid Order Count"
+          },
+          "paid_sales_toman": {
+            "type": "string",
+            "title": "Paid Sales Toman"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "source_label",
+          "order_count",
+          "paid_order_count",
+          "paid_sales_toman"
+        ],
+        "title": "AcquisitionReportRow"
+      },
+      "AcquisitionTouch": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "torob",
+              "emalls",
+              "instagram",
+              "google",
+              "direct",
+              "other",
+              "unknown"
+            ],
+            "title": "Source"
+          },
+          "source_subtype": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Subtype"
+          },
+          "method": {
+            "type": "string",
+            "title": "Method",
+            "default": "unknown"
+          },
+          "landing_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Landing Path"
+          },
+          "campaign": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AcquisitionCampaign"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "captured_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Captured At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "captured_at"
+        ],
+        "title": "AcquisitionTouch"
+      },
       "AdminUserListResponse": {
         "properties": {
           "data": {
@@ -14253,504 +14178,6 @@
           "name"
         ],
         "title": "BrandBrief"
-      },
-      "BrandBulkPricingAdjustRequest": {
-        "properties": {
-          "brand_id": {
-            "type": "integer",
-            "minimum": 1.0,
-            "title": "Brand Id"
-          },
-          "mode": {
-            "type": "string",
-            "const": "percent",
-            "title": "Mode"
-          },
-          "direction": {
-            "type": "string",
-            "enum": [
-              "increase",
-              "decrease"
-            ],
-            "title": "Direction"
-          },
-          "amount": {
-            "anyOf": [
-              {
-                "type": "number",
-                "exclusiveMinimum": 0.0
-              },
-              {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
-              }
-            ],
-            "title": "Amount"
-          }
-        },
-        "type": "object",
-        "required": [
-          "brand_id",
-          "mode",
-          "direction",
-          "amount"
-        ],
-        "title": "BrandBulkPricingAdjustRequest"
-      },
-      "BrandBulkPricingApplyResponse": {
-        "properties": {
-          "operation_id": {
-            "type": "integer",
-            "title": "Operation Id"
-          },
-          "status": {
-            "type": "string",
-            "title": "Status"
-          },
-          "applied_count": {
-            "type": "integer",
-            "title": "Applied Count"
-          },
-          "skipped_count": {
-            "type": "integer",
-            "title": "Skipped Count"
-          },
-          "conflict_count": {
-            "type": "integer",
-            "title": "Conflict Count"
-          },
-          "drift_detected": {
-            "type": "boolean",
-            "title": "Drift Detected",
-            "default": false
-          }
-        },
-        "type": "object",
-        "required": [
-          "operation_id",
-          "status",
-          "applied_count",
-          "skipped_count",
-          "conflict_count"
-        ],
-        "title": "BrandBulkPricingApplyResponse"
-      },
-      "BrandBulkPricingConfirmRequest": {
-        "properties": {
-          "brand_id": {
-            "type": "integer",
-            "minimum": 1.0,
-            "title": "Brand Id"
-          },
-          "mode": {
-            "type": "string",
-            "const": "percent",
-            "title": "Mode"
-          },
-          "direction": {
-            "type": "string",
-            "enum": [
-              "increase",
-              "decrease"
-            ],
-            "title": "Direction"
-          },
-          "amount": {
-            "anyOf": [
-              {
-                "type": "number",
-                "exclusiveMinimum": 0.0
-              },
-              {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
-              }
-            ],
-            "title": "Amount"
-          },
-          "manifest_sha256": {
-            "type": "string",
-            "maxLength": 64,
-            "minLength": 64,
-            "title": "Manifest Sha256"
-          }
-        },
-        "type": "object",
-        "required": [
-          "brand_id",
-          "mode",
-          "direction",
-          "amount",
-          "manifest_sha256"
-        ],
-        "title": "BrandBulkPricingConfirmRequest"
-      },
-      "BrandBulkPricingOperationDetail": {
-        "properties": {
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "brand_id": {
-            "type": "integer",
-            "title": "Brand Id"
-          },
-          "status": {
-            "type": "string",
-            "title": "Status"
-          },
-          "mode": {
-            "type": "string",
-            "const": "percent",
-            "title": "Mode"
-          },
-          "direction": {
-            "type": "string",
-            "enum": [
-              "increase",
-              "decrease"
-            ],
-            "title": "Direction"
-          },
-          "amount": {
-            "type": "string",
-            "title": "Amount"
-          },
-          "manifest_sha256": {
-            "type": "string",
-            "title": "Manifest Sha256"
-          },
-          "catalog_fingerprint_sha256": {
-            "type": "string",
-            "title": "Catalog Fingerprint Sha256"
-          },
-          "actor_user_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Actor User Id"
-          },
-          "confirmed_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Confirmed At"
-          },
-          "applied_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Applied At"
-          },
-          "eligible_count": {
-            "type": "integer",
-            "title": "Eligible Count"
-          },
-          "conflict_count": {
-            "type": "integer",
-            "title": "Conflict Count"
-          },
-          "lines": {
-            "items": {
-              "$ref": "#/components/schemas/BrandBulkPricingPreviewLine"
-            },
-            "type": "array",
-            "title": "Lines"
-          },
-          "apply_error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Apply Error"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "brand_id",
-          "status",
-          "mode",
-          "direction",
-          "amount",
-          "manifest_sha256",
-          "catalog_fingerprint_sha256",
-          "actor_user_id",
-          "confirmed_at",
-          "eligible_count",
-          "conflict_count",
-          "lines"
-        ],
-        "title": "BrandBulkPricingOperationDetail"
-      },
-      "BrandBulkPricingOperationListResponse": {
-        "properties": {
-          "data": {
-            "items": {
-              "$ref": "#/components/schemas/BrandBulkPricingOperationSummary"
-            },
-            "type": "array",
-            "title": "Data"
-          },
-          "total": {
-            "type": "integer",
-            "title": "Total"
-          }
-        },
-        "type": "object",
-        "required": [
-          "data",
-          "total"
-        ],
-        "title": "BrandBulkPricingOperationListResponse"
-      },
-      "BrandBulkPricingOperationSummary": {
-        "properties": {
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "brand_id": {
-            "type": "integer",
-            "title": "Brand Id"
-          },
-          "status": {
-            "type": "string",
-            "title": "Status"
-          },
-          "mode": {
-            "type": "string",
-            "const": "percent",
-            "title": "Mode"
-          },
-          "direction": {
-            "type": "string",
-            "enum": [
-              "increase",
-              "decrease"
-            ],
-            "title": "Direction"
-          },
-          "amount": {
-            "type": "string",
-            "title": "Amount"
-          },
-          "manifest_sha256": {
-            "type": "string",
-            "title": "Manifest Sha256"
-          },
-          "catalog_fingerprint_sha256": {
-            "type": "string",
-            "title": "Catalog Fingerprint Sha256"
-          },
-          "actor_user_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Actor User Id"
-          },
-          "confirmed_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Confirmed At"
-          },
-          "applied_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Applied At"
-          },
-          "eligible_count": {
-            "type": "integer",
-            "title": "Eligible Count"
-          },
-          "conflict_count": {
-            "type": "integer",
-            "title": "Conflict Count"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "brand_id",
-          "status",
-          "mode",
-          "direction",
-          "amount",
-          "manifest_sha256",
-          "catalog_fingerprint_sha256",
-          "actor_user_id",
-          "confirmed_at",
-          "eligible_count",
-          "conflict_count"
-        ],
-        "title": "BrandBulkPricingOperationSummary"
-      },
-      "BrandBulkPricingPreviewLine": {
-        "properties": {
-          "product_id": {
-            "type": "integer",
-            "title": "Product Id"
-          },
-          "sku": {
-            "type": "string",
-            "title": "Sku"
-          },
-          "old_base_price": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Old Base Price"
-          },
-          "new_base_price": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "New Base Price"
-          },
-          "original_price": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Original Price"
-          },
-          "line_status": {
-            "type": "string",
-            "title": "Line Status"
-          },
-          "conflict_reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Conflict Reason"
-          }
-        },
-        "type": "object",
-        "required": [
-          "product_id",
-          "sku",
-          "old_base_price",
-          "new_base_price",
-          "original_price",
-          "line_status"
-        ],
-        "title": "BrandBulkPricingPreviewLine"
-      },
-      "BrandBulkPricingPreviewResponse": {
-        "properties": {
-          "brand_id": {
-            "type": "integer",
-            "title": "Brand Id"
-          },
-          "mode": {
-            "type": "string",
-            "const": "percent",
-            "title": "Mode"
-          },
-          "direction": {
-            "type": "string",
-            "enum": [
-              "increase",
-              "decrease"
-            ],
-            "title": "Direction"
-          },
-          "amount": {
-            "type": "string",
-            "title": "Amount"
-          },
-          "manifest_sha256": {
-            "type": "string",
-            "title": "Manifest Sha256"
-          },
-          "catalog_fingerprint_sha256": {
-            "type": "string",
-            "title": "Catalog Fingerprint Sha256"
-          },
-          "total_products": {
-            "type": "integer",
-            "title": "Total Products"
-          },
-          "eligible_count": {
-            "type": "integer",
-            "title": "Eligible Count"
-          },
-          "conflict_count": {
-            "type": "integer",
-            "title": "Conflict Count"
-          },
-          "skipped_count": {
-            "type": "integer",
-            "title": "Skipped Count"
-          },
-          "lines": {
-            "items": {
-              "$ref": "#/components/schemas/BrandBulkPricingPreviewLine"
-            },
-            "type": "array",
-            "title": "Lines"
-          }
-        },
-        "type": "object",
-        "required": [
-          "brand_id",
-          "mode",
-          "direction",
-          "amount",
-          "manifest_sha256",
-          "catalog_fingerprint_sha256",
-          "total_products",
-          "eligible_count",
-          "conflict_count",
-          "skipped_count",
-          "lines"
-        ],
-        "title": "BrandBulkPricingPreviewResponse"
       },
       "BrandCreate": {
         "properties": {
@@ -16076,6 +15503,16 @@
               }
             ],
             "title": "Shipping Method Code"
+          },
+          "acquisition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AcquisitionCheckoutSnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -20513,6 +19950,113 @@
         ],
         "title": "NavGroupResponse"
       },
+      "OrderAcquisitionDetail": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "source_label": {
+            "type": "string",
+            "title": "Source Label"
+          },
+          "first_touch_source": {
+            "type": "string",
+            "title": "First Touch Source"
+          },
+          "first_touch_source_label": {
+            "type": "string",
+            "title": "First Touch Source Label"
+          },
+          "last_non_direct_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Non Direct Source"
+          },
+          "last_non_direct_source_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Non Direct Source Label"
+          },
+          "source_subtype": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Subtype"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method"
+          },
+          "landing_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Landing Path"
+          },
+          "captured_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Captured At"
+          },
+          "campaign": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "source_label",
+          "first_touch_source",
+          "first_touch_source_label"
+        ],
+        "title": "OrderAcquisitionDetail"
+      },
       "OrderDetailResponse": {
         "properties": {
           "id": {
@@ -20582,6 +20126,16 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "acquisition_source": {
+            "type": "string",
+            "title": "Acquisition Source",
+            "default": "unknown"
+          },
+          "acquisition_source_label": {
+            "type": "string",
+            "title": "Acquisition Source Label",
+            "default": "نامشخص"
           },
           "customer_is_guest": {
             "type": "boolean",
@@ -20762,6 +20316,16 @@
             },
             "type": "array",
             "title": "Timeline"
+          },
+          "acquisition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderAcquisitionDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -21017,6 +20581,16 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "acquisition_source": {
+            "type": "string",
+            "title": "Acquisition Source",
+            "default": "unknown"
+          },
+          "acquisition_source_label": {
+            "type": "string",
+            "title": "Acquisition Source Label",
+            "default": "نامشخص"
           }
         },
         "type": "object",

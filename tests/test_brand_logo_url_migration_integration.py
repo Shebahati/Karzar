@@ -39,12 +39,9 @@ def _run_alembic(db_name: str, *args: str) -> None:
     )
 
 
-def test_alembic_single_head_is_brand_bulk_pricing():
+def test_alembic_single_head_is_admin_v2_merge():
     heads = get_alembic_script_directory().get_heads()
-    assert heads == ["a1b2c3d4e5f6"]
-
-
-@requires_postgres
+    assert heads == ["f6e5d4c3b2a1"]
 def test_c1_drift_upgrade_to_head_creates_bestseller_without_seeding():
     """
     Synthetic c1 + manual logo_url drift → upgrade head.
@@ -59,7 +56,8 @@ def test_c1_drift_upgrade_to_head_creates_bestseller_without_seeding():
             conn = await connect_disposable(db_name)
             try:
                 rev = await conn.fetchval("SELECT version_num FROM alembic_version")
-                assert rev == "a1b2c3d4e5f6"
+                assert rev == "f6e5d4c3b2a1"
+                assert rev == "f6e5d4c3b2a1"
                 preserved = await conn.fetchval(
                     "SELECT logo_url FROM brands WHERE slug = $1",
                     slug,

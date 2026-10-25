@@ -1,15 +1,17 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Activity, Bag2, Buy, Chart, Danger, Wallet } from "react-iconly";
 
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { StatValue } from "@/components/ui/stat-value";
 import { useWebsitePaidSales } from "@/features/hesabfa/queries";
-import { useOrders } from "@/features/orders/queries";
+import { useAcquisitionReport, useOrders } from "@/features/orders/queries";
 import { useProductStatistics, useProducts } from "@/features/catalog/queries";
 import { formatNumber, formatToman } from "@/lib/utils";
 import type { IconlyIcon } from "@/components/layout/nav.config";
@@ -44,6 +46,20 @@ function ReportStat({ label, value, icon: Icon, loading, hint }: ReportStatProps
 }
 
 export default function ReportsPage() {
+  const [acquisitionFrom, setAcquisitionFrom] = useState("");
+  const [acquisitionTo, setAcquisitionTo] = useState("");
+  const acquisitionParams = useMemo(() => {
+    const params: { from_date?: string; to_date?: string } = {};
+    if (acquisitionFrom) {
+      params.from_date = `${acquisitionFrom}T00:00:00+03:30`;
+    }
+    if (acquisitionTo) {
+      params.to_date = `${acquisitionTo}T23:59:59+03:30`;
+    }
+    return params;
+  }, [acquisitionFrom, acquisitionTo]);
+  const { data: acquisitionReport, isPending: acquisitionPending, isError: acquisitionError } =
+    useAcquisitionReport(acquisitionParams);
   const { data: stats, isPending: statsPending, isError: statsError } = useProductStatistics();
   const { data: websiteSalesSummary, isPending: salesPending } = useWebsitePaidSales();
   const { data: ordersData, isPending: ordersPending } = useOrders({ limit: 200 });
@@ -168,6 +184,78 @@ export default function ReportsPage() {
             }
           />
         </div>
+      </div>
+
+
+      <div>
+        <h3 className="mb-3 text-sm font-bold text-foreground">منابع ورود سفارش (سرور)</h3>
+        <div className="mb-3 flex flex-wrap items-end gap-3">
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-muted-foreground" htmlFor="acq-from">از تاریخ</label>
+            <Input
+              id="acq-from"
+              type="date"
+              value={acquisitionFrom}
+              onChange={(e) => setAcquisitionFrom(e.target.value)}
+              className="w-[11rem]"
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-muted-foreground" htmlFor="acq-to">تا تاریخ</label>
+            <Input
+              id="acq-to"
+              type="date"
+              value={acquisitionTo}
+              onChange={(e) => setAcquisitionTo(e.target.value)}
+              className="w-[11rem]"
+            />
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setAcquisitionFrom("");
+              setAcquisitionTo("");
+            }}
+          >
+            پاک کردن بازه
+          </Button>
+        </div>
+        <Card>
+          <CardContent className="p-0">
+            {acquisitionPending ? (
+              <Skeleton className="m-4 h-32 w-full" />
+            ) : acquisitionError ? (
+              <p className="p-4 text-sm text-destructive">بارگذاری گزارش منابع ورود ناموفق بود.</p>
+            ) : !acquisitionReport?.rows.length ? (
+              <p className="p-4 text-sm text-muted-foreground">داده‌ای برای نمایش وجود ندارد.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[520px] text-sm">
+                  <thead>
+                    <tr className="border-b border-border text-muted-foreground">
+                      <th className="px-4 py-3 text-start font-medium">منبع</th>
+                      <th className="px-4 py-3 text-start font-medium">سفارش</th>
+                      <th className="px-4 py-3 text-start font-medium">پرداخت‌شده</th>
+                      <th className="px-4 py-3 text-start font-medium">فروش (تومان)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {acquisitionReport.rows.map((row) => (
+                      <tr key={row.source} className="border-b border-border/60 last:border-0">
+                        <td className="px-4 py-3 font-medium text-foreground">{row.source_label}</td>
+                        <td className="px-4 py-3 tnum">{formatNumber(row.order_count)}</td>
+                        <td className="px-4 py-3 tnum">{formatNumber(row.paid_order_count)}</td>
+                        <td className="px-4 py-3 tnum">{formatToman(Number(row.paid_sales_toman))}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
       <Card>
