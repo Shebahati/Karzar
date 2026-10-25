@@ -48,11 +48,13 @@ def assert_stage1_acceptance_record_material_bindings(
         raise ApplyAbort("acceptance_record_product_ids_mismatch")
     if str(record.get("stage_manifest_sha256") or "") != STAGE1_STAGE_MANIFEST_SHA256:
         raise ApplyAbort("acceptance_record_stage_manifest_sha256_mismatch")
-    if str(record.get("master_update_manifest_sha256") or "") != STAGE1_MASTER_UPDATE_MANIFEST_SHA256:
+    master_sha = str(record.get("master_update_manifest_sha256") or "")
+    if master_sha != STAGE1_MASTER_UPDATE_MANIFEST_SHA256:
         raise ApplyAbort("acceptance_record_master_manifest_sha256_mismatch")
     if str(record.get("manifest_bundle_sha256") or "") != STAGE1_OWNER_BUNDLE_SHA256:
         raise ApplyAbort("acceptance_record_manifest_bundle_sha256_mismatch")
-    if str(record.get("product_id_allowlist_sha256") or "") != STAGE1_PRODUCT_ID_ALLOWLIST_SHA256:
+    allowlist_sha = str(record.get("product_id_allowlist_sha256") or "")
+    if allowlist_sha != STAGE1_PRODUCT_ID_ALLOWLIST_SHA256:
         raise ApplyAbort("acceptance_record_allowlist_sha256_mismatch")
     if str(bundle.get("manifest_bundle_sha256") or "") != STAGE1_OWNER_BUNDLE_SHA256:
         raise ApplyAbort("owner_bundle_manifest_bundle_sha256_mismatch_stage1")
