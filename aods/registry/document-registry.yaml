@@ -2792,6 +2792,28 @@ documents:
     owner_role: R-OPS
     branch: chore/ast-price-catalog-20261024
 
+  - id: AST-STAGE1-SIGNING-PREFLIGHT-HANDOFF-20261025
+    path: audit/ast-price-and-catalog-20261024/sanitized/STAGE1_SIGNING_AND_PREFLIGHT_HANDOFF.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+    branch: chore/ast-price-catalog-20261024
+    notes: >
+      Stage 1 authenticated acceptance signing and production preflight runbook.
+      Does not authorize APPLY; manifest SHA256 bindings are immutable.
+
+  - id: AST-UPDATE-MFR-QA-HOLD-RECOVERY-MD-20261025
+    path: audit/ast-price-and-catalog-20261024/sanitized/UPDATE_MANUFACTURER_QA_HOLD_RECOVERY.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+    branch: chore/ast-price-catalog-20261024
+    notes: >
+      Recoverable 623-row UPDATE manufacturer-identity QA hold cohort; paired with
+      UPDATE_MANUFACTURER_QA_HOLD_COHORT.json.
+
   - id: AST-UPDATE-OWNER-EVIDENCE-INDEX-20261024
     path: audit/ast-price-and-catalog-20261024/sanitized/UPDATE_OWNER_EVIDENCE_INDEX.json
     class: EVIDENCE
