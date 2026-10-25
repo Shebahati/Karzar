@@ -39,17 +39,27 @@ export function useServerHeroDraft() {
   const reloadAfterConflictRef = useRef(false);
   const initialLoadStartedRef = useRef(false);
 
+  const [loadBlockedByLocalEdits, setLoadBlockedByLocalEdits] = useState(false);
+  const [discardReloadConfirmPending, setDiscardReloadConfirmPending] = useState(false);
+
   const applyLoadedDraft = useCallback(
-    (pack: PublishedHeroPack, etag: string, session: ReturnType<typeof beginDraftLoadSession>) => {
+    (
+      pack: PublishedHeroPack,
+      etag: string,
+      session: ReturnType<typeof beginDraftLoadSession>,
+      options?: { forceApply?: boolean },
+    ) => {
       const state = useHeroBuilderStore.getState();
-      const decision = shouldApplyServerDraftLoad({
-        responseEpoch: session.epoch,
-        activeEpoch: loadEpochRef.current,
-        localEditGeneration: state.getEditGeneration(),
-        editGenerationAtLoadStart: session.editGenerationAtStart,
-      });
-      if (decision !== "apply") {
-        return false;
+      if (!options?.forceApply) {
+        const decision = shouldApplyServerDraftLoad({
+          responseEpoch: session.epoch,
+          activeEpoch: loadEpochRef.current,
+          localEditGeneration: state.getEditGeneration(),
+          editGenerationAtLoadStart: session.editGenerationAtStart,
+        });
+        if (decision !== "apply") {
+          return false;
+        }
       }
       baselinePackRef.current = structuredClone(pack);
       state.importServerDraft(hydrateProjectFromServerPack(pack));
@@ -57,44 +67,62 @@ export function useServerHeroDraft() {
       setDraftLoad("ready");
       setDraftSave("idle");
       setServerBaselineReady(true);
+      setLoadBlockedByLocalEdits(false);
+      setDiscardReloadConfirmPending(false);
       skipCategoryDockSyncRef.current = true;
       return true;
     },
     [],
   );
 
-  const fetchAndApplyDraft = useCallback(async (epoch: number) => {
-    const session = beginDraftLoadSession(epoch, useHeroBuilderStore.getState().getEditGeneration());
-    setDraftLoad("loading");
-    setLoadErrorFa(null);
-    try {
-      const { draft, etag } = await loadHeroDraft();
-      if (epoch !== loadEpochRef.current) return;
-      const decision = shouldApplyServerDraftLoad({
-        responseEpoch: session.epoch,
-        activeEpoch: loadEpochRef.current,
-        localEditGeneration: useHeroBuilderStore.getState().getEditGeneration(),
-        editGenerationAtLoadStart: session.editGenerationAtStart,
-      });
-      if (decision !== "apply") {
-        if (decision === "ignore_local_edits") {
+  const fetchAndApplyDraft = useCallback(
+    async (epoch: number, options?: { forceApply?: boolean }) => {
+      const session = beginDraftLoadSession(
+        epoch,
+        options?.forceApply ? 0 : useHeroBuilderStore.getState().getEditGeneration(),
+      );
+      setDraftLoad("loading");
+      if (!options?.forceApply) {
+        setLoadErrorFa(null);
+      }
+      try {
+        const { draft, etag } = await loadHeroDraft();
+        if (epoch !== loadEpochRef.current) return;
+        if (!options?.forceApply) {
+          const decision = shouldApplyServerDraftLoad({
+            responseEpoch: session.epoch,
+            activeEpoch: loadEpochRef.current,
+            localEditGeneration: useHeroBuilderStore.getState().getEditGeneration(),
+            editGenerationAtLoadStart: session.editGenerationAtStart,
+          });
+          if (decision !== "apply") {
+            if (decision === "ignore_local_edits") {
+              setServerBaselineReady(false);
+              setLoadBlockedByLocalEdits(true);
+              setDraftLoad("error");
+              setLoadErrorFa(
+                "هنگام بارگذاری پیش‌نویس سرور تغییر محلی دادید. تغییرات ذخیره‌نشده دارید — برای ادامه باید تأیید کنید که بارگذاری مجدد آن‌ها را حذف می‌کند.",
+              );
+            }
+            return;
+          }
+        }
+        const applied = applyLoadedDraft(draft.draft_json, etag, session, options);
+        if (!applied && !options?.forceApply) {
           setServerBaselineReady(false);
           setDraftLoad("error");
-          setLoadErrorFa(
-            "هنگام بارگذاری پیش‌نویس سرور ویرایش کردید — برای ادامه، بارگذاری مجدد کنید.",
-          );
         }
-        return;
+      } catch (err) {
+        if (epoch !== loadEpochRef.current) return;
+        setServerBaselineReady(false);
+        setDraftLoad("error");
+        setLoadErrorFa(
+          err instanceof Error ? err.message : "بارگذاری پیش‌نویس از سرور ناموفق بود",
+        );
       }
-      applyLoadedDraft(draft.draft_json, etag, session);
-    } catch (err) {
-      if (epoch !== loadEpochRef.current) return;
-      setDraftLoad("error");
-      setLoadErrorFa(
-        err instanceof Error ? err.message : "بارگذاری پیش‌نویس از سرور ناموفق بود",
-      );
-    }
-  }, [applyLoadedDraft]);
+    },
+    [applyLoadedDraft],
+  );
 
   useEffect(() => {
     if (env.USE_MOCK) return;
@@ -114,8 +142,25 @@ export function useServerHeroDraft() {
     }
     const epoch = nextLoadEpoch(loadEpochRef.current);
     loadEpochRef.current = epoch;
-    await fetchAndApplyDraft(epoch);
+    await fetchAndApplyDraft(epoch, options?.force ? { forceApply: true } : undefined);
     return true;
+  }, [fetchAndApplyDraft]);
+
+  const requestDiscardReloadConfirmation = useCallback(() => {
+    setDiscardReloadConfirmPending(true);
+  }, []);
+
+  const cancelDiscardReloadConfirmation = useCallback(() => {
+    setDiscardReloadConfirmPending(false);
+  }, []);
+
+  const confirmDiscardAndReloadServerDraft = useCallback(async () => {
+    if (env.USE_MOCK) return false;
+    setDiscardReloadConfirmPending(false);
+    const epoch = nextLoadEpoch(loadEpochRef.current);
+    loadEpochRef.current = epoch;
+    await fetchAndApplyDraft(epoch, { forceApply: true });
+    return useHeroBuilderStore.getState().getEditGeneration() >= 0;
   }, [fetchAndApplyDraft]);
 
   const saveDraft = useCallback(async () => {
@@ -200,5 +245,10 @@ export function useServerHeroDraft() {
     reloadServerDraft,
     saveDraft,
     skipCategoryDockSyncRef,
+    loadBlockedByLocalEdits,
+    discardReloadConfirmPending,
+    requestDiscardReloadConfirmation,
+    cancelDiscardReloadConfirmation,
+    confirmDiscardAndReloadServerDraft,
   };
 }

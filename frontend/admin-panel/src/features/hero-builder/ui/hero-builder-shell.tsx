@@ -58,6 +58,11 @@ export function HeroBuilderShell() {
     saveDraft,
     canSaveDraft,
     skipCategoryDockSyncRef,
+    loadBlockedByLocalEdits,
+    discardReloadConfirmPending,
+    requestDiscardReloadConfirmation,
+    cancelDiscardReloadConfirmation,
+    confirmDiscardAndReloadServerDraft,
   } = useServerHeroDraft();
 
   const store = useHeroBuilderStore();
@@ -286,11 +291,54 @@ export function HeroBuilderShell() {
       </div>
 
       {draftLoad === "error" && loadErrorFa ? (
-        <div className="rounded-2xl border border-[#D02327]/30 bg-[#FFF5F5] px-4 py-3 text-xs font-bold text-[#D02327]">
-          {loadErrorFa}
-          <Button type="button" size="sm" variant="outline" className="ms-2" onClick={() => void reloadServerDraft()}>
-            تلاش دوباره
-          </Button>
+        <div
+          role="alert"
+          className="rounded-2xl border border-[#D02327]/30 bg-[#FFF5F5] px-4 py-3 text-xs font-bold leading-relaxed text-[#D02327]"
+        >
+          <p>{loadErrorFa}</p>
+          {loadBlockedByLocalEdits ? (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {!discardReloadConfirmPending ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => requestDiscardReloadConfirmation()}
+                >
+                  بارگذاری مجدد از سرور (حذف تغییرات محلی)
+                </Button>
+              ) : (
+                <>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void confirmDiscardAndReloadServerDraft()}
+                  >
+                    بله، حذف تغییرات محلی و بارگذاری مجدد
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => cancelDiscardReloadConfirmation()}
+                  >
+                    انصراف — نگه‌داشتن تغییرات محلی
+                  </Button>
+                </>
+              )}
+            </div>
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="mt-2"
+              onClick={() => void reloadServerDraft()}
+            >
+              تلاش دوباره
+            </Button>
+          )}
         </div>
       ) : null}
 
