@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import threading
-
 from app.core.config import settings
 from app.main import app
 from fastapi.testclient import TestClient
