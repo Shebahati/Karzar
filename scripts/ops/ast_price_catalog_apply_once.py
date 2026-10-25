@@ -82,6 +82,8 @@ def main() -> int:
     parser.add_argument("--confirm-master-update-manifest-sha256", default="")
     parser.add_argument("--confirm-product-id-allowlist-sha256", default="")
     parser.add_argument("--owner-acceptance-record-file", type=Path, default=None)
+    parser.add_argument("--owner-acceptance-signature-file", type=Path, default=None)
+    parser.add_argument("--owner-acceptance-allowed-signers-file", type=Path, default=None)
     parser.add_argument("--confirm-canary-full-cohort-bypass", action="store_true")
     args = parser.parse_args()
 
@@ -187,6 +189,9 @@ def main() -> int:
             create_count=create_count,
         )
         if args.apply:
+            allowed_signers = args.owner_acceptance_allowed_signers_file
+            if allowed_signers is None:
+                allowed_signers = args.audit_dir / "sanitized" / "OWNER_ACCEPTANCE_ALLOWED_SIGNERS"
             assert_owner_manifest_acceptance_gate(
                 cohort=cohort,
                 bundle_path=bundle_path,
@@ -205,6 +210,9 @@ def main() -> int:
                 confirm_product_id_allowlist_sha256=(
                     args.confirm_product_id_allowlist_sha256 or stage_allowlist_sha
                 ),
+                repo_root=ROOT,
+                owner_acceptance_signature_path=args.owner_acceptance_signature_file,
+                owner_acceptance_allowed_signers_path=allowed_signers,
             )
             attestation_path = args.backup_attestation_file or (
                 args.audit_dir / "sanitized" / BACKUP_ATTESTATION_FILENAME

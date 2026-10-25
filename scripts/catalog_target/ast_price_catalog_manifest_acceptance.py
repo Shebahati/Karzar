@@ -10,6 +10,12 @@ from typing import Any, Literal
 
 from catalog_target.ast_price_catalog_constants import PRICING_POLICY_ID, SOURCE_ARCHIVE_SHA256
 from catalog_target.ast_price_catalog_git_identity import assert_repository_commit_sha
+from catalog_target.ast_price_catalog_owner_acceptance_signature import (
+    OWNER_ACCEPTANCE_ALLOWED_SIGNERS_FILENAME,
+    OWNER_ACCEPTANCE_SIGNATURE_NAMESPACE,
+    assert_owner_acceptance_detached_signature,
+    default_signature_path_for_record,
+)
 from catalog_target.sales_wave_apply import ApplyAbort
 
 OWNER_MANIFEST_BUNDLE_FILENAME = "OWNER_MANIFEST_BUNDLE.json"
@@ -317,6 +323,8 @@ def assert_owner_manifest_acceptance_gate(
     confirm_master_update_manifest_sha256: str = "",
     confirm_product_id_allowlist_sha256: str = "",
     repo_root: Path | None = None,
+    owner_acceptance_signature_path: Path | None = None,
+    owner_acceptance_allowed_signers_path: Path | None = None,
 ) -> None:
     if cohort == "both":
         raise ApplyAbort("invalid_apply_cohort_both_for_production_use_update_or_create")
@@ -384,6 +392,26 @@ def assert_owner_manifest_acceptance_gate(
         assert_repository_commit_sha(
             str(record.get("repository_commit_sha") or ""),
             repo_root=repo_root,
+        )
+        signature_principal = str(record.get("owner_acceptance_signature_principal") or "").strip()
+        if not signature_principal:
+            signature_principal = str(record.get("owner_acceptance_by") or "").strip()
+        if not signature_principal:
+            raise ApplyAbort("owner_acceptance_signature_principal_missing")
+        sig_path = owner_acceptance_signature_path
+        if sig_path is None:
+            sig_path = default_signature_path_for_record(record_path)
+        allowed_path = owner_acceptance_allowed_signers_path
+        if allowed_path is None and bundle_path.parent.is_dir():
+            allowed_path = bundle_path.parent / OWNER_ACCEPTANCE_ALLOWED_SIGNERS_FILENAME
+        if allowed_path is None:
+            raise ApplyAbort("missing_owner_acceptance_allowed_signers_path")
+        assert_owner_acceptance_detached_signature(
+            record_path=record_path,
+            signature_path=sig_path,
+            allowed_signers_path=allowed_path,
+            expected_principal=signature_principal,
+            expected_namespace=OWNER_ACCEPTANCE_SIGNATURE_NAMESPACE,
         )
     elif schema == "1":
         status = str(bundle.get("owner_acceptance_status") or "").strip()
