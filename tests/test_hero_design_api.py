@@ -445,3 +445,50 @@ def test_draft_round_trip_no_edit_preserves_fixture(hero_seeded, admin_headers):
     assert saved.status_code == 200
     after = client.get("/api/v1/cms/hero-design/draft", headers=admin_headers)
     assert hero_svc.pack_canonical_sha256(after.json()["draft_json"]) == before_sha
+
+
+def test_draft_put_if_match_oversized_numeric_etag(hero_seeded, admin_headers):
+    digits = "1" * 5000
+    res = client.put(
+        "/api/v1/cms/hero-design/draft",
+        json={"pack_json": {}},
+        headers={**admin_headers, "If-Match": f'"hero-draft-{digits}"'},
+    )
+    assert res.status_code == 400
+    assert res.json()["message"] == "Invalid If-Match header"
+
+
+def test_draft_put_if_match_pg_int_overflow(hero_seeded, admin_headers):
+    overflow = str(2_147_483_648)
+    res = client.put(
+        "/api/v1/cms/hero-design/draft",
+        json={"pack_json": {}},
+        headers={**admin_headers, "If-Match": f'"hero-draft-{overflow}"'},
+    )
+    assert res.status_code == 400
+
+
+def test_draft_put_if_match_valid_still_works(hero_seeded, admin_headers):
+    got = client.get("/api/v1/cms/hero-design/draft", headers=admin_headers)
+    pack = copy.deepcopy(got.json()["draft_json"])
+    res = client.put(
+        "/api/v1/cms/hero-design/draft",
+        json={"pack_json": pack},
+        headers={**admin_headers, "If-Match": got.headers["etag"]},
+    )
+    assert res.status_code == 200
+
+
+def test_draft_put_malformed_if_match_no_lock_mutation(hero_seeded, admin_headers):
+    before = client.get("/api/v1/cms/hero-design/draft", headers=admin_headers)
+    lock_before = before.json()["lock_version"]
+    sha_before = hero_svc.pack_canonical_sha256(before.json()["draft_json"])
+    res = client.put(
+        "/api/v1/cms/hero-design/draft",
+        json={"pack_json": before.json()["draft_json"]},
+        headers={**admin_headers, "If-Match": 'W/"hero-draft-1"'},
+    )
+    assert res.status_code == 400
+    after = client.get("/api/v1/cms/hero-design/draft", headers=admin_headers)
+    assert after.json()["lock_version"] == lock_before
+    assert hero_svc.pack_canonical_sha256(after.json()["draft_json"]) == sha_before

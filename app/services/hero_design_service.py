@@ -350,6 +350,25 @@ class DraftIfMatchParse:
         self.lock_version = lock_version
 
 
+# lock_version is PostgreSQL INTEGER (int32).
+_DRAFT_LOCK_VERSION_MAX_DIGITS = 10
+_PG_LOCK_VERSION_MAX = 2_147_483_647
+
+
+def _parse_lock_version_suffix(suffix: str) -> int | None:
+    if not suffix or not suffix.isdigit():
+        return None
+    if len(suffix) > _DRAFT_LOCK_VERSION_MAX_DIGITS:
+        return None
+    try:
+        version = int(suffix)
+    except (ValueError, OverflowError):
+        return None
+    if version < 1 or version > _PG_LOCK_VERSION_MAX:
+        return None
+    return version
+
+
 def parse_draft_if_match(header: str | None) -> DraftIfMatchParse:
     """Strict strong ETag only: `"hero-draft-{lock_version}"`."""
 
@@ -367,10 +386,8 @@ def parse_draft_if_match(header: str | None) -> DraftIfMatchParse:
     if not inner.startswith(DRAFT_ETAG_PREFIX):
         return DraftIfMatchParse("malformed")
     suffix = inner[len(DRAFT_ETAG_PREFIX) :]
-    if not suffix.isdigit():
-        return DraftIfMatchParse("malformed")
-    version = int(suffix)
-    if version < 1:
+    version = _parse_lock_version_suffix(suffix)
+    if version is None:
         return DraftIfMatchParse("malformed")
     return DraftIfMatchParse("ok", version)
 

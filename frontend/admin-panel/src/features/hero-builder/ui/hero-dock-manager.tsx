@@ -14,6 +14,11 @@ import type { PublishedHeroPack } from "@/entities/hero";
 import { isCategoryIconUrl, resolveCategoryIconUrl } from "@/config/category-icons";
 import { useCategories } from "@/features/catalog/queries";
 import { publishHeroPack } from "../lib/publish-hero";
+import {
+  isCanonicalRebornDockKey,
+  isServerRebornFiveDraftMode,
+  REBORN_FIVE_CONTRACT_HINT_FA,
+} from "../lib/reborn-five-contract";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -53,7 +58,10 @@ export function HeroDockManager({ onBack }: { onBack: () => void }) {
     [tree],
   );
 
+  const contractLocked = isServerRebornFiveDraftMode();
+
   useEffect(() => {
+    if (contractLocked) return;
     let cancelled = false;
     (async () => {
       try {
@@ -217,7 +225,8 @@ export function HeroDockManager({ onBack }: { onBack: () => void }) {
             <Button
               type="button"
               variant="outline"
-              disabled={!l1Roots.length}
+              disabled={contractLocked || !l1Roots.length}
+              title={contractLocked ? REBORN_FIVE_CONTRACT_HINT_FA : undefined}
               onClick={() => {
                 const result = store.syncCategoryDockFromRoots(l1Roots, { appendNew: false });
                 toast.success(
@@ -326,7 +335,8 @@ export function HeroDockManager({ onBack }: { onBack: () => void }) {
                           type="button"
                           aria-label="جابه‌جایی به راست"
                           className="grid h-8 w-8 place-items-center rounded-lg bg-card disabled:opacity-40"
-                          disabled={slot === 0}
+                          disabled={contractLocked || slot === 0 || isCanonicalRebornDockKey(orb.key)}
+                          title={contractLocked ? REBORN_FIVE_CONTRACT_HINT_FA : undefined}
                           onClick={() => store.moveFeaturedOrb(orb.key, -1)}
                         >
                           <ArrowUp size={14} set="light" primaryColor="#5E5F5E" />
@@ -335,7 +345,8 @@ export function HeroDockManager({ onBack }: { onBack: () => void }) {
                           type="button"
                           aria-label="جابه‌جایی به چپ"
                           className="grid h-8 w-8 place-items-center rounded-lg bg-card disabled:opacity-40"
-                          disabled={slot >= featured.length - 1}
+                          disabled={contractLocked || slot >= featured.length - 1 || isCanonicalRebornDockKey(orb.key)}
+                          title={contractLocked ? REBORN_FIVE_CONTRACT_HINT_FA : undefined}
                           onClick={() => store.moveFeaturedOrb(orb.key, 1)}
                         >
                           <ArrowDown size={14} set="light" primaryColor="#5E5F5E" />
@@ -345,6 +356,8 @@ export function HeroDockManager({ onBack }: { onBack: () => void }) {
                             type="button"
                             aria-label="حذف از داک هیرو"
                             className="grid h-8 w-8 place-items-center rounded-lg bg-card"
+                            disabled={contractLocked && isCanonicalRebornDockKey(orb.key)}
+                            title={contractLocked && isCanonicalRebornDockKey(orb.key) ? REBORN_FIVE_CONTRACT_HINT_FA : undefined}
                             onClick={() => store.setOrbFeaturedOrder(orb.key, null)}
                           >
                             <Delete size={14} set="light" primaryColor="#D02327" />

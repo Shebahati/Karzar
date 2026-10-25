@@ -18,6 +18,10 @@ import { publishHeroPack } from "../lib/publish-hero";
 import { env } from "@/config/env";
 import { useServerHeroDraft } from "../lib/use-server-hero-draft";
 import {
+  isServerRebornFiveDraftMode,
+  REBORN_FIVE_CONTRACT_HINT_FA,
+} from "../lib/reborn-five-contract";
+import {
   isLegacyHeroFilePublishEnabled,
   LEGACY_HERO_FILE_PUBLISH_DISABLED_FA,
 } from "../lib/legacy-publish";
@@ -52,6 +56,7 @@ export function HeroBuilderShell() {
     reloadAfterConflictRef,
     reloadServerDraft,
     saveDraft,
+    canSaveDraft,
     skipCategoryDockSyncRef,
   } = useServerHeroDraft();
 
@@ -238,7 +243,7 @@ export function HeroBuilderShell() {
               type="button"
               size="sm"
               variant="outline"
-              disabled={draftLoad !== "ready" || draftSave === "saving" || env.USE_MOCK}
+              disabled={!canSaveDraft || draftSave === "saving"}
               onClick={() => void saveDraft()}
             >
               {draftSave === "saving" ? "در حال ذخیره…" : "ذخیرهٔ پیش‌نویس"}
@@ -263,6 +268,15 @@ export function HeroBuilderShell() {
           </div>
         </div>
       </header>
+
+      {isServerRebornFiveDraftMode() ? (
+        <div
+          role="note"
+          className="rounded-2xl border border-[#E8E8E8] bg-white px-4 py-3 text-xs font-bold leading-relaxed text-[#5E5F5E]"
+        >
+          {REBORN_FIVE_CONTRACT_HINT_FA}
+        </div>
+      ) : null}
 
       <div
         role="status"

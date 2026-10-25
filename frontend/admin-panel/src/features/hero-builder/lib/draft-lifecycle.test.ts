@@ -56,3 +56,15 @@ describe("draft lifecycle guards", () => {
     expect(result.markClean).toBe(true);
   });
 });
+
+
+  it("blocks applying initial load when user edited during pending GET", () => {
+    expect(
+      shouldApplyServerDraftLoad({
+        responseEpoch: 1,
+        activeEpoch: 1,
+        localEditGeneration: 2,
+        editGenerationAtLoadStart: 0,
+      }),
+    ).toBe("ignore_local_edits");
+  });

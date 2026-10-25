@@ -30,6 +30,7 @@ export function useServerHeroDraft() {
   const [draftSave, setDraftSave] = useState<DraftSaveState>("idle");
   const [draftEtag, setDraftEtag] = useState<string | null>(null);
   const [loadErrorFa, setLoadErrorFa] = useState<string | null>(null);
+  const [serverBaselineReady, setServerBaselineReady] = useState(env.USE_MOCK);
 
   const loadEpochRef = useRef(0);
   const saveInFlightRef = useRef(false);
@@ -55,6 +56,7 @@ export function useServerHeroDraft() {
       setDraftEtag(etag);
       setDraftLoad("ready");
       setDraftSave("idle");
+      setServerBaselineReady(true);
       skipCategoryDockSyncRef.current = true;
       return true;
     },
@@ -68,10 +70,23 @@ export function useServerHeroDraft() {
     try {
       const { draft, etag } = await loadHeroDraft();
       if (epoch !== loadEpochRef.current) return;
-      const applied = applyLoadedDraft(draft.draft_json, etag, session);
-      if (!applied && epoch === loadEpochRef.current) {
-        setDraftLoad("ready");
+      const decision = shouldApplyServerDraftLoad({
+        responseEpoch: session.epoch,
+        activeEpoch: loadEpochRef.current,
+        localEditGeneration: useHeroBuilderStore.getState().getEditGeneration(),
+        editGenerationAtLoadStart: session.editGenerationAtStart,
+      });
+      if (decision !== "apply") {
+        if (decision === "ignore_local_edits") {
+          setServerBaselineReady(false);
+          setDraftLoad("error");
+          setLoadErrorFa(
+            "هنگام بارگذاری پیش‌نویس سرور ویرایش کردید — برای ادامه، بارگذاری مجدد کنید.",
+          );
+        }
+        return;
       }
+      applyLoadedDraft(draft.draft_json, etag, session);
     } catch (err) {
       if (epoch !== loadEpochRef.current) return;
       setDraftLoad("error");
@@ -174,9 +189,12 @@ export function useServerHeroDraft() {
     }
   }, [draftEtag]);
 
+  const canSaveDraft = !env.USE_MOCK && serverBaselineReady && draftLoad === "ready";
+
   return {
     draftLoad,
     draftSave,
+    canSaveDraft,
     loadErrorFa,
     reloadAfterConflictRef,
     reloadServerDraft,
