@@ -1,0 +1,38 @@
+{
+  "decision_schema_version": "1",
+  "decision_type": "STAGE1_OWNER_FINANCIAL_APPROVAL",
+  "decision_status": "OWNER_FINANCIAL_APPROVED",
+  "decision_recorded_at": "2026-10-25T08:17:54+00:00",
+  "decision_recorded_by_role": "engineering_evidence_clerk",
+  "decision_source": "owner_explicit_confirmation_pr552_20261025",
+  "decision_scope": {
+    "financial_values": true,
+    "stage1_manifest_identity": true,
+    "production_apply": false,
+    "authenticated_acceptance_record": false
+  },
+  "pricing_policy_id": "AST_COOPERATION_LIST_RIAL_DIV_10",
+  "approved_engineering_commit_sha": "65fdc144d42a9f66e9c286c4d0a23d441b4be04f",
+  "approved_product_ids": [
+    1067,
+    1078,
+    1168,
+    1176,
+    1680
+  ],
+  "approved_total_proposed_selling_toman": 101010000,
+  "approved_stage1_manifest_sha256": "ae82e5bb9ebed1508df97797795f6df5440944663a4e891618b7fa8ad0f1abb2",
+  "approved_master_update_manifest_sha256": "7a92ad9d458c9faec7365261b4ac19511900a40e7ba71459cb83283c2eb23379",
+  "approved_stage1_owner_bundle_sha256": "49f953370267ae4bd647dba47420b7d1738710d9ce7cf645658aa313dce2ab92",
+  "acceptance_record_template_digest": "0f9adb1a135467d85cdc527181dd8e061fc39813ee26a2cb49df266819024065",
+  "next_required_status": "STAGE1_FINANCIAL_APPROVED — SIGNING_AND_PRODUCTION_PREFLIGHT_READY",
+  "explicit_non_authorizations": [
+    "production_apply",
+    "canary_database_mutation",
+    "production_migration",
+    "merge_or_deployment",
+    "automatic_product_create",
+    "stage2_or_stage3_execution"
+  ],
+  "decision_record_digest": "2944ee71a115de72218c71b7fa5756f0074174701c7cd516ccf7b9f7b0c3f804"
+}

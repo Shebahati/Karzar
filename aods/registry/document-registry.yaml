@@ -2768,6 +2768,30 @@ documents:
     owner_role: R-OPS
     branch: chore/ast-price-catalog-20261024
 
+  - id: AST-UPDATE-MFR-QA-HOLD-COHORT-20261024
+    path: audit/ast-price-and-catalog-20261024/sanitized/UPDATE_MANUFACTURER_QA_HOLD_COHORT.json
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+    branch: chore/ast-price-catalog-20261024
+
+  - id: AST-OWNER-FINANCIAL-DECISION-STAGE1-20261025
+    path: audit/ast-price-and-catalog-20261024/sanitized/OWNER_FINANCIAL_DECISION_STAGE1.json
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+    branch: chore/ast-price-catalog-20261024
+
+  - id: AST-STAGE1-PREFLIGHT-SNAPSHOT-20261025
+    path: audit/ast-price-and-catalog-20261024/sanitized/STAGE1_PRODUCTION_PREFLIGHT_SNAPSHOT.json
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+    branch: chore/ast-price-catalog-20261024
+
   - id: AST-UPDATE-OWNER-EVIDENCE-INDEX-20261024
     path: audit/ast-price-and-catalog-20261024/sanitized/UPDATE_OWNER_EVIDENCE_INDEX.json
     class: EVIDENCE
