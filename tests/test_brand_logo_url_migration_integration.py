@@ -39,9 +39,9 @@ def _run_alembic(db_name: str, *args: str) -> None:
     )
 
 
-def test_alembic_single_head_is_a3f410():
+def test_alembic_single_head_is_order_attribution():
     heads = get_alembic_script_directory().get_heads()
-    assert heads == ["a3f410b5c6d7"]
+    assert heads == ["c3d4e5f6a7b8"]
 
 
 @requires_postgres
@@ -59,7 +59,7 @@ def test_c1_drift_upgrade_to_head_creates_bestseller_without_seeding():
             conn = await connect_disposable(db_name)
             try:
                 rev = await conn.fetchval("SELECT version_num FROM alembic_version")
-                assert rev == "a3f410b5c6d7"
+                assert rev == "c3d4e5f6a7b8"
                 preserved = await conn.fetchval(
                     "SELECT logo_url FROM brands WHERE slug = $1",
                     slug,

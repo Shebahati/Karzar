@@ -17,3 +17,9 @@ export interface AttributionState {
   first_touch: AcquisitionTouch | null;
   last_non_direct_touch: AcquisitionTouch | null;
 }
+
+/** Checkout POST body: client attribution snapshot (server re-validates). */
+export interface AcquisitionCheckoutSnapshot {
+  first_touch: AcquisitionTouch | null;
+  last_non_direct_touch: AcquisitionTouch | null;
+}

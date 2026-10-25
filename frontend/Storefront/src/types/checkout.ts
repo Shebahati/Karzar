@@ -1,5 +1,6 @@
 /** Checkout / order / inquiry payload + response types. */
 
+import type { AcquisitionCheckoutSnapshot } from "@/lib/attribution/types";
 import type { OrderStatus } from "@/types/order";
 
 export type CheckoutMode = "purchase" | "inquiry";
@@ -37,10 +38,7 @@ export interface CheckoutPayload {
   shipping_method_code?: string | null;
   /** Inquiry mode only (optional B2B company). */
   company_name?: string | null;
-  acquisition?: {
-    first_touch?: Record<string, unknown> | null;
-    last_non_direct_touch?: Record<string, unknown> | null;
-  } | null;
+  acquisition?: AcquisitionCheckoutSnapshot | null;
 }
 
 export interface CheckoutResponse {

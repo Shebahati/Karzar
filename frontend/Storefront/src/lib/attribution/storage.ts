@@ -1,5 +1,5 @@
 import { ATTRIBUTION_COOKIE, ATTRIBUTION_MAX_AGE_DAYS } from "./constants";
-import type { AcquisitionTouch, AttributionState } from "./types";
+import type { AcquisitionCheckoutSnapshot, AcquisitionTouch, AttributionState } from "./types";
 import { classifyVisit, mergeState } from "./resolver";
 
 const MAX_AGE_MS = ATTRIBUTION_MAX_AGE_DAYS * 24 * 60 * 60 * 1000;
@@ -39,7 +39,7 @@ export function captureAttributionFromWindow() {
   writeCookie(merged);
 }
 
-export function getAttributionCheckoutSnapshot() {
+export function getAttributionCheckoutSnapshot(): AcquisitionCheckoutSnapshot | null {
   const state = readCookie();
   if (!state) return null;
   return {
