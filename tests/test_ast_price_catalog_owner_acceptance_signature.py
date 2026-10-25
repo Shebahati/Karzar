@@ -28,7 +28,9 @@ from catalog_target.ast_price_catalog_owner_acceptance_trust import (  # noqa: E
     build_trust_anchor_payload,
     canonical_allowed_signers_path,
 )
-from catalog_target.ast_price_catalog_stage1_bindings import STAGE1_OWNER_BUNDLE_SHA256  # noqa: E402
+from catalog_target.ast_price_catalog_stage1_bindings import (  # noqa: E402
+    STAGE1_OWNER_BUNDLE_SHA256,
+)
 from catalog_target.sales_wave_apply import ApplyAbort  # noqa: E402
 
 
