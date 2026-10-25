@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import status
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -28,6 +28,8 @@ from app.schemas.hero_design import (
     REBORN_FIVE_R0_SLIDE_ASSETS,
     REBORN_FIVE_SLIDE_IDS,
     HeroValidationErrorItem,
+    format_draft_etag,
+    DRAFT_ETAG_PREFIX,
 )
 from app.services.audit_service import record_audit
 
@@ -338,6 +340,97 @@ async def list_revisions(
 
 async def get_draft_row(db: AsyncSession) -> HeroDesignDraft | None:
     return await db.get(HeroDesignDraft, 1)
+
+
+def parse_draft_if_match(header: str | None) -> int | None:
+    """Parse If-Match for draft saves. Accepts `hero-draft-3` or `"hero-draft-3"`."""
+    if not header or not header.strip():
+        return None
+    token = header.strip().split(",", 1)[0].strip()
+    if token.startswith("W/"):
+        token = token[2:].strip()
+    if token.startswith('"') and token.endswith('"') and len(token) >= 2:
+        token = token[1:-1]
+    if not token.startswith(DRAFT_ETAG_PREFIX):
+        return None
+    suffix = token[len(DRAFT_ETAG_PREFIX) :]
+    if not suffix.isdigit():
+        return None
+    try:
+        version = int(suffix)
+    except ValueError:
+        return None
+    return version if version >= 1 else None
+
+
+async def save_server_draft(
+    db: AsyncSession,
+    *,
+    actor: User,
+    pack: dict[str, Any],
+    expected_lock_version: int,
+) -> HeroDesignDraft:
+    errors = validate_pack(pack)
+    if errors:
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            error_code=ErrorCode.VALIDATION_FAILED,
+            message="Pack validation failed",
+            details=[e.model_dump() for e in errors],
+        )
+
+    now = datetime.now(UTC)
+    stmt = (
+        update(HeroDesignDraft)
+        .where(
+            HeroDesignDraft.id == 1,
+            HeroDesignDraft.lock_version == expected_lock_version,
+        )
+        .values(
+            draft_json=pack,
+            lock_version=expected_lock_version + 1,
+            updated_by=actor.id,
+            updated_at=now,
+        )
+        .returning(HeroDesignDraft)
+    )
+    result = await db.execute(stmt)
+    row = result.scalar_one_or_none()
+    if row is not None:
+        await record_audit(
+            db,
+            actor_user_id=actor.id,
+            action="hero_design.draft.save",
+            entity_type="hero_design",
+            entity_id=str(row.base_revision_id or ""),
+            details={"lock_version": row.lock_version},
+        )
+        await db.flush()
+        return row
+
+    existing = await get_draft_row(db)
+    if existing is None:
+        raise api_error(
+            status.HTTP_404_NOT_FOUND,
+            error_code=ErrorCode.NOT_FOUND,
+            message="No draft",
+        )
+    raise api_error(
+        status.HTTP_412_PRECONDITION_FAILED,
+        error_code=ErrorCode.CONFLICT,
+        message="Draft version mismatch",
+        details=[
+            {
+                "field": "If-Match",
+                "message": (
+                    f"expected {format_draft_etag(expected_lock_version)} "
+                    f"current {format_draft_etag(existing.lock_version)}"
+                ),
+            }
+        ],
+        headers={"ETag": format_draft_etag(existing.lock_version)},
+    )
+
 
 
 async def publish_from_server_draft(

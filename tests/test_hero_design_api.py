@@ -186,13 +186,95 @@ def test_draft_get_read_only(hero_seeded, admin_headers):
     assert res.json()["lock_version"] >= 1
 
 
-def test_draft_put_deferred(admin_headers):
+def test_draft_put_requires_if_match(hero_seeded, admin_headers):
     res = client.put(
         "/api/v1/cms/hero-design/draft",
-        json={"draft_json": {}},
+        json={"pack_json": {}},
         headers=admin_headers,
     )
-    assert res.status_code == 501
+    assert res.status_code == 428
+
+
+def test_draft_put_stale_version(hero_seeded, admin_headers):
+    got = client.get("/api/v1/cms/hero-design/draft", headers=admin_headers)
+    etag = got.headers["etag"]
+    pack = copy.deepcopy(got.json()["draft_json"])
+    pack["publishedAt"] = "2099-01-01T00:00:00.000Z"
+    ok = client.put(
+        "/api/v1/cms/hero-design/draft",
+        json={"pack_json": pack},
+        headers={**admin_headers, "If-Match": etag},
+    )
+    assert ok.status_code == 200
+    stale = client.put(
+        "/api/v1/cms/hero-design/draft",
+        json={"pack_json": pack},
+        headers={**admin_headers, "If-Match": etag},
+    )
+    assert stale.status_code == 412
+    assert stale.headers.get("etag")
+    after = client.get("/api/v1/cms/hero-design/draft", headers=admin_headers)
+    assert after.json()["lock_version"] == ok.json()["lock_version"]
+
+
+def test_draft_get_etag_format(hero_seeded, admin_headers):
+    res = client.get("/api/v1/cms/hero-design/draft", headers=admin_headers)
+    etag = res.headers["etag"]
+    lv = res.json()["lock_version"]
+    assert etag == f'"hero-draft-{lv}"'
+
+
+def test_draft_put_validation_no_mutation(hero_seeded, admin_headers):
+    before = client.get("/api/v1/cms/hero-design/draft", headers=admin_headers)
+    etag = before.headers["etag"]
+    bad = copy.deepcopy(before.json()["draft_json"])
+    bad["slides"] = []
+    res = client.put(
+        "/api/v1/cms/hero-design/draft",
+        json={"pack_json": bad},
+        headers={**admin_headers, "If-Match": etag},
+    )
+    assert res.status_code == 422
+    after = client.get("/api/v1/cms/hero-design/draft", headers=admin_headers)
+    assert after.headers["etag"] == etag
+
+
+def test_draft_put_unauthenticated(hero_seeded):
+    res = client.put(
+        "/api/v1/cms/hero-design/draft",
+        json={"pack_json": {}},
+        headers={"If-Match": '"hero-draft-1"'},
+    )
+    assert res.status_code == 401
+
+
+def test_draft_put_forbidden_non_admin(hero_seeded, admin_headers):
+    from app.api.deps import get_current_super_admin
+
+    app.dependency_overrides.pop(get_current_super_admin, None)
+    headers = {"Authorization": f"Bearer {create_access_token(subject='09123333333')}"}
+    res = client.put(
+        "/api/v1/cms/hero-design/draft",
+        json={"pack_json": {}},
+        headers={**headers, "If-Match": '"hero-draft-1"'},
+    )
+    assert res.status_code in (403, 401)
+
+
+def test_draft_save_does_not_move_published_pointer(hero_seeded, admin_headers):
+    pub_before = client.get("/api/v1/cms/hero-design/published", headers=admin_headers)
+    draft = client.get("/api/v1/cms/hero-design/draft", headers=admin_headers)
+    pack = copy.deepcopy(draft.json()["draft_json"])
+    pack["publishedAt"] = "2098-06-01T00:00:00.000Z"
+    saved = client.put(
+        "/api/v1/cms/hero-design/draft",
+        json={"pack_json": pack},
+        headers={**admin_headers, "If-Match": draft.headers["etag"]},
+    )
+    assert saved.status_code == 200
+    pub_after = client.get("/api/v1/cms/hero-design/published", headers=admin_headers)
+    assert pub_after.json()["revision_id"] == pub_before.json()["revision_id"]
+    assert pub_after.json()["etag"] == pub_before.json()["etag"]
 
 
 def test_revision_history(hero_seeded, admin_headers):
@@ -296,3 +378,30 @@ def test_validate_malformed_pack_returns_structured_errors(admin_headers):
     body = res.json()
     assert body["valid"] is False
     assert body["errors"]
+
+
+def test_draft_concurrent_save_only_one_wins(hero_seeded, admin_headers):
+    draft = client.get("/api/v1/cms/hero-design/draft", headers=admin_headers)
+    etag = draft.headers["etag"]
+    pack_a = copy.deepcopy(draft.json()["draft_json"])
+    pack_b = copy.deepcopy(draft.json()["draft_json"])
+    pack_a["publishedAt"] = "2097-01-01T00:00:00.000Z"
+    pack_b["publishedAt"] = "2097-02-01T00:00:00.000Z"
+
+    async def _run_concurrent():
+        from httpx import ASGITransport, AsyncClient
+
+        async def _save(pack):
+            transport = ASGITransport(app=app)
+            async with AsyncClient(transport=transport, base_url="http://testserver") as ac:
+                return await ac.put(
+                    "/api/v1/cms/hero-design/draft",
+                    json={"pack_json": pack},
+                    headers={**admin_headers, "If-Match": etag},
+                )
+
+        return await asyncio.gather(_save(pack_a), _save(pack_b))
+
+    results = asyncio.run(_run_concurrent())
+    codes = sorted(r.status_code for r in results)
+    assert codes == [200, 412]

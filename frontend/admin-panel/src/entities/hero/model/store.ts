@@ -110,7 +110,7 @@ function persist<T extends object>(
 }
 
 /** Bump key so stale 13-slide local drafts remigrate through normalize. */
-const STORAGE_KEY = "karzar.admin.hero-builder.project.v4";
+const STORAGE_KEY = "karzar.admin.hero-builder.project.v5";
 
 type TreeRootLike = {
   id: number;
@@ -1013,21 +1013,9 @@ export const useHeroBuilderStore = create<HeroBuilderStore>()(
     }),
     {
       name: STORAGE_KEY,
-      partialize: (s) => ({ project: s.project }),
-      merge: (persisted, current) => {
-        const p = persisted as { project?: HeroDesignProject } | undefined;
-        if (!p?.project) return current;
-        return {
-          ...current,
-          project: normalizeHeroProject({
-            ...createDefaultProject(),
-            ...p.project,
-            categoryDock: p.project.categoryDock ?? DEFAULT_CATEGORY_DOCK,
-            mobilePreset: p.project.mobilePreset ?? "balanced",
-            slides: p.project.slides ?? [],
-          }),
-        };
-      },
+      // PR2: server draft is authoritative — do not persist project JSON in localStorage.
+      partialize: () => ({}),
+      merge: (_persisted, current) => current,
     },
   ),
 );

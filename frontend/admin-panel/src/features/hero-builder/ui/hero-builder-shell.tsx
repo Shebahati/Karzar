@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   featuredIndexForSlide,
@@ -15,6 +15,10 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { publishHeroPack } from "../lib/publish-hero";
+import { loadHeroDraft, saveHeroDraft } from "../lib/hero-draft-api";
+import { projectFromPublishedPack } from "../lib/pack-serialization";
+import { ApiError } from "@/lib/api-client";
+import { env } from "@/config/env";
 import {
   isLegacyHeroFilePublishEnabled,
   LEGACY_HERO_FILE_PUBLISH_DISABLED_FA,
@@ -39,10 +43,18 @@ const PHASE_TABS: { id: Phase; label: string }[] = [
   { id: "edit", label: "تنظیمات و پیش‌نمایش" },
 ];
 
+type DraftLoadState = "loading" | "ready" | "error";
+type DraftSaveState = "idle" | "saving" | "saved" | "conflict" | "invalid" | "error";
+
 export function HeroBuilderShell() {
   const legacyFilePublishEnabled = isLegacyHeroFilePublishEnabled();
   const [phase, setPhase] = useState<Phase>("slides");
   const [publishing, setPublishing] = useState(false);
+  const [draftLoad, setDraftLoad] = useState<DraftLoadState>(env.USE_MOCK ? "ready" : "loading");
+  const [draftSave, setDraftSave] = useState<DraftSaveState>("idle");
+  const [draftEtag, setDraftEtag] = useState<string | null>(null);
+  const [loadErrorFa, setLoadErrorFa] = useState<string | null>(null);
+  const reloadAfterConflictRef = useRef(false);
 
   const store = useHeroBuilderStore();
   const { data: tree = [] } = useCategories();
@@ -51,6 +63,79 @@ export function HeroBuilderShell() {
   const activeSlide = store.activeSlide();
   const activeMobilePreset = resolveSlidePreset(activeSlide, project.mobilePreset);
   const issues = store.validationIssues();
+
+
+  const reloadServerDraft = useCallback(async () => {
+    if (env.USE_MOCK) return;
+    setDraftLoad("loading");
+    setLoadErrorFa(null);
+    try {
+      const { draft, etag } = await loadHeroDraft();
+      store.importProject(projectFromPublishedPack(draft.draft_json));
+      setDraftEtag(etag);
+      setDraftLoad("ready");
+      setDraftSave("idle");
+    } catch (err) {
+      setDraftLoad("error");
+      setLoadErrorFa(
+        err instanceof Error ? err.message : "بارگذاری پیش‌نویس از سرور ناموفق بود",
+      );
+    }
+  }, [store]);
+
+  useEffect(() => {
+    void reloadServerDraft();
+  }, [reloadServerDraft]);
+
+  useEffect(() => {
+    if (!dirty || env.USE_MOCK) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [dirty]);
+
+  const saveDraft = async () => {
+    if (env.USE_MOCK) {
+      toast.error("ذخیرهٔ پیش‌نویس سرور در حالت mock فعال نیست");
+      return;
+    }
+    if (!draftEtag) {
+      toast.error("نسخهٔ پیش‌نویس مشخص نیست — صفحه را دوباره بارگذاری کنید");
+      return;
+    }
+    const blockers = store.validationIssues();
+    if (blockers.length) {
+      setDraftSave("invalid");
+      toast.error(blockers[0]!.message);
+      return;
+    }
+    setDraftSave("saving");
+    try {
+      const pack = store.toPublishedPack();
+      const { etag } = await saveHeroDraft(pack, draftEtag);
+      setDraftEtag(etag);
+      store.markClean();
+      setDraftSave("saved");
+      toast.success("پیش‌نویس ذخیره شد");
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 412) {
+        setDraftSave("conflict");
+        toast.error("نسخهٔ پیش‌نویس روی سرور عوض شده — بدون بازنویسی، دوباره بارگذاری کنید");
+        return;
+      }
+      if (err instanceof ApiError && err.status === 422) {
+        setDraftSave("invalid");
+        const first = Object.values(err.fieldErrors)[0];
+        toast.error(first ?? err.message);
+        return;
+      }
+      setDraftSave("error");
+      toast.error(err instanceof Error ? err.message : "ذخیرهٔ پیش‌نویس ناموفق بود");
+    }
+  };
 
   useEffect(() => {
     const l1 = tree.filter((r) => r.parent_id == null);
@@ -134,9 +219,33 @@ export function HeroBuilderShell() {
                 </button>
               ))}
             </nav>
+            {draftLoad === "loading" ? (
+              <span className="rounded-lg bg-[#F5F5F5] px-2 py-0.5 text-[10px] font-bold text-[#5E5F5E]">
+                در حال بارگذاری پیش‌نویس…
+              </span>
+            ) : null}
+            {draftLoad === "error" ? (
+              <span className="rounded-lg bg-[#D02327]/10 px-2 py-0.5 text-[10px] font-bold text-[#D02327]">
+                خطا در بارگذاری پیش‌نویس
+              </span>
+            ) : null}
             {dirty ? (
               <span className="rounded-lg bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-700">
-                ذخیره‌نشده
+                تغییرات ذخیره‌نشده
+              </span>
+            ) : draftSave === "saved" ? (
+              <span className="rounded-lg bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                پیش‌نویس ذخیره شد
+              </span>
+            ) : null}
+            {draftSave === "saving" ? (
+              <span className="rounded-lg bg-[#F5F5F5] px-2 py-0.5 text-[10px] font-bold text-[#5E5F5E]">
+                در حال ذخیره…
+              </span>
+            ) : null}
+            {draftSave === "conflict" ? (
+              <span className="rounded-lg bg-[#D02327]/10 px-2 py-0.5 text-[10px] font-bold text-[#D02327]">
+                تعارض نسخه
               </span>
             ) : null}
             {issues.length ? (
@@ -188,6 +297,15 @@ export function HeroBuilderShell() {
                 </Button>
               </>
             ) : null}
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={draftLoad !== "ready" || draftSave === "saving" || env.USE_MOCK}
+              onClick={() => void saveDraft()}
+            >
+              {draftSave === "saving" ? "در حال ذخیره…" : "ذخیرهٔ پیش‌نویس"}
+            </Button>
             <span
               title={
                 legacyFilePublishEnabled
@@ -208,6 +326,45 @@ export function HeroBuilderShell() {
           </div>
         </div>
       </header>
+
+      <div
+        role="status"
+        className="rounded-2xl border border-[#E8E8E8] bg-[#FAFAFA] px-4 py-3 text-xs font-bold leading-relaxed text-[#1A1A1A]"
+      >
+        ذخیرهٔ پیش‌نویس روی سرور (نسخه‌دار) فعال است. انتشار روی سایت هنوز غیرفعال است و به تأیید جداگانه نیاز دارد.
+      </div>
+
+      {draftLoad === "error" && loadErrorFa ? (
+        <div className="rounded-2xl border border-[#D02327]/30 bg-[#FFF5F5] px-4 py-3 text-xs font-bold text-[#D02327]">
+          {loadErrorFa}
+          <Button type="button" size="sm" variant="outline" className="ms-2" onClick={() => void reloadServerDraft()}>
+            تلاش دوباره
+          </Button>
+        </div>
+      ) : null}
+
+      {draftSave === "conflict" ? (
+        <div className="rounded-2xl border border-amber-400/80 bg-amber-50 px-4 py-3 text-xs font-bold leading-relaxed text-amber-950">
+          نسخهٔ پیش‌نویس روی سرور جدیدتر است. اگر بارگذاری مجدد کنید، تغییرات ذخیره‌نشدهٔ محلی از بین می‌رود.
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="ms-2"
+            onClick={() => {
+              if (dirty && !reloadAfterConflictRef.current) {
+                reloadAfterConflictRef.current = true;
+                toast.message("برای بارگذاری مجدد دوباره کلیک کنید — تغییرات محلی پاک می‌شود");
+                return;
+              }
+              reloadAfterConflictRef.current = false;
+              void reloadServerDraft();
+            }}
+          >
+            بارگذاری مجدد از سرور
+          </Button>
+        </div>
+      ) : null}
 
       {!legacyFilePublishEnabled ? (
         <div
