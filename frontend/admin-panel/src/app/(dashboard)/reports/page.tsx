@@ -1,9 +1,11 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Activity, Bag2, Buy, Chart, Danger, Wallet } from "react-iconly";
 
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -44,8 +46,20 @@ function ReportStat({ label, value, icon: Icon, loading, hint }: ReportStatProps
 }
 
 export default function ReportsPage() {
+  const [acquisitionFrom, setAcquisitionFrom] = useState("");
+  const [acquisitionTo, setAcquisitionTo] = useState("");
+  const acquisitionParams = useMemo(() => {
+    const params: { from_date?: string; to_date?: string } = {};
+    if (acquisitionFrom) {
+      params.from_date = `${acquisitionFrom}T00:00:00+03:30`;
+    }
+    if (acquisitionTo) {
+      params.to_date = `${acquisitionTo}T23:59:59+03:30`;
+    }
+    return params;
+  }, [acquisitionFrom, acquisitionTo]);
   const { data: acquisitionReport, isPending: acquisitionPending, isError: acquisitionError } =
-    useAcquisitionReport();
+    useAcquisitionReport(acquisitionParams);
   const { data: stats, isPending: statsPending, isError: statsError } = useProductStatistics();
   const { data: websiteSalesSummary, isPending: salesPending } = useWebsitePaidSales();
   const { data: ordersData, isPending: ordersPending } = useOrders({ limit: 200 });
@@ -175,6 +189,39 @@ export default function ReportsPage() {
 
       <div>
         <h3 className="mb-3 text-sm font-bold text-foreground">منابع ورود سفارش (سرور)</h3>
+        <div className="mb-3 flex flex-wrap items-end gap-3">
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-muted-foreground" htmlFor="acq-from">از تاریخ</label>
+            <Input
+              id="acq-from"
+              type="date"
+              value={acquisitionFrom}
+              onChange={(e) => setAcquisitionFrom(e.target.value)}
+              className="w-[11rem]"
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-muted-foreground" htmlFor="acq-to">تا تاریخ</label>
+            <Input
+              id="acq-to"
+              type="date"
+              value={acquisitionTo}
+              onChange={(e) => setAcquisitionTo(e.target.value)}
+              className="w-[11rem]"
+            />
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setAcquisitionFrom("");
+              setAcquisitionTo("");
+            }}
+          >
+            پاک کردن بازه
+          </Button>
+        </div>
         <Card>
           <CardContent className="p-0">
             {acquisitionPending ? (
