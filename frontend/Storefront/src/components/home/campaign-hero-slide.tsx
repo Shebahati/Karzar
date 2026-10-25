@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import {
-  CAMPAIGN_COMPACT_SAFE_PADDING_X,
+  CAMPAIGN_COMPACT_COPY_STYLE,
   CAMPAIGN_DESKTOP_COPY_MAX_WIDTH,
   CAMPAIGN_DESKTOP_HEADER_CLEARANCE,
   CAMPAIGN_DESKTOP_SAFE_PADDING_X,
@@ -43,18 +43,8 @@ function HeroCopyStack({
         "flex w-full flex-col items-start text-right transition-opacity duration-300",
         !visible && "pointer-events-none opacity-0",
         visible && "opacity-100",
-        compact && "box-border w-full max-w-full",
+        compact && "box-border w-auto max-w-full self-end",
       )}
-      style={
-        compact
-          ? {
-              marginInline: CAMPAIGN_COMPACT_SAFE_PADDING_X,
-              width: "auto",
-              maxWidth: "100%",
-              boxSizing: "border-box",
-            }
-          : undefined
-      }
       aria-hidden={!visible}
       data-testid="campaign-hero-copy-stack"
     >
@@ -182,6 +172,7 @@ export function CampaignHeroSlide({
             "relative z-10 box-border flex w-full shrink-0 flex-col bg-[#121212]",
             media.compactCopyClass,
           )}
+          style={CAMPAIGN_COMPACT_COPY_STYLE}
         >
           <HeroCopyStack
             slide={slide}
