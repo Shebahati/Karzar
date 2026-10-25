@@ -14,7 +14,6 @@ from app.schemas.hero_design import (
     HeroDesignedPackResponse,
     HeroDraftPutRequest,
     HeroDraftReadResponse,
-    format_draft_etag,
     HeroPublishRequest,
     HeroPublishResult,
     HeroRevisionListResponse,
@@ -22,6 +21,7 @@ from app.schemas.hero_design import (
     HeroRollbackRequest,
     HeroValidateRequest,
     HeroValidateResponse,
+    format_draft_etag,
 )
 from app.services import hero_design_service as hero_service
 
@@ -168,8 +168,8 @@ async def put_draft(
     actor: User = Depends(get_current_super_admin),
     db: AsyncSession = Depends(get_db),
 ):
-    expected = hero_service.parse_draft_if_match(if_match)
-    if expected is None:
+    parsed = hero_service.parse_draft_if_match(if_match)
+    if parsed.status == "missing":
         raise api_error(
             status.HTTP_428_PRECONDITION_REQUIRED,
             error_code=ErrorCode.BAD_REQUEST,
@@ -177,7 +177,19 @@ async def put_draft(
             details=[
                 {
                     "field": "If-Match",
-                    "message": "Use ETag from GET /cms/hero-design/draft (hero-draft-{lock_version})",
+                    "message": 'Expected strong ETag `"hero-draft-{lock_version}"` from GET draft',
+                }
+            ],
+        )
+    if parsed.status == "malformed":
+        raise api_error(
+            status.HTTP_400_BAD_REQUEST,
+            error_code=ErrorCode.BAD_REQUEST,
+            message="Invalid If-Match header",
+            details=[
+                {
+                    "field": "If-Match",
+                    "message": 'Must be a single strong ETag `"hero-draft-{lock_version}"`',
                 }
             ],
         )
@@ -185,7 +197,7 @@ async def put_draft(
         db,
         actor=actor,
         pack=body.pack_json,
-        expected_lock_version=expected,
+        expected_lock_version=parsed.lock_version,
     )
     await db.commit()
     response.headers["ETag"] = format_draft_etag(draft.lock_version)

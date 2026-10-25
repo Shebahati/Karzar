@@ -248,17 +248,14 @@ def test_draft_put_unauthenticated(hero_seeded):
     assert res.status_code == 401
 
 
-def test_draft_put_forbidden_non_admin(hero_seeded, admin_headers):
-    from app.api.deps import get_current_super_admin
-
-    app.dependency_overrides.pop(get_current_super_admin, None)
-    headers = {"Authorization": f"Bearer {create_access_token(subject='09123333333')}"}
+def test_draft_put_forbidden_non_admin(hero_seeded, b2c_customer_headers):
     res = client.put(
         "/api/v1/cms/hero-design/draft",
         json={"pack_json": {}},
-        headers={**headers, "If-Match": '"hero-draft-1"'},
+        headers={**b2c_customer_headers, "If-Match": '"hero-draft-1"'},
     )
-    assert res.status_code in (403, 401)
+    assert res.status_code == 403
+    assert res.json()["error_code"] == "FORBIDDEN"
 
 
 def test_draft_save_does_not_move_published_pointer(hero_seeded, admin_headers):
@@ -405,3 +402,46 @@ def test_draft_concurrent_save_only_one_wins(hero_seeded, admin_headers):
     results = asyncio.run(_run_concurrent())
     codes = sorted(r.status_code for r in results)
     assert codes == [200, 412]
+
+
+def test_draft_put_if_match_malformed_weak(hero_seeded, admin_headers):
+    res = client.put(
+        "/api/v1/cms/hero-design/draft",
+        json={"pack_json": {}},
+        headers={**admin_headers, "If-Match": 'W/"hero-draft-1"'},
+    )
+    assert res.status_code == 400
+    assert res.json()["message"] == "Invalid If-Match header"
+
+
+def test_draft_put_if_match_malformed_unquoted(hero_seeded, admin_headers):
+    res = client.put(
+        "/api/v1/cms/hero-design/draft",
+        json={"pack_json": {}},
+        headers={**admin_headers, "If-Match": "hero-draft-1"},
+    )
+    assert res.status_code == 400
+
+
+def test_draft_put_if_match_malformed_multiple(hero_seeded, admin_headers):
+    res = client.put(
+        "/api/v1/cms/hero-design/draft",
+        json={"pack_json": {}},
+        headers={**admin_headers, "If-Match": '"hero-draft-1", "hero-draft-2"'},
+    )
+    assert res.status_code == 400
+
+
+def test_draft_round_trip_no_edit_preserves_fixture(hero_seeded, admin_headers):
+    got = client.get("/api/v1/cms/hero-design/draft", headers=admin_headers)
+    etag = got.headers["etag"]
+    pack = copy.deepcopy(got.json()["draft_json"])
+    before_sha = hero_svc.pack_canonical_sha256(pack)
+    saved = client.put(
+        "/api/v1/cms/hero-design/draft",
+        json={"pack_json": pack},
+        headers={**admin_headers, "If-Match": etag},
+    )
+    assert saved.status_code == 200
+    after = client.get("/api/v1/cms/hero-design/draft", headers=admin_headers)
+    assert hero_svc.pack_canonical_sha256(after.json()["draft_json"]) == before_sha

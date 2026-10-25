@@ -23,13 +23,13 @@ from app.db.models.hero_design import (
 )
 from app.db.models.user import User
 from app.schemas.hero_design import (
+    DRAFT_ETAG_PREFIX,
     EXPECTED_R0_SHA256,
     REBORN_FIVE_DOCK_KEYS,
     REBORN_FIVE_R0_SLIDE_ASSETS,
     REBORN_FIVE_SLIDE_IDS,
     HeroValidationErrorItem,
     format_draft_etag,
-    DRAFT_ETAG_PREFIX,
 )
 from app.services.audit_service import record_audit
 
@@ -342,25 +342,37 @@ async def get_draft_row(db: AsyncSession) -> HeroDesignDraft | None:
     return await db.get(HeroDesignDraft, 1)
 
 
-def parse_draft_if_match(header: str | None) -> int | None:
-    """Parse If-Match for draft saves. Accepts `hero-draft-3` or `"hero-draft-3"`."""
-    if not header or not header.strip():
-        return None
-    token = header.strip().split(",", 1)[0].strip()
+class DraftIfMatchParse:
+    __slots__ = ("status", "lock_version")
+
+    def __init__(self, status: str, lock_version: int | None = None) -> None:
+        self.status = status
+        self.lock_version = lock_version
+
+
+def parse_draft_if_match(header: str | None) -> DraftIfMatchParse:
+    """Strict strong ETag only: `"hero-draft-{lock_version}"`."""
+
+    if header is None or not header.strip():
+        return DraftIfMatchParse("missing")
+    raw = header.strip()
+    if "," in raw:
+        return DraftIfMatchParse("malformed")
+    token = raw
     if token.startswith("W/"):
-        token = token[2:].strip()
-    if token.startswith('"') and token.endswith('"') and len(token) >= 2:
-        token = token[1:-1]
-    if not token.startswith(DRAFT_ETAG_PREFIX):
-        return None
-    suffix = token[len(DRAFT_ETAG_PREFIX) :]
+        return DraftIfMatchParse("malformed")
+    if not (token.startswith('"') and token.endswith('"') and len(token) >= 2):
+        return DraftIfMatchParse("malformed")
+    inner = token[1:-1]
+    if not inner.startswith(DRAFT_ETAG_PREFIX):
+        return DraftIfMatchParse("malformed")
+    suffix = inner[len(DRAFT_ETAG_PREFIX) :]
     if not suffix.isdigit():
-        return None
-    try:
-        version = int(suffix)
-    except ValueError:
-        return None
-    return version if version >= 1 else None
+        return DraftIfMatchParse("malformed")
+    version = int(suffix)
+    if version < 1:
+        return DraftIfMatchParse("malformed")
+    return DraftIfMatchParse("ok", version)
 
 
 async def save_server_draft(

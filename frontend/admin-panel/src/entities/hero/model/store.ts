@@ -60,7 +60,7 @@ function create<T extends object>() {
       listeners.forEach((l) => l());
     };
     state = initializer(set, get);
-    const useStore = (): T =>
+    const useStore = ((): T =>
       useSyncExternalStore(
         (onStoreChange) => {
           listeners.add(onStoreChange);
@@ -70,7 +70,8 @@ function create<T extends object>() {
         },
         () => state,
         () => state,
-      );
+      )) as (() => T) & { getState: GetFn<T> };
+    useStore.getState = get;
     return useStore;
   };
 }
@@ -148,6 +149,7 @@ interface HeroBuilderStore {
   project: HeroDesignProject;
   selectedLayerId: string | null;
   dirty: boolean;
+  editGeneration: number;
   history: HeroDesignProject[];
   future: HeroDesignProject[];
   /** L1 categories available to add (computed on sync) */
@@ -215,18 +217,21 @@ interface HeroBuilderStore {
   redo: () => void;
   resetActive: () => void;
   importProject: (project: HeroDesignProject) => void;
+  importServerDraft: (project: HeroDesignProject) => void;
   exportProjectJson: () => string;
   toPublishedPack: () => PublishedHeroPack;
-  markClean: () => void;
+  markClean: (atGeneration?: number) => void;
+  getEditGeneration: () => number;
 }
 
 type HeroButtonLoose = HeroBuilderConfig["buttons"][number];
 
-function pushHistory(state: Pick<HeroBuilderStore, "project" | "history">) {
+function pushHistory(state: Pick<HeroBuilderStore, "project" | "history" | "editGeneration">) {
   return {
     history: [...state.history.slice(-24), state.project],
     future: [] as HeroDesignProject[],
     dirty: true,
+    editGeneration: state.editGeneration + 1,
   };
 }
 
@@ -242,6 +247,7 @@ export const useHeroBuilderStore = create<HeroBuilderStore>()(
       project: createDefaultProject(),
       selectedLayerId: "typography",
       dirty: false,
+      editGeneration: 0,
       history: [],
       future: [],
       dockAvailable: [],
@@ -769,6 +775,7 @@ export const useHeroBuilderStore = create<HeroBuilderStore>()(
           };
           return {
             dirty: true,
+            editGeneration: s.editGeneration + 1,
             project: withSlideConfig(s.project, slideId, (config) => {
               if (kind === "typography") {
                 return { ...config, typography: { ...config.typography, position: nextPos } };
@@ -951,6 +958,7 @@ export const useHeroBuilderStore = create<HeroBuilderStore>()(
           history: history.slice(0, -1),
           future: [project, ...future],
           dirty: true,
+          editGeneration: get().editGeneration + 1,
         });
       },
 
@@ -963,6 +971,7 @@ export const useHeroBuilderStore = create<HeroBuilderStore>()(
           future: future.slice(1),
           history: [...history, project],
           dirty: true,
+          editGeneration: get().editGeneration + 1,
         });
       },
 
@@ -978,6 +987,17 @@ export const useHeroBuilderStore = create<HeroBuilderStore>()(
         set({
           project: normalizeHeroProject(project),
           dirty: false,
+          editGeneration: 0,
+          history: [],
+          future: [],
+          selectedLayerId: "typography",
+        }),
+
+      importServerDraft: (project) =>
+        set({
+          project,
+          dirty: false,
+          editGeneration: 0,
           history: [],
           future: [],
           selectedLayerId: "typography",
@@ -1009,7 +1029,14 @@ export const useHeroBuilderStore = create<HeroBuilderStore>()(
         };
       },
 
-      markClean: () => set({ dirty: false }),
+      markClean: (atGeneration?: number) => {
+        const current = get();
+        if (atGeneration !== undefined && atGeneration !== current.editGeneration) {
+          return;
+        }
+        set({ dirty: false });
+      },
+      getEditGeneration: () => get().editGeneration,
     }),
     {
       name: STORAGE_KEY,

@@ -1,0 +1,186 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+
+import { useHeroBuilderStore } from "@/entities/hero";
+import type { PublishedHeroPack } from "@/entities/hero";
+import { ApiError } from "@/lib/api-client";
+import { env } from "@/config/env";
+
+import { loadHeroDraft, saveHeroDraft } from "./hero-draft-api";
+import {
+  beginDraftLoadSession,
+  consumeInitialLoadSlot,
+  nextLoadEpoch,
+  resolveSaveCompletion,
+  shouldApplyServerDraftLoad,
+} from "./draft-lifecycle";
+import {
+  hydrateProjectFromServerPack,
+  serializeServerDraftPack,
+  stablePackJson,
+} from "./pack-serialization";
+
+export type DraftLoadState = "loading" | "ready" | "error";
+export type DraftSaveState = "idle" | "saving" | "saved" | "conflict" | "invalid" | "error";
+
+export function useServerHeroDraft() {
+  const [draftLoad, setDraftLoad] = useState<DraftLoadState>(env.USE_MOCK ? "ready" : "loading");
+  const [draftSave, setDraftSave] = useState<DraftSaveState>("idle");
+  const [draftEtag, setDraftEtag] = useState<string | null>(null);
+  const [loadErrorFa, setLoadErrorFa] = useState<string | null>(null);
+
+  const loadEpochRef = useRef(0);
+  const saveInFlightRef = useRef(false);
+  const baselinePackRef = useRef<PublishedHeroPack | null>(null);
+  const skipCategoryDockSyncRef = useRef(!env.USE_MOCK);
+  const reloadAfterConflictRef = useRef(false);
+  const initialLoadStartedRef = useRef(false);
+
+  const applyLoadedDraft = useCallback(
+    (pack: PublishedHeroPack, etag: string, session: ReturnType<typeof beginDraftLoadSession>) => {
+      const state = useHeroBuilderStore.getState();
+      const decision = shouldApplyServerDraftLoad({
+        responseEpoch: session.epoch,
+        activeEpoch: loadEpochRef.current,
+        localEditGeneration: state.getEditGeneration(),
+        editGenerationAtLoadStart: session.editGenerationAtStart,
+      });
+      if (decision !== "apply") {
+        return false;
+      }
+      baselinePackRef.current = structuredClone(pack);
+      state.importServerDraft(hydrateProjectFromServerPack(pack));
+      setDraftEtag(etag);
+      setDraftLoad("ready");
+      setDraftSave("idle");
+      skipCategoryDockSyncRef.current = true;
+      return true;
+    },
+    [],
+  );
+
+  const fetchAndApplyDraft = useCallback(async (epoch: number) => {
+    const session = beginDraftLoadSession(epoch, useHeroBuilderStore.getState().getEditGeneration());
+    setDraftLoad("loading");
+    setLoadErrorFa(null);
+    try {
+      const { draft, etag } = await loadHeroDraft();
+      if (epoch !== loadEpochRef.current) return;
+      const applied = applyLoadedDraft(draft.draft_json, etag, session);
+      if (!applied && epoch === loadEpochRef.current) {
+        setDraftLoad("ready");
+      }
+    } catch (err) {
+      if (epoch !== loadEpochRef.current) return;
+      setDraftLoad("error");
+      setLoadErrorFa(
+        err instanceof Error ? err.message : "بارگذاری پیش‌نویس از سرور ناموفق بود",
+      );
+    }
+  }, [applyLoadedDraft]);
+
+  useEffect(() => {
+    if (env.USE_MOCK) return;
+    if (!consumeInitialLoadSlot(initialLoadStartedRef.current)) return;
+    initialLoadStartedRef.current = true;
+    const epoch = nextLoadEpoch(loadEpochRef.current);
+    loadEpochRef.current = epoch;
+    void fetchAndApplyDraft(epoch);
+  }, [fetchAndApplyDraft]);
+
+  const reloadServerDraft = useCallback(async (options?: { force?: boolean }) => {
+    if (env.USE_MOCK) return false;
+    const state = useHeroBuilderStore.getState();
+    if (!options?.force && state.dirty) {
+      toast.message("تغییرات ذخیره‌نشده دارید — برای بارگذاری مجدد دوباره تأیید کنید");
+      return false;
+    }
+    const epoch = nextLoadEpoch(loadEpochRef.current);
+    loadEpochRef.current = epoch;
+    await fetchAndApplyDraft(epoch);
+    return true;
+  }, [fetchAndApplyDraft]);
+
+  const saveDraft = useCallback(async () => {
+    if (env.USE_MOCK) {
+      toast.error("ذخیرهٔ پیش‌نویس سرور در حالت mock فعال نیست");
+      return;
+    }
+    if (saveInFlightRef.current) {
+      return;
+    }
+    if (!draftEtag) {
+      toast.error("نسخهٔ پیش‌نویس مشخص نیست — صفحه را دوباره بارگذاری کنید");
+      return;
+    }
+    const baseline = baselinePackRef.current;
+    if (!baseline) {
+      toast.error("پایهٔ پیش‌نویس بارگذاری نشده است");
+      return;
+    }
+
+    const state = useHeroBuilderStore.getState();
+    const blockers = state.validationIssues();
+    if (blockers.length) {
+      setDraftSave("invalid");
+      toast.error(blockers[0]!.message);
+      return;
+    }
+
+    const editAtSaveStart = state.getEditGeneration();
+    const pack = serializeServerDraftPack(state.project, baseline);
+    const submittedJson = stablePackJson(pack);
+
+    saveInFlightRef.current = true;
+    setDraftSave("saving");
+    try {
+      const { etag } = await saveHeroDraft(pack, draftEtag);
+      const after = useHeroBuilderStore.getState();
+      const currentPack = serializeServerDraftPack(after.project, baseline);
+      const completion = resolveSaveCompletion({
+        editGenerationAtSaveStart: editAtSaveStart,
+        currentEditGeneration: after.getEditGeneration(),
+        submittedPackJson: submittedJson,
+        currentPackJson: stablePackJson(currentPack),
+      });
+      setDraftEtag(etag);
+      baselinePackRef.current = structuredClone(pack);
+      if (completion.markClean) {
+        after.markClean(editAtSaveStart);
+        setDraftSave("saved");
+        toast.success("پیش‌نویس ذخیره شد");
+      } else if (completion.notifyPartial) {
+        setDraftSave("idle");
+        toast.message("ذخیره انجام شد؛ تغییرات جدید هنوز ذخیره‌نشده است");
+      }
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 412) {
+        setDraftSave("conflict");
+        toast.error("نسخهٔ پیش‌نویس روی سرور عوض شده — بدون بازنویسی، دوباره بارگذاری کنید");
+        return;
+      }
+      if (err instanceof ApiError && err.status === 422) {
+        setDraftSave("invalid");
+        const first = Object.values(err.fieldErrors)[0];
+        toast.error(first ?? err.message);
+        return;
+      }
+      setDraftSave("error");
+      toast.error(err instanceof Error ? err.message : "ذخیرهٔ پیش‌نویس ناموفق بود");
+    } finally {
+      saveInFlightRef.current = false;
+    }
+  }, [draftEtag]);
+
+  return {
+    draftLoad,
+    draftSave,
+    loadErrorFa,
+    reloadAfterConflictRef,
+    reloadServerDraft,
+    saveDraft,
+    skipCategoryDockSyncRef,
+  };
+}
