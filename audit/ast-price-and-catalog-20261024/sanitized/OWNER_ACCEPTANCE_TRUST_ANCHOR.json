@@ -1,0 +1,27 @@
+{
+  "trust_anchor_schema_version": "1",
+  "update_stage": "stage1",
+  "trust_anchor_status": "APPROVED_FOR_OWNER_KEY_PINNING",
+  "allowed_signers_relpath": "sanitized/OWNER_ACCEPTANCE_ALLOWED_SIGNERS",
+  "allowed_signers_sha256": "eebf7d8d3211c3f09d4176d2bce2cc4df55acdee6da866df0830a8f71162707e",
+  "owner_verifier_modules": [
+    {
+      "relpath": "scripts/catalog_target/ast_price_catalog_owner_acceptance_signature.py",
+      "sha256": "af47b49810b46b75e99770ed6d600cf9ff2090fe7ec330c4b66aa03d77cf6914"
+    },
+    {
+      "relpath": "scripts/catalog_target/ast_price_catalog_owner_acceptance_trust.py",
+      "sha256": "accfaed08b7daf3f668e550802765da8911792df7c0fc87ca3d02ca9c53bf686"
+    },
+    {
+      "relpath": "scripts/catalog_target/ast_price_catalog_manifest_acceptance.py",
+      "sha256": "24478f28b59fe86c8cdaf6ddf49ca399e2c2f47338e39e5ecc9385e73f316da0"
+    },
+    {
+      "relpath": "scripts/catalog_target/ast_price_catalog_git_identity.py",
+      "sha256": "1b608415e489871e52fbcf50ee1c550b9760ad358890e3dd4d470954d01e2ada"
+    }
+  ],
+  "financial_review_commit_sha": "65fdc144d42a9f66e9c286c4d0a23d441b4be04f",
+  "notes": "Operator cannot pass alternate allowed_signers paths. Owner pubkey line is pinned via allowed_signers_sha256 after owner provides public key."
+}

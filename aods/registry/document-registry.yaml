@@ -2824,6 +2824,16 @@ documents:
     notes: >
       Owner offline Ed25519 sshsig signing for Stage 1 acceptance; private key never in repo/CI/VPS.
 
+  - id: AST-OWNER-ACCEPTANCE-TRUST-ANCHOR-STAGE1-20261025
+    path: audit/ast-price-and-catalog-20261024/sanitized/OWNER_ACCEPTANCE_TRUST_ANCHOR.json
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+    branch: chore/ast-price-catalog-20261024
+    notes: >
+      Pinned allowed_signers SHA256 and verifier module integrity hashes; operator path substitution blocked.
+
   - id: AST-UPDATE-OWNER-EVIDENCE-INDEX-20261024
     path: audit/ast-price-and-catalog-20261024/sanitized/UPDATE_OWNER_EVIDENCE_INDEX.json
     class: EVIDENCE

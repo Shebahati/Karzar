@@ -11,10 +11,15 @@ from typing import Any, Literal
 from catalog_target.ast_price_catalog_constants import PRICING_POLICY_ID, SOURCE_ARCHIVE_SHA256
 from catalog_target.ast_price_catalog_git_identity import assert_repository_commit_sha
 from catalog_target.ast_price_catalog_owner_acceptance_signature import (
-    OWNER_ACCEPTANCE_ALLOWED_SIGNERS_FILENAME,
     OWNER_ACCEPTANCE_SIGNATURE_NAMESPACE,
     assert_owner_acceptance_detached_signature,
     default_signature_path_for_record,
+)
+from catalog_target.ast_price_catalog_owner_acceptance_trust import (
+    assert_owner_acceptance_trust_anchor,
+)
+from catalog_target.ast_price_catalog_stage1_bindings import (
+    assert_stage1_acceptance_record_material_bindings,
 )
 from catalog_target.sales_wave_apply import ApplyAbort
 
@@ -324,7 +329,8 @@ def assert_owner_manifest_acceptance_gate(
     confirm_product_id_allowlist_sha256: str = "",
     repo_root: Path | None = None,
     owner_acceptance_signature_path: Path | None = None,
-    owner_acceptance_allowed_signers_path: Path | None = None,
+    audit_dir: Path | None = None,
+    operator_supplied_allowed_signers_path: Path | None = None,
 ) -> None:
     if cohort == "both":
         raise ApplyAbort("invalid_apply_cohort_both_for_production_use_update_or_create")
@@ -389,9 +395,25 @@ def assert_owner_manifest_acceptance_gate(
             raise ApplyAbort("owner_acceptance_by_missing")
         if str(record.get("manifest_bundle_sha256") or "") != expected_bundle_sha:
             raise ApplyAbort("owner_acceptance_record_manifest_bundle_mismatch")
+        if stage == "stage1":
+            assert_stage1_acceptance_record_material_bindings(
+                record,
+                bundle=bundle,
+                cohort=cohort,
+                update_stage=stage,
+            )
         assert_repository_commit_sha(
             str(record.get("repository_commit_sha") or ""),
             repo_root=repo_root,
+        )
+        if audit_dir is None:
+            raise ApplyAbort("missing_audit_dir_for_owner_acceptance_trust_anchor")
+        if repo_root is None:
+            raise ApplyAbort("missing_repo_root_for_owner_acceptance_trust_anchor")
+        allowed_path = assert_owner_acceptance_trust_anchor(
+            audit_dir=audit_dir,
+            repo_root=repo_root,
+            operator_supplied_allowed_signers=operator_supplied_allowed_signers_path,
         )
         signature_principal = str(record.get("owner_acceptance_signature_principal") or "").strip()
         if not signature_principal:
@@ -401,11 +423,6 @@ def assert_owner_manifest_acceptance_gate(
         sig_path = owner_acceptance_signature_path
         if sig_path is None:
             sig_path = default_signature_path_for_record(record_path)
-        allowed_path = owner_acceptance_allowed_signers_path
-        if allowed_path is None and bundle_path.parent.is_dir():
-            allowed_path = bundle_path.parent / OWNER_ACCEPTANCE_ALLOWED_SIGNERS_FILENAME
-        if allowed_path is None:
-            raise ApplyAbort("missing_owner_acceptance_allowed_signers_path")
         assert_owner_acceptance_detached_signature(
             record_path=record_path,
             signature_path=sig_path,

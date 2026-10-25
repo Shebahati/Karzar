@@ -3,7 +3,6 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import {
-  CAMPAIGN_COMPACT_COPY_STYLE,
   CAMPAIGN_DESKTOP_COPY_MAX_WIDTH,
   CAMPAIGN_DESKTOP_HEADER_CLEARANCE,
   CAMPAIGN_DESKTOP_SAFE_PADDING_X,
@@ -168,10 +167,10 @@ export function CampaignHeroSlide({
         </div>
         <div
           className={cn(
-            "relative z-10 flex shrink-0 flex-col bg-[#121212]",
+            "relative z-10 box-border flex w-full shrink-0 flex-col bg-[#121212]",
             media.compactCopyClass,
+            "px-[clamp(1.25rem,5vw,1.5rem)] pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))]",
           )}
-          style={CAMPAIGN_COMPACT_COPY_STYLE}
         >
           <HeroCopyStack
             slide={slide}
