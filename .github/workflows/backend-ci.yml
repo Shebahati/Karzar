@@ -212,6 +212,8 @@ jobs:
           DEBUG: "true"
           ENABLE_API_DOCS: "false"
           USE_POSTGRES_TESTS: "1"
+          KARZAR_RUN_BBP_PG_CONCURRENCY: "1"
+          LOG_TO_FILE: "false"
           ALLOW_PUBLIC_REGISTER: "true"
           OTP_DEV_ECHO: "true"
           PYTHONPATH: ${{ github.workspace }}
