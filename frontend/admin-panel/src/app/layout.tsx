@@ -27,8 +27,9 @@ export default async function RootLayout({
   await headers();
 
   return (
-    <html lang="fa" dir="rtl" className="h-full">
-      <body className="font-sans min-h-full bg-background text-foreground antialiased">
+    <html lang="fa" dir="rtl" className="h-full" suppressHydrationWarning>
+      <body className="font-sans min-h-full bg-background text-foreground antialiased" suppressHydrationWarning>
+        <ThemeScript />
         <Providers>{children}</Providers>
       </body>
     </html>
