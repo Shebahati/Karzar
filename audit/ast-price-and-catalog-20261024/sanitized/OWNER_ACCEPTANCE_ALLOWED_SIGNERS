@@ -1,6 +1,3 @@
-# Pinned owner Ed25519 keys for Stage 1+ UPDATE acceptance (OpenSSH allowed_signers format).
+# Pinned owner Ed25519 production key (private key offline; never in repo/CI/VPS/Cursor).
 # Principal MUST match owner_acceptance_by in the signed acceptance record JSON.
-# Private key must remain offline; never commit private keys or signatures.
-#
-# Example (replace with owner production key before APPLY):
-# karzar-owner@production namespaces="karzar-owner-acceptance@v1" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI...
+karzar-owner@production namespaces="karzar-owner-acceptance@v1" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDXfbvq7NSE8akL2qyzUDDqUDe3/jkncLddN4GEmmVqJ

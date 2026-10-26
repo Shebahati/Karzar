@@ -2834,6 +2834,22 @@ documents:
     notes: >
       Pinned allowed_signers SHA256 and verifier module integrity hashes; operator path substitution blocked.
 
+  - id: AST-OWNER-PUBLIC-KEY-PINNING-EVIDENCE-20261026
+    path: audit/ast-price-and-catalog-20261024/sanitized/OWNER_PUBLIC_KEY_PINNING_EVIDENCE.json
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+    branch: chore/ast-price-catalog-20261024
+
+  - id: AST-OWNER-ACCEPTANCE-ALLOWED-SIGNERS-20261026
+    path: audit/ast-price-and-catalog-20261024/sanitized/OWNER_ACCEPTANCE_ALLOWED_SIGNERS
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+    branch: chore/ast-price-catalog-20261024
+
   - id: AST-UPDATE-OWNER-EVIDENCE-INDEX-20261024
     path: audit/ast-price-and-catalog-20261024/sanitized/UPDATE_OWNER_EVIDENCE_INDEX.json
     class: EVIDENCE

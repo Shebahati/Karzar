@@ -1,9 +1,11 @@
 {
   "trust_anchor_schema_version": "1",
   "update_stage": "stage1",
-  "trust_anchor_status": "APPROVED_FOR_OWNER_KEY_PINNING",
+  "trust_anchor_status": "OWNER_PUBLIC_KEY_PINNED",
   "allowed_signers_relpath": "sanitized/OWNER_ACCEPTANCE_ALLOWED_SIGNERS",
-  "allowed_signers_sha256": "eebf7d8d3211c3f09d4176d2bce2cc4df55acdee6da866df0830a8f71162707e",
+  "allowed_signers_sha256": "59858fd1dfc6bd9d3c090ef2cd77efa95de14b6c00ea3a4e4fe469466eb42d5f",
+  "pinned_owner_principal": "karzar-owner@production",
+  "pinned_owner_public_key_fingerprint_sha256": "SHA256:VqUwuVKundt7mjLWDcaMj9d6NDQgpRai0h2w415E2b8",
   "owner_verifier_modules": [
     {
       "relpath": "scripts/catalog_target/ast_price_catalog_owner_acceptance_signature.py",
@@ -11,7 +13,7 @@
     },
     {
       "relpath": "scripts/catalog_target/ast_price_catalog_owner_acceptance_trust.py",
-      "sha256": "accfaed08b7daf3f668e550802765da8911792df7c0fc87ca3d02ca9c53bf686"
+      "sha256": "6a928576d487457619d8b62f7b7b4598015f464d424aa3d6964d10eb18fc0297"
     },
     {
       "relpath": "scripts/catalog_target/ast_price_catalog_manifest_acceptance.py",
@@ -23,5 +25,5 @@
     }
   ],
   "financial_review_commit_sha": "65fdc144d42a9f66e9c286c4d0a23d441b4be04f",
-  "notes": "Operator cannot pass alternate allowed_signers paths. Owner pubkey line is pinned via allowed_signers_sha256 after owner provides public key."
+  "notes": "Operator cannot pass alternate allowed_signers paths. Owner pubkey fingerprint is verified at APPLY against pinned trust anchor."
 }
