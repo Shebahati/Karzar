@@ -9,7 +9,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from fastapi import status
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -504,6 +504,23 @@ class BrandBulkPricingService:
             [line for line in operation.lines if line.line_status == BrandPriceLineStatus.PENDING],
             key=lambda row: row.product_id,
         )
+        bind = db.get_bind()
+        if bind is not None and bind.dialect.name == "postgresql":
+            await db.execute(
+                text("SELECT pg_advisory_xact_lock(:brand_id)"),
+                {"brand_id": operation.brand_id},
+            )
+            brand_row = (
+                await db.execute(
+                    select(Brand).where(Brand.id == operation.brand_id).with_for_update()
+                )
+            ).scalar_one_or_none()
+            if brand_row is None:
+                raise api_error(
+                    status.HTTP_404_NOT_FOUND,
+                    error_code=ErrorCode.NOT_FOUND,
+                    message="Brand not found",
+                )
         cohort_products = await _fetch_brand_products(db, operation.brand_id)
         cohort_ids = sorted(p.id for p in cohort_products)
         locked = await crud_product.get_products_for_update(db, cohort_ids)
