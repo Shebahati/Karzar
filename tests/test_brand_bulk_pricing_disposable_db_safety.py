@@ -30,20 +30,26 @@ def test_environment_gate_requires_explicit_flags(monkeypatch):
 def test_environment_rejects_live_plane(monkeypatch):
     monkeypatch.setenv("KARZAR_RUN_BBP_PG_CONCURRENCY", "1")
     monkeypatch.setenv("KARZAR_BBP_DISPOSABLE_PG_ALLOWED", "1")
+    monkeypatch.setenv("KARZAR_BBP_DISPOSABLE_PG_SENTINEL", "karzar-ci-disposable-pg-v1")
     monkeypatch.setenv("APP_ENV", "staging")
     monkeypatch.delenv("KARZAR_DATA_PLANE", raising=False)
     monkeypatch.setenv("POSTGRES_DB", "karzar_ci")
     monkeypatch.setenv("POSTGRES_SERVER", "127.0.0.1")
+    monkeypatch.setenv("POSTGRES_PORT", "5432")
+    monkeypatch.setenv("POSTGRES_USER", "postgres")
     with pytest.raises(RuntimeError, match="live"):
         assert_disposable_postgres_environment()
 
 
-def test_environment_rejects_unauthorized_host(monkeypatch):
+def test_environment_rejects_non_ci_endpoint(monkeypatch):
     monkeypatch.setenv("KARZAR_RUN_BBP_PG_CONCURRENCY", "1")
     monkeypatch.setenv("KARZAR_BBP_DISPOSABLE_PG_ALLOWED", "1")
+    monkeypatch.setenv("KARZAR_BBP_DISPOSABLE_PG_SENTINEL", "karzar-ci-disposable-pg-v1")
     monkeypatch.setenv("APP_ENV", "development")
     monkeypatch.setenv("KARZAR_DATA_PLANE", "development")
     monkeypatch.setenv("POSTGRES_DB", "karzar_ci")
-    monkeypatch.setenv("POSTGRES_SERVER", "api.karzartools.com")
-    with pytest.raises(RuntimeError, match="authorized isolated host"):
+    monkeypatch.setenv("POSTGRES_SERVER", "db")
+    monkeypatch.setenv("POSTGRES_PORT", "5432")
+    monkeypatch.setenv("POSTGRES_USER", "postgres")
+    with pytest.raises(RuntimeError, match="ci-postgres"):
         assert_disposable_postgres_environment()
