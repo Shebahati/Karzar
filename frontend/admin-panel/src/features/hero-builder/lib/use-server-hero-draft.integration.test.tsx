@@ -144,4 +144,131 @@ describe("useServerHeroDraft integration", () => {
     expect(result.current.discardReloadConfirmPending).toBe(false);
     expect(useHeroBuilderStore.getState().dirty).toBe(true);
   });
+  it("rejects forced reload when user edits during pending GET after confirmation", async () => {
+    let resolveInitial!: (value: heroDraftApi.HeroDraftLoadResult) => void;
+    vi.spyOn(heroDraftApi, "loadHeroDraft").mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveInitial = resolve;
+        }),
+    );
+
+    const { result } = renderHook(() => useServerHeroDraft());
+
+    act(() => {
+      useHeroBuilderStore.getState().patchConfig({ minHeight: 810 });
+    });
+
+    await act(async () => {
+      resolveInitial({
+        draft: {
+          base_revision_id: "rev",
+          draft_json: packFixture,
+          lock_version: 1,
+          updated_at: "2026-10-21T09:18:00.000Z",
+        },
+        etag: '"hero-draft-1"',
+      });
+    });
+
+    await waitFor(() => expect(result.current.loadBlockedByLocalEdits).toBe(true));
+
+    let resolveForced!: (value: heroDraftApi.HeroDraftLoadResult) => void;
+    vi.spyOn(heroDraftApi, "loadHeroDraft").mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveForced = resolve;
+        }),
+    );
+
+    await act(async () => {
+      void result.current.confirmDiscardAndReloadServerDraft();
+    });
+
+    act(() => {
+      useHeroBuilderStore.getState().patchConfig({ minHeight: 999 });
+    });
+
+    await act(async () => {
+      resolveForced({
+        draft: {
+          base_revision_id: "rev",
+          draft_json: packFixture,
+          lock_version: 2,
+          updated_at: "2026-10-21T09:18:00.000Z",
+        },
+        etag: '"hero-draft-2"',
+      });
+    });
+
+    await waitFor(() => {
+      expect(result.current.draftLoad).toBe("error");
+      expect(result.current.loadBlockedByLocalEdits).toBe(true);
+      expect(result.current.canSaveDraft).toBe(false);
+    });
+
+    const active = useHeroBuilderStore.getState().activeSlide();
+    expect(active?.config.minHeight).toBe(999);
+  });
+
+  it("applies forced reload when no edits occur during pending GET", async () => {
+    let resolveInitial!: (value: heroDraftApi.HeroDraftLoadResult) => void;
+    vi.spyOn(heroDraftApi, "loadHeroDraft").mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveInitial = resolve;
+        }),
+    );
+
+    const { result } = renderHook(() => useServerHeroDraft());
+
+    act(() => {
+      useHeroBuilderStore.getState().patchConfig({ minHeight: 815 });
+    });
+
+    await act(async () => {
+      resolveInitial({
+        draft: {
+          base_revision_id: "rev",
+          draft_json: packFixture,
+          lock_version: 1,
+          updated_at: "2026-10-21T09:18:00.000Z",
+        },
+        etag: '"hero-draft-1"',
+      });
+    });
+
+    await waitFor(() => expect(result.current.loadBlockedByLocalEdits).toBe(true));
+
+    let resolveForced!: (value: heroDraftApi.HeroDraftLoadResult) => void;
+    vi.spyOn(heroDraftApi, "loadHeroDraft").mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveForced = resolve;
+        }),
+    );
+
+    await act(async () => {
+      void result.current.confirmDiscardAndReloadServerDraft();
+    });
+
+    await act(async () => {
+      resolveForced({
+        draft: {
+          base_revision_id: "rev",
+          draft_json: packFixture,
+          lock_version: 2,
+          updated_at: "2026-10-21T09:18:00.000Z",
+        },
+        etag: '"hero-draft-2"',
+      });
+    });
+
+    await waitFor(() => {
+      expect(result.current.draftLoad).toBe("ready");
+      expect(result.current.canSaveDraft).toBe(true);
+      expect(result.current.loadBlockedByLocalEdits).toBe(false);
+    });
+  });
+
 });

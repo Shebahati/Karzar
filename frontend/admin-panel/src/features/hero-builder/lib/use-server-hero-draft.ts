@@ -50,16 +50,14 @@ export function useServerHeroDraft() {
       options?: { forceApply?: boolean },
     ) => {
       const state = useHeroBuilderStore.getState();
-      if (!options?.forceApply) {
-        const decision = shouldApplyServerDraftLoad({
-          responseEpoch: session.epoch,
-          activeEpoch: loadEpochRef.current,
-          localEditGeneration: state.getEditGeneration(),
-          editGenerationAtLoadStart: session.editGenerationAtStart,
-        });
-        if (decision !== "apply") {
-          return false;
-        }
+      const decision = shouldApplyServerDraftLoad({
+        responseEpoch: session.epoch,
+        activeEpoch: loadEpochRef.current,
+        localEditGeneration: state.getEditGeneration(),
+        editGenerationAtLoadStart: session.editGenerationAtStart,
+      });
+      if (decision !== "apply") {
+        return false;
       }
       baselinePackRef.current = structuredClone(pack);
       state.importServerDraft(hydrateProjectFromServerPack(pack));
@@ -79,7 +77,7 @@ export function useServerHeroDraft() {
     async (epoch: number, options?: { forceApply?: boolean }) => {
       const session = beginDraftLoadSession(
         epoch,
-        options?.forceApply ? 0 : useHeroBuilderStore.getState().getEditGeneration(),
+        useHeroBuilderStore.getState().getEditGeneration(),
       );
       setDraftLoad("loading");
       if (!options?.forceApply) {
@@ -88,28 +86,32 @@ export function useServerHeroDraft() {
       try {
         const { draft, etag } = await loadHeroDraft();
         if (epoch !== loadEpochRef.current) return;
-        if (!options?.forceApply) {
-          const decision = shouldApplyServerDraftLoad({
-            responseEpoch: session.epoch,
-            activeEpoch: loadEpochRef.current,
-            localEditGeneration: useHeroBuilderStore.getState().getEditGeneration(),
-            editGenerationAtLoadStart: session.editGenerationAtStart,
-          });
-          if (decision !== "apply") {
-            if (decision === "ignore_local_edits") {
+        const decision = shouldApplyServerDraftLoad({
+          responseEpoch: session.epoch,
+          activeEpoch: loadEpochRef.current,
+          localEditGeneration: useHeroBuilderStore.getState().getEditGeneration(),
+          editGenerationAtLoadStart: session.editGenerationAtStart,
+        });
+        if (decision !== "apply") {
+          if (decision === "ignore_local_edits") {
+            if (!baselinePackRef.current) {
               setServerBaselineReady(false);
-              setLoadBlockedByLocalEdits(true);
-              setDraftLoad("error");
-              setLoadErrorFa(
-                "هنگام بارگذاری پیش‌نویس سرور تغییر محلی دادید. تغییرات ذخیره‌نشده دارید — برای ادامه باید تأیید کنید که بارگذاری مجدد آن‌ها را حذف می‌کند.",
-              );
             }
-            return;
+            setLoadBlockedByLocalEdits(true);
+            setDraftLoad("error");
+            setLoadErrorFa(
+              options?.forceApply
+                ? "پس از تأیید بارگذاری مجدد دوباره ویرایش کردید. تغییرات ذخیره‌نشده دارید — برای جایگزینی با پیش‌نویس سرور دوباره تأیید کنید."
+                : "هنگام بارگذاری پیش‌نویس سرور تغییر محلی دادید. تغییرات ذخیره‌نشده دارید — برای ادامه باید تأیید کنید که بارگذاری مجدد آن‌ها را حذف می‌کند.",
+            );
           }
+          return;
         }
         const applied = applyLoadedDraft(draft.draft_json, etag, session, options);
-        if (!applied && !options?.forceApply) {
-          setServerBaselineReady(false);
+        if (!applied) {
+          if (!baselinePackRef.current) {
+            setServerBaselineReady(false);
+          }
           setDraftLoad("error");
         }
       } catch (err) {
