@@ -523,7 +523,7 @@ class BrandBulkPricingService:
                 )
         cohort_products = await _fetch_brand_products(db, operation.brand_id)
         cohort_ids = sorted(p.id for p in cohort_products)
-        await db.expire_all()
+        db.expire_all()
         locked = await crud_product.get_products_for_update(db, cohort_ids)
         live_products = await _fetch_brand_products(db, operation.brand_id)
         live_fingerprint = compute_catalog_fingerprint_sha256(live_products)
