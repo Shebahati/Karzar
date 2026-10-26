@@ -66,7 +66,8 @@ async function expectSlide(page: Page, index: number, compact: boolean) {
   const slide = SLIDES[index]!;
   const hero = await activeHero(page);
   if (compact) {
-    const copy = hero.locator('[data-testid="campaign-hero-copy-stack"]');
+    const copy = hero.locator('[data-testid="campaign-hero-copy-stack"]:visible').first();
+    await expect(copy).toBeVisible();
     const rightInset = await copy.evaluate((el) => {
       const parent =
         el.closest('[data-testid="campaign-hero-compact-copy-shell"]') ?? el.parentElement!;
