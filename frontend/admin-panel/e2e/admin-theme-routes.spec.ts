@@ -47,3 +47,27 @@ test.describe("theme persistence", () => {
     expect(stored).toBe("dark");
   });
 });
+
+
+test.describe("mobile viewport theme smoke", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("login and dashboard render dark with RTL", async ({ page }) => {
+    await loginAsMockAdmin(page);
+    await setThemeMode(page, "dark");
+    await expectResolvedTheme(page, "dark");
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    await expect(page.locator("body")).toBeVisible();
+  });
+
+  test("theme select control is keyboard reachable", async ({ page }) => {
+    await loginAsMockAdmin(page);
+    const toggle = page.getByRole("combobox", { name: "انتخاب پوسته" });
+    await expect(toggle).toBeVisible();
+    await toggle.focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("option", { name: "تاریک" }).click();
+    await expectResolvedTheme(page, "dark");
+  });
+});
