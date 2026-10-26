@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 import {
   CAMPAIGN_COMPACT_COPY_STYLE,
+  CAMPAIGN_COMPACT_SAFE_PADDING_X,
   CAMPAIGN_DESKTOP_COPY_MAX_WIDTH,
   CAMPAIGN_DESKTOP_HEADER_CLEARANCE,
   CAMPAIGN_DESKTOP_SAFE_PADDING_X,
@@ -40,10 +41,21 @@ function HeroCopyStack({
     <div
       dir="rtl"
       className={cn(
-        "flex w-full flex-col items-start text-right transition-opacity duration-300",
+        "flex flex-col items-start text-right transition-opacity duration-300",
+        compact ? "box-border w-auto max-w-full self-end" : "w-full",
         !visible && "pointer-events-none opacity-0",
         visible && "opacity-100",
       )}
+      style={
+        compact
+          ? {
+              marginRight: CAMPAIGN_COMPACT_SAFE_PADDING_X,
+              width: "auto",
+              maxWidth: "100%",
+              boxSizing: "border-box",
+            }
+          : undefined
+      }
       aria-hidden={!visible}
       data-testid="campaign-hero-copy-stack"
     >
@@ -167,11 +179,15 @@ export function CampaignHeroSlide({
           />
         </div>
         <div
+          data-testid="campaign-hero-compact-copy-shell"
           className={cn(
-            "relative z-10 flex shrink-0 flex-col bg-[#121212]",
+            "relative z-10 box-border flex w-full shrink-0 flex-col bg-[#121212]",
             media.compactCopyClass,
           )}
-          style={CAMPAIGN_COMPACT_COPY_STYLE}
+          style={{
+            paddingTop: CAMPAIGN_COMPACT_COPY_STYLE.paddingTop,
+            paddingBottom: CAMPAIGN_COMPACT_COPY_STYLE.paddingBottom,
+          }}
         >
           <HeroCopyStack
             slide={slide}
