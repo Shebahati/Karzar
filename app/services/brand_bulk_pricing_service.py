@@ -524,9 +524,8 @@ class BrandBulkPricingService:
         cohort_products = await _fetch_brand_products(db, operation.brand_id)
         cohort_ids = sorted(p.id for p in cohort_products)
         locked = await crud_product.get_products_for_update(db, cohort_ids)
-        live_fingerprint = compute_catalog_fingerprint_sha256(
-            [locked[pid] for pid in cohort_ids if pid in locked]
-        )
+        live_products = await _fetch_brand_products(db, operation.brand_id)
+        live_fingerprint = compute_catalog_fingerprint_sha256(live_products)
         if live_fingerprint != operation.catalog_fingerprint_sha256:
             operation.status = BrandPriceOperationStatus.FAILED
             operation.apply_error = "catalog_fingerprint_drift"

@@ -11,23 +11,29 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from fastapi import HTTPException
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-from sqlalchemy.pool import NullPool
-
 from app.core.config import settings
 from app.core.security import get_password_hash
 from app.db.models import Base  # noqa: F401 — register ORM mappers
-from app.db.models.product import Brand, Category, Product, StockUnitEnum, get_default_specifications
+from app.db.models.product import (
+    Brand,
+    Category,
+    Product,
+    StockUnitEnum,
+    get_default_specifications,
+)
 from app.db.models.user import User, UserRole
 from app.schemas.brand_bulk_pricing import (
     BrandBulkPricingAdjustRequest,
     BrandBulkPricingConfirmRequest,
 )
-from app.services import brand_bulk_pricing_service as bbp_service
 from app.services.brand_bulk_pricing_service import BrandBulkPricingService
 from app.utils.storefront_catalog import decimal_to_api_string
+from fastapi import HTTPException
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
+
+from tests.bbp_apply_race_harness import install_apply_cohort_snapshot_hook, run_apply_with_race
 from tests.brand_bulk_pricing_disposable_db import (
     assert_disposable_database_name,
     disposable_bbp_database,
@@ -49,6 +55,7 @@ for _var in _REQUIRED_PG_ENV:
         )
 
 RUN_BBP_PG_CONCURRENCY = os.environ.get("KARZAR_RUN_BBP_PG_CONCURRENCY") == "1"
+os.environ.setdefault("KARZAR_BBP_DISPOSABLE_PG_ALLOWED", "1")
 
 pytestmark = [
     pytest.mark.skipif(
@@ -65,6 +72,7 @@ def _alembic_env(db_name: str) -> dict[str, str]:
     env.setdefault("APP_ENV", "development")
     env.setdefault("KARZAR_DATA_PLANE", "development")
     env.setdefault("SECRET_KEY", "test-secret-key-with-at-least-32-characters")
+    env.setdefault("KARZAR_BBP_DISPOSABLE_PG_ALLOWED", "1")
     return env
 
 
@@ -135,9 +143,6 @@ async def apply_operation(
     )
 
 
-
-
-
 class SeedContext:
     __slots__ = ("admin_id", "brand_id", "category_id", "product_ids")
 
@@ -161,7 +166,9 @@ async def _seed_catalog(
     product_specs: list[tuple[str, str, str | None]],
     extra_brand: bool = False,
 ) -> SeedContext:
-    root = Category(name=f"BBP Root {uuid.uuid4().hex[:8]}", slug=f"bbp-root-{uuid.uuid4().hex[:8]}")
+    root = Category(
+        name=f"BBP Root {uuid.uuid4().hex[:8]}", slug=f"bbp-root-{uuid.uuid4().hex[:8]}"
+    )
     session.add(root)
     await session.flush()
     mid = Category(
@@ -237,10 +244,12 @@ async def _load_actor(session: AsyncSession, admin_id: int) -> User:
     return actor
 
 
-async def _product_prices(session: AsyncSession, product_ids: list[int]) -> dict[int, tuple[str | None, str | None]]:
+async def _product_prices(
+    session: AsyncSession, product_ids: list[int]
+) -> dict[int, tuple[str | None, str | None]]:
     rows = (
-        await session.execute(select(Product).where(Product.id.in_(product_ids)))
-    ).scalars().all()
+        (await session.execute(select(Product).where(Product.id.in_(product_ids)))).scalars().all()
+    )
     return {
         p.id: (
             decimal_to_api_string(p.base_price),
@@ -248,6 +257,36 @@ async def _product_prices(session: AsyncSession, product_ids: list[int]) -> dict
         )
         for p in rows
     }
+
+
+async def _apply_expect_conflict_during_race(
+    maker: async_sessionmaker[AsyncSession],
+    ctx: SeedContext,
+    operation_id: int,
+    idempotency_key: str,
+    monkeypatch: pytest.MonkeyPatch,
+    competitor,
+) -> tuple[HTTPException | None, Any]:
+    install_apply_cohort_snapshot_hook(monkeypatch)
+
+    async def _apply_coro() -> HTTPException | None:
+        async with maker() as session:
+            actor = await _load_actor(session, ctx.admin_id)
+            try:
+                await apply_operation(
+                    session,
+                    operation_id,
+                    actor=actor,
+                    idempotency_key=idempotency_key,
+                )
+            except HTTPException as exc:
+                return exc
+        return None
+
+    drift_exc, coord = await run_apply_with_race(_apply_coro(), competitor)
+    assert coord.snapshot_reached.is_set()
+    assert coord.competitor_committed_after_snapshot
+    return drift_exc, coord
 
 
 @pytest.fixture
@@ -275,9 +314,10 @@ async def _prepare_db(
     return engine, maker, ctx
 
 
-
 def test_concurrent_apply_same_operation_same_idem_key(disposable_bbp_db: str):
     asyncio.run(_async_test_concurrent_apply_same_operation_same_idem_key(disposable_bbp_db))
+
+
 async def _async_test_concurrent_apply_same_operation_same_idem_key(disposable_bbp_db: str) -> None:
     engine, maker, ctx = await _prepare_db(
         disposable_bbp_db,
@@ -311,10 +351,13 @@ async def _async_test_concurrent_apply_same_operation_same_idem_key(disposable_b
         await engine.dispose()
 
 
-
 def test_concurrent_apply_same_operation_different_idem_keys(disposable_bbp_db: str):
     asyncio.run(_async_test_concurrent_apply_same_operation_different_idem_keys(disposable_bbp_db))
-async def _async_test_concurrent_apply_same_operation_different_idem_keys(disposable_bbp_db: str) -> None:
+
+
+async def _async_test_concurrent_apply_same_operation_different_idem_keys(
+    disposable_bbp_db: str,
+) -> None:
     engine, maker, ctx = await _prepare_db(
         disposable_bbp_db,
         product_specs=[("BBP-IDEM", "100", None)],
@@ -359,10 +402,13 @@ async def _async_test_concurrent_apply_same_operation_different_idem_keys(dispos
         await engine.dispose()
 
 
-
 def test_concurrent_apply_two_confirmed_operations_same_brand(disposable_bbp_db: str):
     asyncio.run(_async_test_concurrent_apply_two_confirmed_operations_same_brand(disposable_bbp_db))
-async def _async_test_concurrent_apply_two_confirmed_operations_same_brand(disposable_bbp_db: str) -> None:
+
+
+async def _async_test_concurrent_apply_two_confirmed_operations_same_brand(
+    disposable_bbp_db: str,
+) -> None:
     engine, maker, ctx = await _prepare_db(
         disposable_bbp_db,
         product_specs=[("BBP-LOCK", "100", None)],
@@ -400,53 +446,42 @@ async def _async_test_concurrent_apply_two_confirmed_operations_same_brand(dispo
         await engine.dispose()
 
 
-
 def test_concurrent_base_price_update_during_apply_is_drift(disposable_bbp_db: str, monkeypatch):
-    asyncio.run(_async_test_concurrent_base_price_update_during_apply_is_drift(disposable_bbp_db, monkeypatch))
-async def _async_test_concurrent_base_price_update_during_apply_is_drift(disposable_bbp_db: str, monkeypatch) -> None:
+    asyncio.run(
+        _async_test_concurrent_base_price_update_during_apply_is_drift(
+            disposable_bbp_db, monkeypatch
+        )
+    )
+
+
+async def _async_test_concurrent_base_price_update_during_apply_is_drift(
+    disposable_bbp_db: str, monkeypatch
+) -> None:
     engine, maker, ctx = await _prepare_db(
         disposable_bbp_db,
         product_specs=[("BBP-DRIFT-BP", "100", None), ("BBP-DRIFT-BP2", "100", None)],
     )
-    gate = asyncio.Event()
-
-    async def _mutate() -> None:
-        await gate.wait()
-        async with maker() as session:
-            product = await session.get(Product, ctx.product_ids[0])
-            assert product is not None
-            product.base_price = Decimal("999")
-            await session.commit()
-
-    original_fetch = bbp_service._fetch_brand_products
-
-    async def _fetch_with_race(db, brand_id: int):
-        await original_fetch(db, brand_id)
-        gate.set()
-        await asyncio.sleep(0.05)
-        return await original_fetch(db, brand_id)
-
-    monkeypatch.setattr(bbp_service, "_fetch_brand_products", _fetch_with_race)
     try:
         async with maker() as session:
             actor = await _load_actor(session, ctx.admin_id)
             operation_id = await confirm_operation(session, brand_id=ctx.brand_id, actor=actor)
 
-        async def _apply_expect_conflict() -> HTTPException | None:
+        async def _competitor(_coord) -> None:
             async with maker() as session:
-                actor = await _load_actor(session, ctx.admin_id)
-                try:
-                    await apply_operation(
-                        session,
-                        operation_id,
-                        actor=actor,
-                        idempotency_key="drift-base",
-                    )
-                except HTTPException as exc:
-                    return exc
-            return None
+                product = await session.get(Product, ctx.product_ids[0])
+                assert product is not None
+                product.base_price = Decimal("999")
+                await session.commit()
 
-        drift_exc, _ = await asyncio.gather(_apply_expect_conflict(), _mutate())
+        drift_exc, coord = await _apply_expect_conflict_during_race(
+            maker,
+            ctx,
+            operation_id,
+            "drift-base",
+            monkeypatch,
+            _competitor,
+        )
+        assert coord.snapshot_product_count == 2
         assert drift_exc is not None
         assert drift_exc.status_code == 409
 
@@ -457,8 +492,16 @@ async def _async_test_concurrent_base_price_update_during_apply_is_drift(disposa
     finally:
         await engine.dispose()
 
-def test_concurrent_product_insert_during_apply_fingerprint_drift(disposable_bbp_db: str, monkeypatch):
-    asyncio.run(_async_test_concurrent_product_insert_during_apply_fingerprint_drift(disposable_bbp_db, monkeypatch))
+
+def test_concurrent_product_insert_during_apply_fingerprint_drift(
+    disposable_bbp_db: str, monkeypatch
+):
+    asyncio.run(
+        _async_test_concurrent_product_insert_during_apply_fingerprint_drift(
+            disposable_bbp_db, monkeypatch
+        )
+    )
+
 
 async def _async_test_concurrent_product_insert_during_apply_fingerprint_drift(
     disposable_bbp_db: str,
@@ -468,57 +511,39 @@ async def _async_test_concurrent_product_insert_during_apply_fingerprint_drift(
         disposable_bbp_db,
         product_specs=[("BBP-INS", "100", None)],
     )
-    gate = asyncio.Event()
-
-    async def _insert() -> None:
-        await gate.wait()
-        async with maker() as session:
-            suffix = uuid.uuid4().hex[:6]
-            session.add(
-                Product(
-                    sku=f"BBP-NEW-{suffix}",
-                    slug=f"bbp-new-{suffix}",
-                    name="Inserted during apply",
-                    category_id=ctx.category_id,
-                    brand_id=ctx.brand_id,
-                    base_price=Decimal("50"),
-                    is_available=True,
-                    is_active=True,
-                    stock_unit=StockUnitEnum.PIECE,
-                    specifications=get_default_specifications(),
-                )
-            )
-            await session.commit()
-
-    original_fetch = bbp_service._fetch_brand_products
-
-    async def _fetch_with_race(db, brand_id: int):
-        await original_fetch(db, brand_id)
-        gate.set()
-        await asyncio.sleep(0.05)
-        return await original_fetch(db, brand_id)
-
-    monkeypatch.setattr(bbp_service, "_fetch_brand_products", _fetch_with_race)
     try:
         async with maker() as session:
             actor = await _load_actor(session, ctx.admin_id)
             operation_id = await confirm_operation(session, brand_id=ctx.brand_id, actor=actor)
 
-        async def _apply_expect_conflict() -> HTTPException | None:
+        async def _competitor(_coord) -> None:
             async with maker() as session:
-                actor = await _load_actor(session, ctx.admin_id)
-                try:
-                    await apply_operation(
-                        session,
-                        operation_id,
-                        actor=actor,
-                        idempotency_key="drift-insert",
+                suffix = uuid.uuid4().hex[:6]
+                session.add(
+                    Product(
+                        sku=f"BBP-NEW-{suffix}",
+                        slug=f"bbp-new-{suffix}",
+                        name="Inserted during apply",
+                        category_id=ctx.category_id,
+                        brand_id=ctx.brand_id,
+                        base_price=Decimal("50"),
+                        is_available=True,
+                        is_active=True,
+                        stock_unit=StockUnitEnum.PIECE,
+                        specifications=get_default_specifications(),
                     )
-                except HTTPException as exc:
-                    return exc
-            return None
+                )
+                await session.commit()
 
-        drift_exc, _ = await asyncio.gather(_apply_expect_conflict(), _insert())
+        drift_exc, coord = await _apply_expect_conflict_during_race(
+            maker,
+            ctx,
+            operation_id,
+            "drift-insert",
+            monkeypatch,
+            _competitor,
+        )
+        assert coord.snapshot_product_count == 1
         assert drift_exc is not None
         assert drift_exc.status_code == 409
 
@@ -530,57 +555,45 @@ async def _async_test_concurrent_product_insert_during_apply_fingerprint_drift(
 
 
 def test_concurrent_brand_id_change_during_apply_conflict(disposable_bbp_db: str, monkeypatch):
-    asyncio.run(_async_test_concurrent_brand_id_change_during_apply_conflict(disposable_bbp_db, monkeypatch))
-async def _async_test_concurrent_brand_id_change_during_apply_conflict(disposable_bbp_db: str, monkeypatch) -> None:
+    asyncio.run(
+        _async_test_concurrent_brand_id_change_during_apply_conflict(disposable_bbp_db, monkeypatch)
+    )
+
+
+async def _async_test_concurrent_brand_id_change_during_apply_conflict(
+    disposable_bbp_db: str, monkeypatch
+) -> None:
     engine, maker, ctx = await _prepare_db(
         disposable_bbp_db,
         product_specs=[("BBP-BRAND", "100", None)],
         extra_brand=True,
     )
-    gate = asyncio.Event()
-
-    async with maker() as session:
-        other_brand_id = (
-            await session.execute(select(Brand.id).where(Brand.id != ctx.brand_id))
-        ).scalar_one()
-
-    async def _reassign() -> None:
-        await gate.wait()
-        async with maker() as session:
-            product = await session.get(Product, ctx.product_ids[0])
-            assert product is not None
-            product.brand_id = other_brand_id
-            await session.commit()
-
-    original_fetch = bbp_service._fetch_brand_products
-
-    async def _fetch_with_race(db, brand_id: int):
-        await original_fetch(db, brand_id)
-        gate.set()
-        await asyncio.sleep(0.05)
-        return await original_fetch(db, brand_id)
-
-    monkeypatch.setattr(bbp_service, "_fetch_brand_products", _fetch_with_race)
     try:
+        async with maker() as session:
+            other_brand_id = (
+                await session.execute(select(Brand.id).where(Brand.id != ctx.brand_id))
+            ).scalar_one()
+
         async with maker() as session:
             actor = await _load_actor(session, ctx.admin_id)
             operation_id = await confirm_operation(session, brand_id=ctx.brand_id, actor=actor)
 
-        async def _apply_expect_conflict() -> HTTPException | None:
+        async def _competitor(_coord) -> None:
             async with maker() as session:
-                actor = await _load_actor(session, ctx.admin_id)
-                try:
-                    await apply_operation(
-                        session,
-                        operation_id,
-                        actor=actor,
-                        idempotency_key="drift-brand",
-                    )
-                except HTTPException as exc:
-                    return exc
-            return None
+                product = await session.get(Product, ctx.product_ids[0])
+                assert product is not None
+                product.brand_id = other_brand_id
+                await session.commit()
 
-        drift_exc, _ = await asyncio.gather(_apply_expect_conflict(), _reassign())
+        drift_exc, coord = await _apply_expect_conflict_during_race(
+            maker,
+            ctx,
+            operation_id,
+            "drift-brand",
+            monkeypatch,
+            _competitor,
+        )
+        assert coord.snapshot_product_count == 1
         assert drift_exc is not None
         assert drift_exc.status_code == 409
 
@@ -593,7 +606,11 @@ async def _async_test_concurrent_brand_id_change_during_apply_conflict(disposabl
 
 def test_mid_loop_price_write_failure_rolls_back(disposable_bbp_db: str, monkeypatch):
     asyncio.run(_async_test_mid_loop_price_write_failure_rolls_back(disposable_bbp_db, monkeypatch))
-async def _async_test_mid_loop_price_write_failure_rolls_back(disposable_bbp_db: str, monkeypatch) -> None:
+
+
+async def _async_test_mid_loop_price_write_failure_rolls_back(
+    disposable_bbp_db: str, monkeypatch
+) -> None:
     from app.crud import platform as crud_platform
 
     engine, maker, ctx = await _prepare_db(
@@ -633,9 +650,10 @@ async def _async_test_mid_loop_price_write_failure_rolls_back(disposable_bbp_db:
         await engine.dispose()
 
 
-
 def test_retry_apply_after_success_is_idempotent(disposable_bbp_db: str):
     asyncio.run(_async_test_retry_apply_after_success_is_idempotent(disposable_bbp_db))
+
+
 async def _async_test_retry_apply_after_success_is_idempotent(disposable_bbp_db: str) -> None:
     engine, maker, ctx = await _prepare_db(
         disposable_bbp_db,
@@ -671,9 +689,10 @@ async def _async_test_retry_apply_after_success_is_idempotent(disposable_bbp_db:
         await engine.dispose()
 
 
-
 def test_original_price_unchanged_after_apply(disposable_bbp_db: str):
     asyncio.run(_async_test_original_price_unchanged_after_apply(disposable_bbp_db))
+
+
 async def _async_test_original_price_unchanged_after_apply(disposable_bbp_db: str) -> None:
     engine, maker, ctx = await _prepare_db(
         disposable_bbp_db,
@@ -702,6 +721,54 @@ async def _async_test_original_price_unchanged_after_apply(disposable_bbp_db: st
         await engine.dispose()
 
 
+def test_concurrent_soft_delete_during_apply_fingerprint_drift(disposable_bbp_db: str, monkeypatch):
+    asyncio.run(
+        _async_test_concurrent_soft_delete_during_apply_fingerprint_drift(
+            disposable_bbp_db, monkeypatch
+        )
+    )
+
+
+async def _async_test_concurrent_soft_delete_during_apply_fingerprint_drift(
+    disposable_bbp_db: str, monkeypatch
+) -> None:
+    from datetime import UTC, datetime
+
+    engine, maker, ctx = await _prepare_db(
+        disposable_bbp_db,
+        product_specs=[("BBP-DEL", "100", None), ("BBP-DEL2", "100", None)],
+    )
+    try:
+        async with maker() as session:
+            actor = await _load_actor(session, ctx.admin_id)
+            operation_id = await confirm_operation(session, brand_id=ctx.brand_id, actor=actor)
+
+        async def _competitor(_coord) -> None:
+            async with maker() as session:
+                product = await session.get(Product, ctx.product_ids[0])
+                assert product is not None
+                product.deleted_at = datetime.now(UTC)
+                await session.commit()
+
+        drift_exc, coord = await _apply_expect_conflict_during_race(
+            maker,
+            ctx,
+            operation_id,
+            "drift-delete",
+            monkeypatch,
+            _competitor,
+        )
+        assert coord.snapshot_product_count == 2
+        assert drift_exc is not None
+        assert drift_exc.status_code == 409
+
+        async with maker() as session:
+            prices = await _product_prices(session, ctx.product_ids)
+        assert prices[ctx.product_ids[1]][0] == decimal_to_api_string(Decimal("100.00"))
+    finally:
+        await engine.dispose()
+
+
 TEST_MATRIX = {
     "same_operation_same_idem_key_serializes_and_replays": (
         "test_concurrent_apply_same_operation_same_idem_key"
@@ -718,10 +785,11 @@ TEST_MATRIX = {
     "product_insert_fingerprint_drift_409": (
         "test_concurrent_product_insert_during_apply_fingerprint_drift"
     ),
-    "brand_id_change_during_apply_409": (
-        "test_concurrent_brand_id_change_during_apply_conflict"
-    ),
+    "brand_id_change_during_apply_409": ("test_concurrent_brand_id_change_during_apply_conflict"),
     "mid_loop_failure_rolls_back_prices": "test_mid_loop_price_write_failure_rolls_back",
     "retry_after_success_idempotent_200": "test_retry_apply_after_success_is_idempotent",
     "original_price_unchanged_after_apply": "test_original_price_unchanged_after_apply",
+    "soft_delete_fingerprint_drift_409": (
+        "test_concurrent_soft_delete_during_apply_fingerprint_drift"
+    ),
 }
