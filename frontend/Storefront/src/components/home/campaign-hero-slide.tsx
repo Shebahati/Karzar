@@ -40,10 +40,10 @@ function HeroCopyStack({
     <div
       dir="rtl"
       className={cn(
-        "flex w-full flex-col items-start text-right transition-opacity duration-300",
+        "flex flex-col items-start text-right transition-opacity duration-300",
+        compact ? "box-border w-auto max-w-full self-end" : "w-full",
         !visible && "pointer-events-none opacity-0",
         visible && "opacity-100",
-        compact && "box-border w-auto max-w-full self-end",
       )}
       aria-hidden={!visible}
       data-testid="campaign-hero-copy-stack"
@@ -170,6 +170,7 @@ export function CampaignHeroSlide({
         <div
           className={cn(
             "relative z-10 box-border flex w-full shrink-0 flex-col bg-[#121212]",
+            "px-[clamp(1.25rem,5vw,1.5rem)] pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))]",
             media.compactCopyClass,
           )}
           style={CAMPAIGN_COMPACT_COPY_STYLE}
