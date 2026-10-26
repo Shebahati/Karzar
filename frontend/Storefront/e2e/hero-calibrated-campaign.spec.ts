@@ -68,7 +68,8 @@ async function expectSlide(page: Page, index: number, compact: boolean) {
   if (compact) {
     const copy = hero.locator('[data-testid="campaign-hero-copy-stack"]');
     const rightInset = await copy.evaluate((el) => {
-      const parent = el.parentElement!;
+      const parent =
+        el.closest('[data-testid="campaign-hero-compact-copy-shell"]') ?? el.parentElement!;
       const parentBox = parent.getBoundingClientRect();
       const childBox = el.getBoundingClientRect();
       return parentBox.right - childBox.right;
