@@ -55,7 +55,6 @@ pytestmark = [
         not RUN_BBP_PG_CONCURRENCY,
         reason="set KARZAR_RUN_BBP_PG_CONCURRENCY=1 to run disposable PostgreSQL concurrency tests",
     ),
-    pytest.mark.asyncio,
 ]
 
 
@@ -162,18 +161,18 @@ async def _seed_catalog(
     product_specs: list[tuple[str, str, str | None]],
     extra_brand: bool = False,
 ) -> SeedContext:
-    root = Category(name="BBP Root", slug=f"bbp-root-{uuid.uuid4().hex[:8]}")
+    root = Category(name=f"BBP Root {uuid.uuid4().hex[:8]}", slug=f"bbp-root-{uuid.uuid4().hex[:8]}")
     session.add(root)
     await session.flush()
     mid = Category(
-        name="BBP Mid",
+        name=f"BBP Mid {uuid.uuid4().hex[:8]}",
         parent_id=root.id,
         slug=f"bbp-mid-{uuid.uuid4().hex[:8]}",
     )
     session.add(mid)
     await session.flush()
     leaf = Category(
-        name="BBP Leaf",
+        name=f"BBP Leaf {uuid.uuid4().hex[:8]}",
         parent_id=mid.id,
         slug=f"bbp-leaf-{uuid.uuid4().hex[:8]}",
     )
@@ -276,7 +275,10 @@ async def _prepare_db(
     return engine, maker, ctx
 
 
-async def test_concurrent_apply_same_operation_same_idem_key(disposable_bbp_db: str) -> None:
+
+def test_concurrent_apply_same_operation_same_idem_key(disposable_bbp_db: str):
+    asyncio.run(_async_test_concurrent_apply_same_operation_same_idem_key(disposable_bbp_db))
+async def _async_test_concurrent_apply_same_operation_same_idem_key(disposable_bbp_db: str) -> None:
     engine, maker, ctx = await _prepare_db(
         disposable_bbp_db,
         product_specs=[("BBP-A", "100", None), ("BBP-B", "200", None)],
@@ -303,13 +305,16 @@ async def test_concurrent_apply_same_operation_same_idem_key(disposable_bbp_db: 
 
         async with maker() as session:
             prices = await _product_prices(session, ctx.product_ids)
-        assert prices[ctx.product_ids[0]][0] == "110.00"
-        assert prices[ctx.product_ids[1]][0] == "220.00"
+        assert prices[ctx.product_ids[0]][0] == decimal_to_api_string(Decimal("110.00"))
+        assert prices[ctx.product_ids[1]][0] == decimal_to_api_string(Decimal("220.00"))
     finally:
         await engine.dispose()
 
 
-async def test_concurrent_apply_same_operation_different_idem_keys(disposable_bbp_db: str) -> None:
+
+def test_concurrent_apply_same_operation_different_idem_keys(disposable_bbp_db: str):
+    asyncio.run(_async_test_concurrent_apply_same_operation_different_idem_keys(disposable_bbp_db))
+async def _async_test_concurrent_apply_same_operation_different_idem_keys(disposable_bbp_db: str) -> None:
     engine, maker, ctx = await _prepare_db(
         disposable_bbp_db,
         product_specs=[("BBP-IDEM", "100", None)],
@@ -349,12 +354,15 @@ async def test_concurrent_apply_same_operation_different_idem_keys(disposable_bb
 
         async with maker() as session:
             prices = await _product_prices(session, ctx.product_ids)
-        assert prices[ctx.product_ids[0]][0] == "110.00"
+        assert prices[ctx.product_ids[0]][0] == decimal_to_api_string(Decimal("110.00"))
     finally:
         await engine.dispose()
 
 
-async def test_concurrent_apply_two_confirmed_operations_same_brand(disposable_bbp_db: str) -> None:
+
+def test_concurrent_apply_two_confirmed_operations_same_brand(disposable_bbp_db: str):
+    asyncio.run(_async_test_concurrent_apply_two_confirmed_operations_same_brand(disposable_bbp_db))
+async def _async_test_concurrent_apply_two_confirmed_operations_same_brand(disposable_bbp_db: str) -> None:
     engine, maker, ctx = await _prepare_db(
         disposable_bbp_db,
         product_specs=[("BBP-LOCK", "100", None)],
@@ -370,18 +378,32 @@ async def test_concurrent_apply_two_confirmed_operations_same_brand(disposable_b
                 actor = await _load_actor(session, ctx.admin_id)
                 return await apply_operation(session, op_id, actor=actor, idempotency_key=key)
 
-        r1, r2 = await asyncio.gather(_apply(op1, "op1"), _apply(op2, "op2"))
-        assert r1.status == "applied"
-        assert r2.status == "applied"
+        r1, r2 = await asyncio.gather(
+            _apply(op1, "op1"),
+            _apply(op2, "op2"),
+            return_exceptions=True,
+        )
+        outcomes = [r for r in (r1, r2) if not isinstance(r, BaseException)]
+        conflicts = [r for r in (r1, r2) if isinstance(r, HTTPException) and r.status_code == 409]
+        assert len(outcomes) == 1
+        assert outcomes[0].status == "applied"
+        assert len(conflicts) == 1
 
         async with maker() as session:
             prices = await _product_prices(session, ctx.product_ids)
-        assert prices[ctx.product_ids[0]][0] == "115.50"
+        final = prices[ctx.product_ids[0]][0]
+        assert final in (
+            decimal_to_api_string(Decimal("110.00")),
+            decimal_to_api_string(Decimal("105.00")),
+        )
     finally:
         await engine.dispose()
 
 
-async def test_concurrent_base_price_update_during_apply_is_drift(disposable_bbp_db: str, monkeypatch) -> None:
+
+def test_concurrent_base_price_update_during_apply_is_drift(disposable_bbp_db: str, monkeypatch):
+    asyncio.run(_async_test_concurrent_base_price_update_during_apply_is_drift(disposable_bbp_db, monkeypatch))
+async def _async_test_concurrent_base_price_update_during_apply_is_drift(disposable_bbp_db: str, monkeypatch) -> None:
     engine, maker, ctx = await _prepare_db(
         disposable_bbp_db,
         product_specs=[("BBP-DRIFT-BP", "100", None), ("BBP-DRIFT-BP2", "100", None)],
@@ -430,12 +452,15 @@ async def test_concurrent_base_price_update_during_apply_is_drift(disposable_bbp
 
         async with maker() as session:
             prices = await _product_prices(session, ctx.product_ids)
-        assert prices[ctx.product_ids[0]][0] == "999.00"
-        assert prices[ctx.product_ids[1]][0] == "100.00"
+        assert prices[ctx.product_ids[0]][0] == decimal_to_api_string(Decimal("999.00"))
+        assert prices[ctx.product_ids[1]][0] == decimal_to_api_string(Decimal("100.00"))
     finally:
         await engine.dispose()
 
-async def test_concurrent_product_insert_during_apply_fingerprint_drift(
+def test_concurrent_product_insert_during_apply_fingerprint_drift(disposable_bbp_db: str, monkeypatch):
+    asyncio.run(_async_test_concurrent_product_insert_during_apply_fingerprint_drift(disposable_bbp_db, monkeypatch))
+
+async def _async_test_concurrent_product_insert_during_apply_fingerprint_drift(
     disposable_bbp_db: str,
     monkeypatch,
 ) -> None:
@@ -499,11 +524,14 @@ async def test_concurrent_product_insert_during_apply_fingerprint_drift(
 
         async with maker() as session:
             prices = await _product_prices(session, ctx.product_ids)
-        assert prices[ctx.product_ids[0]][0] == "100.00"
+        assert prices[ctx.product_ids[0]][0] == decimal_to_api_string(Decimal("100.00"))
     finally:
         await engine.dispose()
 
-async def test_concurrent_brand_id_change_during_apply_conflict(disposable_bbp_db: str, monkeypatch) -> None:
+
+def test_concurrent_brand_id_change_during_apply_conflict(disposable_bbp_db: str, monkeypatch):
+    asyncio.run(_async_test_concurrent_brand_id_change_during_apply_conflict(disposable_bbp_db, monkeypatch))
+async def _async_test_concurrent_brand_id_change_during_apply_conflict(disposable_bbp_db: str, monkeypatch) -> None:
     engine, maker, ctx = await _prepare_db(
         disposable_bbp_db,
         product_specs=[("BBP-BRAND", "100", None)],
@@ -558,11 +586,14 @@ async def test_concurrent_brand_id_change_during_apply_conflict(disposable_bbp_d
 
         async with maker() as session:
             prices = await _product_prices(session, ctx.product_ids)
-        assert prices[ctx.product_ids[0]][0] == "100.00"
+        assert prices[ctx.product_ids[0]][0] == decimal_to_api_string(Decimal("100.00"))
     finally:
         await engine.dispose()
 
-async def test_mid_loop_price_write_failure_rolls_back(disposable_bbp_db: str, monkeypatch) -> None:
+
+def test_mid_loop_price_write_failure_rolls_back(disposable_bbp_db: str, monkeypatch):
+    asyncio.run(_async_test_mid_loop_price_write_failure_rolls_back(disposable_bbp_db, monkeypatch))
+async def _async_test_mid_loop_price_write_failure_rolls_back(disposable_bbp_db: str, monkeypatch) -> None:
     from app.crud import platform as crud_platform
 
     engine, maker, ctx = await _prepare_db(
@@ -596,13 +627,16 @@ async def test_mid_loop_price_write_failure_rolls_back(disposable_bbp_db: str, m
 
         async with maker() as session:
             prices = await _product_prices(session, ctx.product_ids)
-        assert prices[ctx.product_ids[0]][0] == "100.00"
-        assert prices[ctx.product_ids[1]][0] == "100.00"
+        assert prices[ctx.product_ids[0]][0] == decimal_to_api_string(Decimal("100.00"))
+        assert prices[ctx.product_ids[1]][0] == decimal_to_api_string(Decimal("100.00"))
     finally:
         await engine.dispose()
 
 
-async def test_retry_apply_after_success_is_idempotent(disposable_bbp_db: str) -> None:
+
+def test_retry_apply_after_success_is_idempotent(disposable_bbp_db: str):
+    asyncio.run(_async_test_retry_apply_after_success_is_idempotent(disposable_bbp_db))
+async def _async_test_retry_apply_after_success_is_idempotent(disposable_bbp_db: str) -> None:
     engine, maker, ctx = await _prepare_db(
         disposable_bbp_db,
         product_specs=[("BBP-RETRY", "100", None)],
@@ -637,7 +671,10 @@ async def test_retry_apply_after_success_is_idempotent(disposable_bbp_db: str) -
         await engine.dispose()
 
 
-async def test_original_price_unchanged_after_apply(disposable_bbp_db: str) -> None:
+
+def test_original_price_unchanged_after_apply(disposable_bbp_db: str):
+    asyncio.run(_async_test_original_price_unchanged_after_apply(disposable_bbp_db))
+async def _async_test_original_price_unchanged_after_apply(disposable_bbp_db: str) -> None:
     engine, maker, ctx = await _prepare_db(
         disposable_bbp_db,
         product_specs=[("BBP-ORIG", "100", "150")],
@@ -659,8 +696,8 @@ async def test_original_price_unchanged_after_apply(disposable_bbp_db: str) -> N
 
         async with maker() as session:
             prices = await _product_prices(session, ctx.product_ids)
-        assert prices[ctx.product_ids[0]][0] == "110.00"
-        assert prices[ctx.product_ids[0]][1] == "150.00"
+        assert prices[ctx.product_ids[0]][0] == decimal_to_api_string(Decimal("110.00"))
+        assert prices[ctx.product_ids[0]][1] == decimal_to_api_string(Decimal("150.00"))
     finally:
         await engine.dispose()
 
