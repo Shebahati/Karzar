@@ -92,6 +92,36 @@ def customer_auth_headers(phone: str = "09123333333") -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
+
+
+B2C_CUSTOMER_PHONE = "09124444444"
+
+
+@pytest.fixture
+def b2c_customer_headers(override_database):
+    """Authenticated B2C customer (not super admin) for negative CMS authorization tests."""
+
+    async def _seed_customer():
+        async with TestingSessionLocal() as session:
+            existing = await session.execute(
+                select(User).where(User.phone_number == B2C_CUSTOMER_PHONE)
+            )
+            if existing.scalars().first() is None:
+                session.add(
+                    User(
+                        phone_number=B2C_CUSTOMER_PHONE,
+                        hashed_password=get_cached_admin_password_hash(),
+                        full_name="Test B2C",
+                        role=UserRole.B2C_CUSTOMER,
+                        is_active=True,
+                    )
+                )
+                await session.commit()
+
+    asyncio.run(_seed_customer())
+    from app.core.security import create_access_token
+
+    return {"Authorization": f"Bearer {create_access_token(subject=B2C_CUSTOMER_PHONE)}"}
 @pytest.fixture
 def purchase_customer_headers(monkeypatch, override_database):
     monkeypatch.setattr(settings, "OTP_DEV_ECHO", True)

@@ -114,3 +114,15 @@ class HeroDraftReadResponse(BaseModel):
     draft_json: dict[str, Any]
     lock_version: int
     updated_at: datetime
+
+
+class HeroDraftPutRequest(BaseModel):
+    pack_json: dict[str, Any]
+
+
+# Draft optimistic-lock ETag: quoted `hero-draft-{lock_version}` (RFC 9110 strong etag).
+DRAFT_ETAG_PREFIX = "hero-draft-"
+
+
+def format_draft_etag(lock_version: int) -> str:
+    return f'"{DRAFT_ETAG_PREFIX}{lock_version}"'

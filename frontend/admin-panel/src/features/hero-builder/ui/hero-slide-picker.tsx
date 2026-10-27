@@ -14,6 +14,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import {
+  isCanonicalRebornSlideId,
+  isServerRebornFiveDraftMode,
+  REBORN_FIVE_CONTRACT_HINT_FA,
+} from "../lib/reborn-five-contract";
 
 function orbLabel(key: string | null | undefined, dockNames: Map<string, string>) {
   if (!key) return null;
@@ -61,6 +66,7 @@ export function HeroSlidePicker({
   ).length;
   const filledCount = slides.filter(isSlideFilled).length;
   const issues = validationIssues();
+  const contractLocked = isServerRebornFiveDraftMode();
   const usedOrbKeys = new Set(
     slides.map((s) => s.config.linkedOrbKey).filter(Boolean) as string[],
   );
@@ -93,6 +99,8 @@ export function HeroSlidePicker({
               <Button
                 type="button"
                 variant="secondary"
+                disabled={contractLocked}
+                title={contractLocked ? REBORN_FIVE_CONTRACT_HINT_FA : undefined}
                 onClick={() => {
                   importProject(createDefaultProject());
                   toast.success(`پکیج ${HERO_SLIDE_SLOT_COUNT} اسلایدی پیش‌فرض بارگذاری شد`);
@@ -155,7 +163,8 @@ export function HeroSlidePicker({
                   <button
                     type="button"
                     className="rounded-md bg-[#F5F5F5] px-2 py-0.5 text-[11px] font-bold disabled:opacity-30"
-                    disabled={index === 0}
+                    disabled={contractLocked || index === 0}
+                    title={contractLocked ? REBORN_FIVE_CONTRACT_HINT_FA : undefined}
                     onClick={() => reorderSlide(slide.id, -1)}
                     aria-label="جابه‌جایی به قبل"
                   >
@@ -164,7 +173,8 @@ export function HeroSlidePicker({
                   <button
                     type="button"
                     className="rounded-md bg-[#F5F5F5] px-2 py-0.5 text-[11px] font-bold disabled:opacity-30"
-                    disabled={index === slides.length - 1}
+                    disabled={contractLocked || index === slides.length - 1}
+                    title={contractLocked ? REBORN_FIVE_CONTRACT_HINT_FA : undefined}
                     onClick={() => reorderSlide(slide.id, 1)}
                     aria-label="جابه‌جایی به بعد"
                   >
@@ -291,6 +301,8 @@ export function HeroSlidePicker({
                       type="button"
                       size="sm"
                       variant="outline"
+                      disabled={contractLocked}
+                      title={contractLocked ? REBORN_FIVE_CONTRACT_HINT_FA : undefined}
                       onClick={() => {
                         const ok = duplicateSlide(slide.id);
                         if (!ok) {
@@ -314,6 +326,8 @@ export function HeroSlidePicker({
                           ? "bg-[#D02327]/10 text-[#D02327]"
                           : "bg-[#F5F5F5] text-[#5E5F5E]",
                       )}
+                      disabled={contractLocked && isCanonicalRebornSlideId(slide.id)}
+                      title={contractLocked && isCanonicalRebornSlideId(slide.id) ? REBORN_FIVE_CONTRACT_HINT_FA : undefined}
                       onClick={() => setSlideActive(slide.id, !slide.isActive)}
                     >
                       {slide.isActive ? "فعال در سایت" : "مخفی"}
@@ -322,6 +336,8 @@ export function HeroSlidePicker({
                       type="button"
                       size="sm"
                       variant="ghost"
+                      disabled={contractLocked && isCanonicalRebornSlideId(slide.id)}
+                      title={contractLocked && isCanonicalRebornSlideId(slide.id) ? REBORN_FIVE_CONTRACT_HINT_FA : undefined}
                       onClick={() => {
                         removeSlide(slide.id);
                         toast.message(`اسلات ${index + 1} خالی شد`);
