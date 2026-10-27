@@ -15,6 +15,12 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { publishHeroPack } from "../lib/publish-hero";
+import { env } from "@/config/env";
+import { useServerHeroDraft } from "../lib/use-server-hero-draft";
+import {
+  isServerRebornFiveDraftMode,
+  REBORN_FIVE_CONTRACT_HINT_FA,
+} from "../lib/reborn-five-contract";
 import {
   isLegacyHeroFilePublishEnabled,
   LEGACY_HERO_FILE_PUBLISH_DISABLED_FA,
@@ -43,6 +49,21 @@ export function HeroBuilderShell() {
   const legacyFilePublishEnabled = isLegacyHeroFilePublishEnabled();
   const [phase, setPhase] = useState<Phase>("slides");
   const [publishing, setPublishing] = useState(false);
+  const {
+    draftLoad,
+    draftSave,
+    loadErrorFa,
+    reloadAfterConflictRef,
+    reloadServerDraft,
+    saveDraft,
+    canSaveDraft,
+    skipCategoryDockSyncRef,
+    loadBlockedByLocalEdits,
+    discardReloadConfirmPending,
+    requestDiscardReloadConfirmation,
+    cancelDiscardReloadConfirmation,
+    confirmDiscardAndReloadServerDraft,
+  } = useServerHeroDraft();
 
   const store = useHeroBuilderStore();
   const { data: tree = [] } = useCategories();
@@ -53,6 +74,17 @@ export function HeroBuilderShell() {
   const issues = store.validationIssues();
 
   useEffect(() => {
+    if (!dirty || env.USE_MOCK) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [dirty]);
+
+  useEffect(() => {
+    if (skipCategoryDockSyncRef.current) return;
     const l1 = tree.filter((r) => r.parent_id == null);
     if (!l1.length) return;
     store.syncCategoryDockFromRoots(l1, { appendNew: false });
@@ -134,9 +166,33 @@ export function HeroBuilderShell() {
                 </button>
               ))}
             </nav>
+            {draftLoad === "loading" ? (
+              <span className="rounded-lg bg-[#F5F5F5] px-2 py-0.5 text-[10px] font-bold text-[#5E5F5E]">
+                در حال بارگذاری پیش‌نویس…
+              </span>
+            ) : null}
+            {draftLoad === "error" ? (
+              <span className="rounded-lg bg-[#D02327]/10 px-2 py-0.5 text-[10px] font-bold text-[#D02327]">
+                خطا در بارگذاری پیش‌نویس
+              </span>
+            ) : null}
             {dirty ? (
               <span className="rounded-lg bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-700">
-                ذخیره‌نشده
+                تغییرات ذخیره‌نشده
+              </span>
+            ) : draftSave === "saved" ? (
+              <span className="rounded-lg bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                پیش‌نویس ذخیره شد
+              </span>
+            ) : null}
+            {draftSave === "saving" ? (
+              <span className="rounded-lg bg-[#F5F5F5] px-2 py-0.5 text-[10px] font-bold text-[#5E5F5E]">
+                در حال ذخیره…
+              </span>
+            ) : null}
+            {draftSave === "conflict" ? (
+              <span className="rounded-lg bg-[#D02327]/10 px-2 py-0.5 text-[10px] font-bold text-[#D02327]">
+                تعارض نسخه
               </span>
             ) : null}
             {issues.length ? (
@@ -188,6 +244,15 @@ export function HeroBuilderShell() {
                 </Button>
               </>
             ) : null}
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={!canSaveDraft || draftSave === "saving"}
+              onClick={() => void saveDraft()}
+            >
+              {draftSave === "saving" ? "در حال ذخیره…" : "ذخیرهٔ پیش‌نویس"}
+            </Button>
             <span
               title={
                 legacyFilePublishEnabled
@@ -208,6 +273,97 @@ export function HeroBuilderShell() {
           </div>
         </div>
       </header>
+
+      {isServerRebornFiveDraftMode() ? (
+        <div
+          role="note"
+          className="rounded-2xl border border-[#E8E8E8] bg-white px-4 py-3 text-xs font-bold leading-relaxed text-[#5E5F5E]"
+        >
+          {REBORN_FIVE_CONTRACT_HINT_FA}
+        </div>
+      ) : null}
+
+      <div
+        role="status"
+        className="rounded-2xl border border-[#E8E8E8] bg-[#FAFAFA] px-4 py-3 text-xs font-bold leading-relaxed text-[#1A1A1A]"
+      >
+        ذخیرهٔ پیش‌نویس روی سرور (نسخه‌دار) فعال است. انتشار روی سایت هنوز غیرفعال است و به تأیید جداگانه نیاز دارد.
+      </div>
+
+      {draftLoad === "error" && loadErrorFa ? (
+        <div
+          role="alert"
+          className="rounded-2xl border border-[#D02327]/30 bg-[#FFF5F5] px-4 py-3 text-xs font-bold leading-relaxed text-[#D02327]"
+        >
+          <p>{loadErrorFa}</p>
+          {loadBlockedByLocalEdits ? (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {!discardReloadConfirmPending ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => requestDiscardReloadConfirmation()}
+                >
+                  بارگذاری مجدد از سرور (حذف تغییرات محلی)
+                </Button>
+              ) : (
+                <>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void confirmDiscardAndReloadServerDraft()}
+                  >
+                    بله، حذف تغییرات محلی و بارگذاری مجدد
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => cancelDiscardReloadConfirmation()}
+                  >
+                    انصراف — نگه‌داشتن تغییرات محلی
+                  </Button>
+                </>
+              )}
+            </div>
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="mt-2"
+              onClick={() => void reloadServerDraft()}
+            >
+              تلاش دوباره
+            </Button>
+          )}
+        </div>
+      ) : null}
+
+      {draftSave === "conflict" ? (
+        <div className="rounded-2xl border border-amber-400/80 bg-amber-50 px-4 py-3 text-xs font-bold leading-relaxed text-amber-950">
+          نسخهٔ پیش‌نویس روی سرور جدیدتر است. اگر بارگذاری مجدد کنید، تغییرات ذخیره‌نشدهٔ محلی از بین می‌رود.
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="ms-2"
+            onClick={() => {
+              if (dirty && !reloadAfterConflictRef.current) {
+                reloadAfterConflictRef.current = true;
+                toast.message("برای بارگذاری مجدد دوباره کلیک کنید — تغییرات محلی پاک می‌شود");
+                return;
+              }
+              reloadAfterConflictRef.current = false;
+              void reloadServerDraft({ force: true });
+            }}
+          >
+            بارگذاری مجدد از سرور
+          </Button>
+        </div>
+      ) : null}
 
       {!legacyFilePublishEnabled ? (
         <div
