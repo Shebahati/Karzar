@@ -1,86 +1,65 @@
-# Admin V2 + Hero Studio integration report
+# Admin V2 + Hero Studio integration report (PR #563)
 
 **Authorization:** `OWNER_ADMIN_V2_HERO_INTEGRATION_IMPLEMENTATION_AUTHORIZED`  
-**Status:** `ADMIN_V2_HERO_INTEGRATION_LOCAL_READY_FOR_HUMAN_PUSH` (integration commit local; push/CI pending human)
+**Remediation:** `OWNER_ADMIN_V2_HERO_PR563_REMEDIATION_AUTHORIZED`  
+**Draft PR:** https://github.com/Shebahati/Karzar/pull/563  
+**Branch:** `chore/admin-v2-hero-integration-verify`
 
-## 1. Source identity (verified)
+## Identity
 
-| Ref | Expected SHA | Verified |
-|-----|----------------|----------|
-| `origin/main` | `08cc62a3aa23a9e38800af65cc4d6001a85ac35a` | **yes** |
-| PR #553 | `588d2c890e9cefd4fcf61d0855f068a6f28a1229` | **yes** (OPEN) |
-| PR #554 | `afb5943cdfad9c883d5e6996888be59d889c7bf3` | **yes** (OPEN) |
-| PR #555 | `600484233228e78fd17d908802da6cb28ea6e2bb` | **yes** (OPEN) |
-| PR #556 | `dd9e08f3fabf0e78652b190315e54d72fc6d9337` | **yes** (OPEN) |
-| PR #559 | `16329bf4026ad6a4d54f0b445da00b2a70bfe849` | **yes** (OPEN) |
+| Ref | SHA |
+|-----|-----|
+| Original integration base (Hero main) | `08cc62a3aa23a9e38800af65cc4d6001a85ac35a` |
+| Current `origin/main` (includes #562 catalog pagination) | `d0db312cd0db8bd320d54e53c32119a1e733c972` |
+| PR #563 HEAD (update after remediation push) | see `git rev-parse HEAD` on branch |
 
-`origin/main` Backend + Frontend CI at `08cc62a3`: **success** (runs `40519285206`, `40519285397`, `40519285567`).
+## Integration scope
 
-## 2. Worktree / branch
+- Merge #559 (`16329bf`) onto Hero main; Alembic merge **`h8i9j0k1l2m3`** (`f2a3b4c5d6e7` + `f6e5d4c3b2a1`).
+- **#562** merged via `origin/main` — catalog pagination integrity, products without images, placeholder behavior + regression tests preserved.
+- Admin V2: fulfillment tracking code, attribution, dark mode (+ mobile Playwright), brand bulk pricing (preview only; APPLY disabled).
 
-- Path: `/home/shebahati/Projects/Karzar-admin-v2-hero-integration`
-- Branch: `chore/admin-v2-hero-integration-verify`
-- Integration commit: `bad22beb` (merge commit; run `git rev-parse HEAD` after any follow-up commits)
+## CI findings (pre-remediation, `caa0bf1b`)
 
-## 3. Merge strategy
+| Job | Run | Result | Notes |
+|-----|-----|--------|-------|
+| Backend CI | `40524211379` | **fail** | AODS `registry` + `tests/test_aods_registry_no_on_main.py` — unregistered `ADMIN_V2_HERO_INTEGRATION_REPORT.md`; pytest stopped early (~36.6% coverage artifact) |
+| Backend lint | same workflow | **pass** | |
+| AODS fast gates (workflow) | same | **fail** | registry only |
+| Frontend CI | `40524211428` | **pass** | storefront, admin-panel, e2e jobs per owner attestation |
+| Workflow lint | `40524211428` | **pass** | |
 
-1. Regular `--no-ff` merge of `16329bf` (#559) onto `08cc62a3` main.
-2. **#553 / #554:** contained in #559.
-3. **#555:** one extra commit `60048423` (alembic head assertion) — **not** cherry-picked; integration tests updated to final merge head `h8i9j0k1l2m3` instead of superseded `c3d4e5f6a7b8` / `f6e5d4c3b2a1` alone.
-4. **#556:** commits `ccbf3b01`, `dd9e08f3` — mobile dark-mode Playwright smoke **already present** in #559 tree (`admin-theme-routes.spec.ts`, `admin-panel-e2e` job).
+**Remediation:** register report as `ADMIN-V2-HERO-INTEGRATION-REPORT-20261027` in `aods/registry/document-registry.yaml` (EVIDENCE, R-DOC-ARCH).
 
-## 4. Conflicts resolved
+## AODS (post-remediation, local)
 
-| Path | Resolution |
-|------|------------|
-| `openapi/v1.json` | Regenerated from `app.openapi()` (170 paths) |
-| `tests/test_brand_logo_url_migration_integration.py` | Single head `h8i9j0k1l2m3` |
-| `tests/test_knowledge_unit_dimensions_prompt150.py` | Merge head + Hero branch ancestry preserved |
-| Hero builder UI / API registry | Auto-merged; Hero PR2 + Admin V2 dark mode retained |
-
-## 5. Alembic
-
-- Hero head: `f2a3b4c5d6e7`
-- Admin V2 head: `f6e5d4c3b2a1`
-- **New merge revision:** `h8i9j0k1l2m3` (`alembic/versions/h8i9j0k1l2m3_merge_hero_studio_and_admin_v2.py`)
-- `alembic heads` → **`h8i9j0k1l2m3` (single head)**
-
-## 6. Feature flags (preserved)
-
-- `HERO_STUDIO_API_PUBLISH=False` (`app/core/config.py`)
-- `BRAND_BULK_PRICE_APPLY_ENABLED=False` (`app/core/config.py`)
-- Next.js **16.4.3** (Storefront + Admin `package.json`)
-
-## 7. Local validation
-
-| Check | Result |
-|-------|--------|
-| Alembic graph (local CLI) | Single head `h8i9j0k1l2m3` |
-| `tests/test_order_attribution.py` + related (sqlite) | **passed** (batch run) |
-| `tests/test_hero_design_api.py` (sqlite, no CI env) | **fails** `Invalid host header` — environment mismatch; passes in CI with `USE_POSTGRES_TESTS` + `LOG_TO_FILE=false` |
-| Disposable PG rehearsal (dedicated container `karzar_admin_v2_integ_pg`, sysid `7701357119689273377`) | **partial** — host TCP to published ports fails in agent environment; in-network `docker exec` healthy. Full `alembic upgrade` rehearsal should be re-run on owner host or GitHub CI. |
-| Full backend pytest / Playwright / builds | **not completed in-agent** — run on push via CI |
-
-**Protected DBs:** no connections to catalog staging (`5436`), scratch, Gate F, or production.
-
-## 8. Human actions
-
-```bash
-cd /home/shebahati/Projects/Karzar-admin-v2-hero-integration
-git push -u origin chore/admin-v2-hero-integration-verify
-
-gh pr create --draft --base main \
-  --head chore/admin-v2-hero-integration-verify \
-  --title "chore(admin-v2): Hero + Admin V2 integration verify" \
-  --body "Integrates #559 onto post–Hero main with Alembic merge h8i9j0k1l2m3. See audit/admin-v2-hero-integration-2026-10-27/ADMIN_V2_HERO_INTEGRATION_REPORT.md"
+```
+python3 aods/tools/aods_validate.py --gate registry --gate links --gate naming --gate ingestion-boundary
+→ PASS (307 registry paths)
 ```
 
-If push is blocked by Cursor safety hook, use GitHub UI or authorized CLI outside the agent.
+## PostgreSQL migration evidence
 
-## 9. Risks / limitations
+1. **GitHub CI fresh database:** `alembic upgrade head` through **`h8i9j0k1l2m3`** (Backend run `40524211379`, migrations step succeeded before test abort).
+2. **Hero-existing path (local disposable):** `PR563_MIGRATION_REHEARSAL_EVIDENCE.txt` — upgrade to `f2a3b4c5d6e7`, then to `h8i9j0k1l2m3`; R0 etag and draft `lock_version=1` preserved; BBP + attribution schema present; repeat upgrade no-op.
 
-- Exact-tree equivalence with #559 **plus** Hero main is **not** identical to #559 alone (expected).
-- Full BBP PostgreSQL concurrency matrix requires CI disposable Postgres sentinel (`KARZAR_BBP_DISPOSABLE_PG_SENTINEL`).
-- Storefront calibrated-hero E2E on main may still need the PR #561 synchronization fix if not yet on `08cc62a3`; verify on integration PR CI.
+**Not used:** production CR-011, catalog staging, scratch, Gate F.
 
-**No merge, deploy, migration on production, or APPLY authorized.**
+## Feature flags / versions
+
+| Setting | Default |
+|---------|---------|
+| `HERO_STUDIO_API_PUBLISH` | **False** |
+| `BRAND_BULK_PRICE_APPLY_ENABLED` | **False** |
+| Storefront Hero API-read | no dedicated enable flag in config; publish path remains gated by `HERO_STUDIO_API_PUBLISH` |
+| Next.js (Storefront + Admin) | **16.4.3** |
+
+## Remaining verification
+
+- Full backend pytest + coverage gate on new HEAD (post-registry fix).
+- Confirm PR #563 GitHub CI all required checks green after push.
+- Human merge **not** authorized in remediation scope.
+
+## Restrictions
+
+No merge to `main`, deploy, production migration, real BBP APPLY, Hero publish activation, or protected DB mutation.

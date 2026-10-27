@@ -1,0 +1,16 @@
+PR #563 — Hero-at-f2a3 → Admin V2 merge head rehearsal
+UTC: 2026-10-27T18:45Z (approx)
+Container: karzar_pr563_mig_pg (postgres:16-alpine)
+PostgreSQL system_identifier: 7701360950397915176 (recreated instance; not catalog/scratch/gatef)
+Database: karzar_pr563_rehearsal_1793112833 (synthetic, disposable)
+
+Path:
+1. alembic upgrade f2a3b4c5d6e7  (existing Hero Studio DB state)
+2. Verified: version_num=f2a3b4c5d6e7, hero_revisions=1, published etag=1d4e7aa46f2d…674, draft lock_version=1
+3. alembic upgrade head → h8i9j0k1l2m3 (via f6e5d4c3b2a1 branch)
+4. Second alembic upgrade head → no additional revisions (no-op)
+5. Verified: version_num=h8i9j0k1l2m3, hero rows unchanged, brand_price_operations present, orders acquisition columns present
+
+Method: docker network container:karzar_pr563_mig_pg + mounted repo + host venv site-packages (PYTHONPATH); POSTGRES_SERVER=127.0.0.1 inside network namespace.
+
+GitHub CI fresh-DB reference: Backend run 40524211379 step "Run database migrations" — alembic upgrade head through h8i9j0k1l2m3 (before test abort on AODS registry).

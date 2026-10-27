@@ -2677,3 +2677,14 @@ documents:
     status: current
     owner_role: R-DOC-ARCH
     notes: Admin V2 integration baseline audit and verification matrix.
+
+  - id: ADMIN-V2-HERO-INTEGRATION-REPORT-20261027
+    path: audit/admin-v2-hero-integration-2026-10-27/ADMIN_V2_HERO_INTEGRATION_REPORT.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    branch: chore/admin-v2-hero-integration-verify
+    notes: >
+      Admin V2 + Hero Studio combined integration evidence for Draft PR #563
+      (Alembic merge h8i9j0k1l2m3, CI remediation, migration rehearsal).
