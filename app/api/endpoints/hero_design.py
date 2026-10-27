@@ -12,6 +12,7 @@ from app.db.models.hero_design import HeroDesignRevision
 from app.db.models.user import User
 from app.schemas.hero_design import (
     HeroDesignedPackResponse,
+    HeroDraftPutRequest,
     HeroDraftReadResponse,
     HeroPublishRequest,
     HeroPublishResult,
@@ -20,6 +21,7 @@ from app.schemas.hero_design import (
     HeroRollbackRequest,
     HeroValidateRequest,
     HeroValidateResponse,
+    format_draft_etag,
 )
 from app.services import hero_design_service as hero_service
 
@@ -140,6 +142,7 @@ async def get_revision(
 
 @cms_router.get("/hero-design/draft", response_model=HeroDraftReadResponse)
 async def get_draft(
+    response: Response,
     _: User = Depends(get_current_super_admin),
     db: AsyncSession = Depends(get_db),
 ):
@@ -148,6 +151,7 @@ async def get_draft(
         raise api_error(
             status.HTTP_404_NOT_FOUND, error_code=ErrorCode.NOT_FOUND, message="No draft"
         )
+    response.headers["ETag"] = format_draft_etag(draft.lock_version)
     return HeroDraftReadResponse(
         base_revision_id=draft.base_revision_id,
         draft_json=draft.draft_json,
@@ -156,12 +160,52 @@ async def get_draft(
     )
 
 
-@cms_router.put("/hero-design/draft")
-async def put_draft_deferred():
-    raise api_error(
-        status.HTTP_501_NOT_IMPLEMENTED,
-        error_code=ErrorCode.BAD_REQUEST,
-        message="Draft PUT deferred to PR2",
+@cms_router.put("/hero-design/draft", response_model=HeroDraftReadResponse)
+async def put_draft(
+    body: HeroDraftPutRequest,
+    response: Response,
+    if_match: str | None = Header(None, alias="If-Match"),
+    actor: User = Depends(get_current_super_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    parsed = hero_service.parse_draft_if_match(if_match)
+    if parsed.status == "missing":
+        raise api_error(
+            status.HTTP_428_PRECONDITION_REQUIRED,
+            error_code=ErrorCode.BAD_REQUEST,
+            message="If-Match header required",
+            details=[
+                {
+                    "field": "If-Match",
+                    "message": 'Expected strong ETag `"hero-draft-{lock_version}"` from GET draft',
+                }
+            ],
+        )
+    if parsed.status == "malformed":
+        raise api_error(
+            status.HTTP_400_BAD_REQUEST,
+            error_code=ErrorCode.BAD_REQUEST,
+            message="Invalid If-Match header",
+            details=[
+                {
+                    "field": "If-Match",
+                    "message": 'Must be a single strong ETag `"hero-draft-{lock_version}"`',
+                }
+            ],
+        )
+    draft = await hero_service.save_server_draft(
+        db,
+        actor=actor,
+        pack=body.pack_json,
+        expected_lock_version=parsed.lock_version,
+    )
+    await db.commit()
+    response.headers["ETag"] = format_draft_etag(draft.lock_version)
+    return HeroDraftReadResponse(
+        base_revision_id=draft.base_revision_id,
+        draft_json=draft.draft_json,
+        lock_version=draft.lock_version,
+        updated_at=draft.updated_at,
     )
 
 
