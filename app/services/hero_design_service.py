@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import status
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -23,11 +23,13 @@ from app.db.models.hero_design import (
 )
 from app.db.models.user import User
 from app.schemas.hero_design import (
+    DRAFT_ETAG_PREFIX,
     EXPECTED_R0_SHA256,
     REBORN_FIVE_DOCK_KEYS,
     REBORN_FIVE_R0_SLIDE_ASSETS,
     REBORN_FIVE_SLIDE_IDS,
     HeroValidationErrorItem,
+    format_draft_etag,
 )
 from app.services.audit_service import record_audit
 
@@ -338,6 +340,126 @@ async def list_revisions(
 
 async def get_draft_row(db: AsyncSession) -> HeroDesignDraft | None:
     return await db.get(HeroDesignDraft, 1)
+
+
+class DraftIfMatchParse:
+    __slots__ = ("status", "lock_version")
+
+    def __init__(self, status: str, lock_version: int | None = None) -> None:
+        self.status = status
+        self.lock_version = lock_version
+
+
+# lock_version is PostgreSQL INTEGER (int32).
+_DRAFT_LOCK_VERSION_MAX_DIGITS = 10
+_PG_LOCK_VERSION_MAX = 2_147_483_647
+
+
+def _parse_lock_version_suffix(suffix: str) -> int | None:
+    if not suffix or not suffix.isdigit():
+        return None
+    if len(suffix) > _DRAFT_LOCK_VERSION_MAX_DIGITS:
+        return None
+    try:
+        version = int(suffix)
+    except (ValueError, OverflowError):
+        return None
+    if version < 1 or version > _PG_LOCK_VERSION_MAX:
+        return None
+    return version
+
+
+def parse_draft_if_match(header: str | None) -> DraftIfMatchParse:
+    """Strict strong ETag only: `"hero-draft-{lock_version}"`."""
+
+    if header is None or not header.strip():
+        return DraftIfMatchParse("missing")
+    raw = header.strip()
+    if "," in raw:
+        return DraftIfMatchParse("malformed")
+    token = raw
+    if token.startswith("W/"):
+        return DraftIfMatchParse("malformed")
+    if not (token.startswith('"') and token.endswith('"') and len(token) >= 2):
+        return DraftIfMatchParse("malformed")
+    inner = token[1:-1]
+    if not inner.startswith(DRAFT_ETAG_PREFIX):
+        return DraftIfMatchParse("malformed")
+    suffix = inner[len(DRAFT_ETAG_PREFIX) :]
+    version = _parse_lock_version_suffix(suffix)
+    if version is None:
+        return DraftIfMatchParse("malformed")
+    return DraftIfMatchParse("ok", version)
+
+
+async def save_server_draft(
+    db: AsyncSession,
+    *,
+    actor: User,
+    pack: dict[str, Any],
+    expected_lock_version: int,
+) -> HeroDesignDraft:
+    errors = validate_pack(pack)
+    if errors:
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            error_code=ErrorCode.VALIDATION_FAILED,
+            message="Pack validation failed",
+            details=[e.model_dump() for e in errors],
+        )
+
+    now = datetime.now(UTC)
+    stmt = (
+        update(HeroDesignDraft)
+        .where(
+            HeroDesignDraft.id == 1,
+            HeroDesignDraft.lock_version == expected_lock_version,
+        )
+        .values(
+            draft_json=pack,
+            lock_version=expected_lock_version + 1,
+            updated_by=actor.id,
+            updated_at=now,
+        )
+        .returning(HeroDesignDraft)
+    )
+    result = await db.execute(stmt)
+    row = result.scalar_one_or_none()
+    if row is not None:
+        await record_audit(
+            db,
+            actor_user_id=actor.id,
+            action="hero_design.draft.save",
+            entity_type="hero_design",
+            entity_id=str(row.base_revision_id or ""),
+            details={"lock_version": row.lock_version},
+        )
+        await db.flush()
+        return row
+
+    existing = await get_draft_row(db)
+    if existing is None:
+        raise api_error(
+            status.HTTP_404_NOT_FOUND,
+            error_code=ErrorCode.NOT_FOUND,
+            message="No draft",
+        )
+    raise api_error(
+        status.HTTP_412_PRECONDITION_FAILED,
+        error_code=ErrorCode.CONFLICT,
+        message="Draft version mismatch",
+        details=[
+            {
+                "field": "If-Match",
+                "message": (
+                    f"expected {format_draft_etag(expected_lock_version)} "
+                    f"current {format_draft_etag(existing.lock_version)}"
+                ),
+            }
+        ],
+        headers={"ETag": format_draft_etag(existing.lock_version)},
+    )
+
 
 
 async def publish_from_server_draft(

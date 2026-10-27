@@ -33,6 +33,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { ProductPickerModal } from "./product-picker-modal";
+import { isServerRebornFiveDraftMode, REBORN_FIVE_CONTRACT_HINT_FA } from "../lib/reborn-five-contract";
 
 export function HeroSettingsSidebar() {
   const store = useHeroBuilderStore();
@@ -40,6 +41,7 @@ export function HeroSettingsSidebar() {
   const selected = store.selectedLayerId;
   const [pickerOpen, setPickerOpen] = useState(false);
   const dragLocked = store.project.previewDevice === "mobile";
+  const contractLocked = isServerRebornFiveDraftMode();
 
   return (
     <div className="flex min-w-0 flex-col gap-3 pb-8">
@@ -57,11 +59,18 @@ export function HeroSettingsSidebar() {
         onActivate={() => store.selectLayer("background")}
         defaultOpen
       >
+        {contractLocked ? (
+          <p className="rounded-xl bg-muted px-3 py-2 text-[11px] font-bold leading-relaxed text-muted-foreground">
+            {REBORN_FIVE_CONTRACT_HINT_FA}
+          </p>
+        ) : null}
         <div className="flex gap-2">
           {(["image", "color"] as const).map((mode) => (
             <button
               key={mode}
               type="button"
+              disabled={contractLocked}
+              title={contractLocked ? REBORN_FIVE_CONTRACT_HINT_FA : undefined}
               onClick={() => store.setBackground({ mode })}
               className={cn(
                 "flex-1 rounded-xl px-3 py-2 text-xs font-bold shadow-soft",
@@ -81,6 +90,8 @@ export function HeroSettingsSidebar() {
             <Input
               dir="ltr"
               value={config.background.imageUrl}
+              readOnly={contractLocked}
+              title={contractLocked ? REBORN_FIVE_CONTRACT_HINT_FA : undefined}
               onChange={(e) => store.setBackground({ imageUrl: e.target.value })}
               placeholder="/images/hero/..."
             />

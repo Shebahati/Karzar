@@ -14,6 +14,18 @@ import type { PublishedHeroPack } from "@/entities/hero";
 import { isCategoryIconUrl, resolveCategoryIconUrl } from "@/config/category-icons";
 import { useCategories } from "@/features/catalog/queries";
 import { publishHeroPack } from "../lib/publish-hero";
+import {
+  isCanonicalRebornDockKey,
+  isServerRebornFiveDraftMode,
+  REBORN_FIVE_CONTRACT_HINT_FA,
+} from "../lib/reborn-five-contract";
+import {
+  canRunLegacyDockPublish,
+  canSyncSlidesFromDock,
+  guardAnyDockStructuralAction,
+  guardCanonicalDockMutation,
+  shouldSyncDockCategoriesOnMount,
+} from "../lib/dock-server-guards";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -42,8 +54,11 @@ export function HeroDockManager({ onBack }: { onBack: () => void }) {
   const store = useHeroBuilderStore();
   const { data: tree = [], isLoading: categoriesLoading } = useCategories();
   const dock = store.project.categoryDock ?? DEFAULT_CATEGORY_DOCK;
-  const slides = [...store.project.slides].sort((a, b) => a.sortOrder - b.sortOrder);
-  const featured = featuredDockCategories(dock);
+  const slides = useMemo(
+    () => [...store.project.slides].sort((a, b) => a.sortOrder - b.sortOrder),
+    [store.project.slides],
+  );
+  const featured = useMemo(() => featuredDockCategories(dock), [dock]);
   const available = store.dockAvailable;
   const [publishing, setPublishing] = useState(false);
   const [slotPicker, setSlotPicker] = useState<number | null>(null);
@@ -53,7 +68,10 @@ export function HeroDockManager({ onBack }: { onBack: () => void }) {
     [tree],
   );
 
+  const contractLocked = isServerRebornFiveDraftMode();
+
   useEffect(() => {
+    if (contractLocked) return;
     let cancelled = false;
     (async () => {
       try {
@@ -103,6 +121,7 @@ export function HeroDockManager({ onBack }: { onBack: () => void }) {
   }, []);
 
   useEffect(() => {
+    if (!shouldSyncDockCategoriesOnMount(contractLocked)) return;
     if (!l1Roots.length) return;
     store.syncCategoryDockFromRoots(l1Roots, { appendNew: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -152,6 +171,8 @@ export function HeroDockManager({ onBack }: { onBack: () => void }) {
   }, [featured]);
 
   const addToHeroDock = (key: string, preferredSlot?: number) => {
+    if (!guardAnyDockStructuralAction()) return;
+    if (!guardCanonicalDockMutation(key)) return;
     if (featured.some((c) => c.key === key)) {
       if (preferredSlot != null) store.assignFeaturedSlot(key, preferredSlot);
       return;
@@ -169,6 +190,10 @@ export function HeroDockManager({ onBack }: { onBack: () => void }) {
   };
 
   const publishDock = async () => {
+    if (!canRunLegacyDockPublish(contractLocked)) {
+      toast.message(REBORN_FIVE_CONTRACT_HINT_FA);
+      return;
+    }
     setPublishing(true);
     try {
       Object.entries(mappingDraft).forEach(([orbKey, slideId]) => {
@@ -217,8 +242,10 @@ export function HeroDockManager({ onBack }: { onBack: () => void }) {
             <Button
               type="button"
               variant="outline"
-              disabled={!l1Roots.length}
+              disabled={contractLocked || !l1Roots.length}
+              title={contractLocked ? REBORN_FIVE_CONTRACT_HINT_FA : undefined}
               onClick={() => {
+                if (!guardAnyDockStructuralAction()) return;
                 const result = store.syncCategoryDockFromRoots(l1Roots, { appendNew: false });
                 toast.success(
                   `همگام شد: ${result.updated} به‌روز · ${result.removed} حذف · ${result.available} قابل افزودن`,
@@ -230,14 +257,25 @@ export function HeroDockManager({ onBack }: { onBack: () => void }) {
             <Button
               type="button"
               variant="secondary"
+              disabled={contractLocked}
+              title={contractLocked ? REBORN_FIVE_CONTRACT_HINT_FA : undefined}
               onClick={() => {
+                if (!canSyncSlidesFromDock(contractLocked)) {
+                  toast.message(REBORN_FIVE_CONTRACT_HINT_FA);
+                  return;
+                }
                 store.syncSlidesFromDock();
                 toast.success("اسلایدها با ۵ پاور همگام شدند");
               }}
             >
               ساخت اسلاید از پاورها
             </Button>
-            <Button type="button" disabled={publishing} onClick={() => void publishDock()}>
+            <Button
+              type="button"
+              disabled={publishing || contractLocked}
+              title={contractLocked ? REBORN_FIVE_CONTRACT_HINT_FA : undefined}
+              onClick={() => void publishDock()}
+            >
               {publishing ? "در حال انتشار…" : "انتشار روی سایت"}
             </Button>
           </div>
@@ -326,8 +364,12 @@ export function HeroDockManager({ onBack }: { onBack: () => void }) {
                           type="button"
                           aria-label="جابه‌جایی به راست"
                           className="grid h-8 w-8 place-items-center rounded-lg bg-card disabled:opacity-40"
-                          disabled={slot === 0}
-                          onClick={() => store.moveFeaturedOrb(orb.key, -1)}
+                          disabled={contractLocked || slot === 0 || isCanonicalRebornDockKey(orb.key)}
+                          title={contractLocked ? REBORN_FIVE_CONTRACT_HINT_FA : undefined}
+                          onClick={() => {
+                            if (!guardCanonicalDockMutation(orb.key)) return;
+                            store.moveFeaturedOrb(orb.key, -1);
+                          }}
                         >
                           <ArrowUp size={14} set="light" primaryColor="#5E5F5E" />
                         </button>
@@ -335,8 +377,12 @@ export function HeroDockManager({ onBack }: { onBack: () => void }) {
                           type="button"
                           aria-label="جابه‌جایی به چپ"
                           className="grid h-8 w-8 place-items-center rounded-lg bg-card disabled:opacity-40"
-                          disabled={slot >= featured.length - 1}
-                          onClick={() => store.moveFeaturedOrb(orb.key, 1)}
+                          disabled={contractLocked || slot >= featured.length - 1 || isCanonicalRebornDockKey(orb.key)}
+                          title={contractLocked ? REBORN_FIVE_CONTRACT_HINT_FA : undefined}
+                          onClick={() => {
+                            if (!guardCanonicalDockMutation(orb.key)) return;
+                            store.moveFeaturedOrb(orb.key, 1);
+                          }}
                         >
                           <ArrowDown size={14} set="light" primaryColor="#5E5F5E" />
                         </button>
@@ -345,7 +391,12 @@ export function HeroDockManager({ onBack }: { onBack: () => void }) {
                             type="button"
                             aria-label="حذف از داک هیرو"
                             className="grid h-8 w-8 place-items-center rounded-lg bg-card"
-                            onClick={() => store.setOrbFeaturedOrder(orb.key, null)}
+                            disabled={contractLocked && isCanonicalRebornDockKey(orb.key)}
+                            title={contractLocked && isCanonicalRebornDockKey(orb.key) ? REBORN_FIVE_CONTRACT_HINT_FA : undefined}
+                            onClick={() => {
+                              if (!guardCanonicalDockMutation(orb.key)) return;
+                              store.setOrbFeaturedOrder(orb.key, null);
+                            }}
                           >
                             <Delete size={14} set="light" primaryColor="#D02327" />
                           </button>
@@ -364,10 +415,13 @@ export function HeroDockManager({ onBack }: { onBack: () => void }) {
                     اسلاید متصل
                     <select
                       className="mt-1 h-10 w-full rounded-xl bg-card px-3 text-xs font-bold shadow-soft"
+                      disabled={contractLocked}
+                      title={contractLocked ? REBORN_FIVE_CONTRACT_HINT_FA : undefined}
                       value={mappingDraft[orb.key] ?? ""}
-                      onChange={(e) =>
-                        setMappingDraft((m) => ({ ...m, [orb.key]: e.target.value }))
-                      }
+                      onChange={(e) => {
+                        if (contractLocked) return;
+                        setMappingDraft((m) => ({ ...m, [orb.key]: e.target.value }));
+                      }}
                     >
                       <option value="">— انتخاب اسلاید —</option>
                       {slides.map((s) => (
@@ -384,8 +438,12 @@ export function HeroDockManager({ onBack }: { onBack: () => void }) {
                       size="sm"
                       variant="secondary"
                       className="w-full"
-                      disabled={!nonFeatured.length}
-                      onClick={() => setSlotPicker(slotPicker === slot ? null : slot)}
+                      disabled={contractLocked || !nonFeatured.length}
+                      title={contractLocked ? REBORN_FIVE_CONTRACT_HINT_FA : undefined}
+                      onClick={() => {
+                        if (!guardAnyDockStructuralAction()) return;
+                        setSlotPicker(slotPicker === slot ? null : slot);
+                      }}
                     >
                       <Plus size={14} set="light" />
                       انتخاب دسته برای این اسلات
@@ -397,6 +455,7 @@ export function HeroDockManager({ onBack }: { onBack: () => void }) {
                         onChange={(e) => {
                           const key = e.target.value;
                           if (!key) return;
+                          if (!guardCanonicalDockMutation(key)) return;
                           addToHeroDock(key, slot);
                           setSlotPicker(null);
                         }}
@@ -454,6 +513,7 @@ export function HeroDockManager({ onBack }: { onBack: () => void }) {
                       )}
                       disabled={!isFeatured && featured.length >= HERO_FEATURED_SLOT_COUNT}
                       onClick={() => {
+                        if (!guardCanonicalDockMutation(orb.key)) return;
                         if (isFeatured) {
                           if (special) {
                             toast.message("تخفیف‌ها عضو ثابت داک است — فقط اسلات را جابه‌جا کنید");
@@ -472,7 +532,10 @@ export function HeroDockManager({ onBack }: { onBack: () => void }) {
                         type="button"
                         aria-label="حذف از منو"
                         className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-card"
+                        disabled={contractLocked && isCanonicalRebornDockKey(orb.key)}
+                        title={contractLocked && isCanonicalRebornDockKey(orb.key) ? REBORN_FIVE_CONTRACT_HINT_FA : undefined}
                         onClick={() => {
+                          if (!guardCanonicalDockMutation(orb.key)) return;
                           store.removeOrbFromDock(orb.key);
                           toast.message(`«${orb.name}» از منو حذف شد`);
                         }}
@@ -489,8 +552,10 @@ export function HeroDockManager({ onBack }: { onBack: () => void }) {
               variant="outline"
               size="sm"
               className="w-full"
-              disabled={!l1Roots.length}
+              disabled={contractLocked || !l1Roots.length}
+              title={contractLocked ? REBORN_FIVE_CONTRACT_HINT_FA : undefined}
               onClick={() => {
+                if (!guardAnyDockStructuralAction()) return;
                 const result = store.syncCategoryDockFromRoots(l1Roots, { appendNew: true });
                 toast.success(
                   result.added
@@ -516,7 +581,10 @@ export function HeroDockManager({ onBack }: { onBack: () => void }) {
                     type="button"
                     size="sm"
                     variant="secondary"
+                    disabled={contractLocked}
+                    title={contractLocked ? REBORN_FIVE_CONTRACT_HINT_FA : undefined}
                     onClick={() => {
+                      if (!guardAnyDockStructuralAction()) return;
                       const ok = store.addOrbToDock(root);
                       if (ok) toast.success(`«${root.name}» به منو اضافه شد`);
                       else toast.error("این دسته از قبل در منو است");
