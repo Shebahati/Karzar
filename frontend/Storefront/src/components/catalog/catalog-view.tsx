@@ -17,8 +17,12 @@ import { useFlatCategories, useProducts } from "@/features/catalog/queries";
 import { catalogService } from "@/services/catalog";
 import { useUiStore } from "@/store/ui-store";
 import { isPlpLcpIndex } from "@/lib/cwv";
-import { hasPublicProductImage } from "@/lib/product-image";
 import { CATALOG_PAGE_SIZE } from "@/config/catalog-page-size";
+import {
+  catalogPageGridProducts,
+  catalogPageProductCount,
+  catalogPaginationTotalPages,
+} from "@/lib/catalog-plp-display";
 import { buildPaginatedHref } from "@/lib/pagination-url";
 import { PaginationNav } from "@/components/ui/pagination-nav";
 import { cn, toPersianDigits } from "@/lib/utils";
@@ -231,18 +235,15 @@ function CatalogViewBody({
   const resolvedPage =
     data ?? productsInitialData ?? initialProductsSeed?.response;
   const total = resolvedPage?.meta.total_count ?? 0;
-  const totalPages = Math.max(1, Math.ceil(total / CATALOG_PAGE_SIZE) || 1);
+  const totalPages = catalogPaginationTotalPages(total, CATALOG_PAGE_SIZE);
 
   const displayProducts =
     data?.data && !isPlaceholderData
       ? data.data
       : (productsInitialData ?? initialProductsSeed?.response)?.data ?? [];
 
-  const visibleProducts = useMemo(
-    () => displayProducts.filter(hasPublicProductImage),
-    [displayProducts],
-  );
-  const shown = visibleProducts.length;
+  const gridProducts = catalogPageGridProducts(displayProducts);
+  const shown = catalogPageProductCount(gridProducts);
   const showPagination = totalPages > 1;
   const showFilterSkeleton =
     initialProductsSeed == null &&
@@ -372,7 +373,7 @@ function CatalogViewBody({
                   isLoadingMore && "opacity-60 transition-opacity duration-300",
                 )}
               >
-                {visibleProducts.map((p, i) => (
+                {gridProducts.map((p, i) => (
                   <ProductCard
                     key={p.id}
                     product={p}
