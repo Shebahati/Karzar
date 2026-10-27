@@ -212,6 +212,12 @@ jobs:
           DEBUG: "true"
           ENABLE_API_DOCS: "false"
           USE_POSTGRES_TESTS: "1"
+          KARZAR_RUN_BBP_PG_CONCURRENCY: "1"
+          KARZAR_BBP_DISPOSABLE_PG_ALLOWED: "1"
+          KARZAR_BBP_DISPOSABLE_PG_SENTINEL: "karzar-ci-disposable-pg-v1"
+          KARZAR_DATA_PLANE: "development"
+          APP_ENV: "development"
+          LOG_TO_FILE: "false"
           ALLOW_PUBLIC_REGISTER: "true"
           OTP_DEV_ECHO: "true"
           PYTHONPATH: ${{ github.workspace }}
