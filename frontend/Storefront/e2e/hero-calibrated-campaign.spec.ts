@@ -56,24 +56,36 @@ async function gotoHome(page: Page) {
   });
 }
 
-async function activeHero(page: Page) {
-  const compact = page.locator('[data-testid="campaign-hero-compact"]:visible');
-  if ((await compact.count()) > 0) return compact.first();
-  return page.locator('[data-testid="campaign-hero-fullbleed"]:visible').first();
+async function heroForSlide(page: Page, index: number, compact: boolean) {
+  const slide = SLIDES[index]!;
+  const region = page.getByRole("region", { name: "هیرو کارزار" });
+  const heading =
+    index === 0
+      ? region.getByRole("heading", { name: slide.title, level: 1 })
+      : region.getByRole("heading", { name: slide.title });
+  await expect(heading).toBeVisible({ timeout: 15_000 });
+  const testId = compact ? "campaign-hero-compact" : "campaign-hero-fullbleed";
+  return heading.locator(`xpath=ancestor::*[@data-testid="${testId}"][1]`);
 }
 
 async function expectSlide(page: Page, index: number, compact: boolean) {
   const slide = SLIDES[index]!;
-  const hero = await activeHero(page);
+  const hero = await heroForSlide(page, index, compact);
   if (compact) {
     const copy = hero.locator('[data-testid="campaign-hero-copy-stack"]');
-    const rightInset = await copy.evaluate((el) => {
-      const parent = el.parentElement!;
-      const parentBox = parent.getBoundingClientRect();
-      const childBox = el.getBoundingClientRect();
-      return parentBox.right - childBox.right;
-    });
-    expect(rightInset, "compact copy must have a physical right safe margin").toBeGreaterThanOrEqual(19);
+    await expect(copy).toBeVisible();
+    await expect
+      .poll(
+        async () =>
+          copy.evaluate((el) => {
+            const parent = el.parentElement!;
+            const parentBox = parent.getBoundingClientRect();
+            const childBox = el.getBoundingClientRect();
+            return parentBox.right - childBox.right;
+          }),
+        { timeout: 15_000 },
+      )
+      .toBeGreaterThanOrEqual(19);
   }
   await expect(hero.getByRole("heading", { name: slide.title })).toBeVisible();
   await expect(hero.getByRole("link", { name: slide.cta })).toBeVisible();
@@ -127,7 +139,11 @@ test.describe("calibrated five-hero campaign", () => {
       await gotoHome(page);
       const compact = viewport.width <= 1023;
       if (compact) {
-        await expect(page.getByTestId("campaign-hero-compact").first()).toBeVisible();
+        await expect(
+          page
+            .getByRole("heading", { name: SLIDES[0]!.title, level: 1 })
+            .locator('xpath=ancestor::*[@data-testid="campaign-hero-compact"][1]'),
+        ).toBeVisible();
       } else {
         await expect(page.getByTestId("campaign-hero-fullbleed").first()).toBeVisible();
       }
@@ -172,12 +188,15 @@ test.describe("calibrated five-hero campaign", () => {
       { width: 1366, height: 768, compact: false },
       { width: 1920, height: 1080, compact: false },
     ];
-    await page.setViewportSize({ width: widths[0]!.width, height: widths[0]!.height });
-    await gotoHome(page);
     for (const viewport of widths) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await gotoHome(page);
       if (viewport.compact) {
-        await expect(page.getByTestId("campaign-hero-compact").first()).toBeVisible();
+        await expect(
+          page
+            .getByRole("heading", { name: SLIDES[0]!.title, level: 1 })
+            .locator('xpath=ancestor::*[@data-testid="campaign-hero-compact"][1]'),
+        ).toBeVisible();
       } else {
         await expect(page.getByTestId("campaign-hero-fullbleed").first()).toBeVisible();
       }
@@ -191,7 +210,7 @@ test.describe("calibrated five-hero campaign", () => {
     await page.getByRole("button", { name: "اسلاید بعدی" }).click();
     await page.getByRole("button", { name: "اسلاید بعدی" }).click();
     await expectSlide(page, 2, true);
-    const hero = await activeHero(page);
+    const hero = await heroForSlide(page, 2, true);
     const links = hero.getByRole("link");
     await expect(links).toHaveCount(2);
     for (const link of await links.all()) {

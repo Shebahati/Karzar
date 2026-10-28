@@ -2661,3 +2661,52 @@ documents:
     branch: audit/catalog-258-insize-final-commercial-source
     notes: >
       Rollback plan + manifest pointers for INSIZE commercial reconcile (#258).
+
+  - id: ADMIN-V2-ORDER-ATTRIBUTION
+    path: docs/admin-v2/ORDER_ATTRIBUTION.md
+    class: REFERENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    notes: Admin V2 order acquisition attribution contract.
+
+  - id: ADMIN-V2-BASELINE-AUDIT
+    path: docs/admin-v2/ADMIN_V2_BASELINE_AUDIT.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    notes: Admin V2 integration baseline audit and verification matrix.
+
+  - id: ADMIN-V2-HERO-INTEGRATION-REPORT-20261027
+    path: audit/admin-v2-hero-integration-2026-10-27/ADMIN_V2_HERO_INTEGRATION_REPORT.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    branch: chore/admin-v2-hero-integration-verify
+    notes: >
+      Admin V2 + Hero Studio combined integration evidence for Draft PR #563
+      (Alembic merge h8i9j0k1l2m3, CI remediation, migration rehearsal).
+
+  - id: PR563-BBP-CONCURRENCY-HANG-REMEDIATION-20261028
+    path: audit/admin-v2-hero-integration-2026-10-27/PR563_BBP_CONCURRENCY_HANG_REMEDIATION.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    branch: chore/admin-v2-hero-integration-verify
+    notes: >
+      PR563 Backend CI hang root cause (brand FOR UPDATE vs FK insert) and
+      test-harness remediation; preserves production locking semantics.
+
+  - id: PR563-CI-BLOCKER-REMEDIATION-20261028
+    path: audit/admin-v2-hero-integration-2026-10-27/PR563_CI_BLOCKER_REMEDIATION.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    branch: chore/admin-v2-hero-integration-verify
+    notes: >
+      PR563 security test env isolation (KARZAR_DATA_PLANE) and Hero E2E
+      strip locator fix; post-8bdc0e84 CI blockers.
