@@ -35,6 +35,9 @@ class ApplyRaceCoordinator:
     wait_timeout_seconds: float = DEFAULT_RACE_WAIT_SECONDS
 
     def record_snapshot(self, product_count: int) -> None:
+        """Record cohort size once — apply may call cohort fetch twice after the race."""
+        if self.snapshot_reached.is_set():
+            return
         self.snapshot_product_count = product_count
         self.snapshot_reached.set()
 
@@ -56,7 +59,7 @@ def install_apply_cohort_snapshot_hook(
     async def _fetch_with_apply_barrier(db, brand_id: int):
         products = await original_fetch(db, brand_id)
         coordinator = _apply_race.get()
-        if coordinator is not None:
+        if coordinator is not None and not coordinator.snapshot_reached.is_set():
             coordinator.record_snapshot(len(products))
             if coordinator.wait_for_competitor_before_cohort_return:
                 await asyncio.wait_for(

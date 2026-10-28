@@ -21,8 +21,10 @@ Row-update competitors (base_price, soft_delete, brand_id change) do not block o
 1. **Test A** `test_post_confirm_product_insert_fingerprint_drift_409`: insert after confirm, before apply — genuine catalog fingerprint drift → HTTP 409.
 2. **Test B** `test_concurrent_product_insert_blocked_until_apply_completes`: `ApplyRaceCoordinator(wait_for_competitor_before_cohort_return=False)` so apply does not wait on competitor commit while holding brand lock; insert blocks until apply completes; verify apply success + insert lands after.
 3. **Harness**: bounded `asyncio.wait_for` on all race waits (60s default); `competitor_done.set()` in `finally` to avoid CI hang.
+4. **Harness (254ad6b2 follow-up)**: record cohort barrier only on the **first** `_fetch_brand_products` call during apply; the service fetches twice (cohort + live fingerprint). A second fetch after a row-drift competitor overwrote `snapshot_product_count` (e.g. brand_id change → 0).
 
-## Changed paths
+## CI follow-up (254ad6b2)
+- Run 40656538249 @ 254ad6b2: failed fast (52s) — `test_concurrent_brand_id_change_during_apply_conflict` assert snapshot 0==1 (double-fetch overwrite), not a hang.
 - tests/bbp_apply_race_harness.py
 - tests/test_brand_bulk_pricing_postgres_concurrency.py
 - audit/admin-v2-hero-integration-2026-10-27/ADMIN_V2_HERO_INTEGRATION_REPORT.md (this journal)
