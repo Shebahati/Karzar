@@ -71,7 +71,7 @@
 | Backend-only context | `scripts/ops/build_staging_backend_deploy_context.sh` (mirrors `karzar_backend_rsync_excludes`) |
 | Build | `docker build -f deploy/staging/Dockerfile.staging <context>` |
 | Integrity | Dockerfile `RUN` asserts hero pack SHA == `hero_design_r0.sha256` |
-| CI/local | `test_staging_backend_image_contains_pinned_hero_pack` (`@pytest.mark.docker`) |
+| CI/local | `test_staging_backend_image_contains_pinned_hero_pack` (skips when Docker unavailable) |
 
 
 ## GO / NO-GO gates

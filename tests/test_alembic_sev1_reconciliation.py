@@ -154,10 +154,13 @@ def test_disposable_rehearsal_script_uses_isolation_and_verify():
     assert "REHEARSAL_ATTESTED_SYSTEM_IDENTIFIER" in text
 
 
-@pytest.mark.docker
+def _docker_daemon_available() -> bool:
+    return shutil.which("docker") is not None and Path("/var/run/docker.sock").exists()
+
+
 def test_staging_backend_image_contains_pinned_hero_pack():
-    if shutil.which("docker") is None:
-        pytest.skip("docker not available")
+    if not _docker_daemon_available():
+        pytest.skip("docker daemon not available")
     ctx_script = REPO_ROOT / "scripts/ops/build_staging_backend_deploy_context.sh"
     with tempfile.TemporaryDirectory() as tmp:
         ctx = subprocess.check_output(["bash", str(ctx_script), tmp], text=True).strip()
