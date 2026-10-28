@@ -1,6 +1,6 @@
 # DASQUA Storefront deployment — root cause & recovery (2026-10-28)
 
-**Status:** `DASQUA_SHOP_ONLY_DEPLOY_READY_FOR_OWNER_GO`
+**Status:** `DASQUA_FINAL_DEPLOY_READY` (PR #565 @ `2acc0359+`; merge scripts to VPS before GO)
 
 ## Executive summary
 
