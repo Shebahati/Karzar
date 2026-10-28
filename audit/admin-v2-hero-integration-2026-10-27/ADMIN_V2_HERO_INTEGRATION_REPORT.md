@@ -11,7 +11,8 @@
 |-----|-----|
 | Original integration base (Hero main) | `08cc62a3aa23a9e38800af65cc4d6001a85ac35a` |
 | Current `origin/main` (includes #562 catalog pagination) | `d0db312cd0db8bd320d54e53c32119a1e733c972` |
-| PR #563 HEAD (update after remediation push) | see `git rev-parse HEAD` on branch |
+| PR #563 remediation HEAD | `dbf0fc2d5d02752c719ded219ee04dbb09a08e19` |
+| PR #563 tree | `e153be3796cad0d0cbec35aaca83b8b40a25484e` |
 
 ## Integration scope
 
@@ -54,11 +55,7 @@ python3 aods/tools/aods_validate.py --gate registry --gate links --gate naming -
 | Storefront Hero API-read | no dedicated enable flag in config; publish path remains gated by `HERO_STUDIO_API_PUBLISH` |
 | Next.js (Storefront + Admin) | **16.4.3** |
 
-## Remaining verification
-
-- Full backend pytest + coverage gate on new HEAD (post-registry fix).
-- Confirm PR #563 GitHub CI all required checks green after push.
-- Human merge **not** authorized in remediation scope.
+## CI findings (pre-remediation, `caa0bf1b`)
 
 ## Restrictions
 
