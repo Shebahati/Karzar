@@ -83,8 +83,10 @@ KARZAR_OWNER_AUTHORIZED_SHOP_DEPLOY=1 \
 KARZAR_SHOP_IMAGE=karzar-shop:sha-d0db312cd0db8bd320d54e53c32119a1e733c972 \
 EXPECTED_SHOP_REVISION=d0db312cd0db8bd320d54e53c32119a1e733c972 \
 EXPECTED_SHOP_IMAGE_ID=sha256:9d5d5de418a834ec4416ba0d0e83e4c10fae1e8f52ec114551ee99cf8b973493 \
-bash deploy/staging/scripts/deploy-shop-only-with-rollback.sh
+bash /opt/karzar/Karzar/deploy/staging/scripts/deploy-shop-only-with-rollback.sh
 ```
+
+Preflight (optional, before GO): `bash /opt/karzar/Karzar/deploy/staging/scripts/verify-shop-deploy-preflight.sh`
 
 ---
 
