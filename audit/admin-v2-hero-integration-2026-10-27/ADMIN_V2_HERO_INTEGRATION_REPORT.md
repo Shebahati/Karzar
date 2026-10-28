@@ -74,6 +74,16 @@ python3 aods/tools/aods_validate.py --gate registry --gate links --gate naming -
 - **Root cause:** apply holds `brands` `FOR UPDATE` while race harness waited on competitor insert that needs FK `KEY SHARE` on the same row → deadlock before `test_concurrent_product_insert_*`.
 - **Fix:** Test A (post-confirm insert drift) + Test B (insert serialized after apply); bounded waits in `bbp_apply_race_harness.py`. Production `FOR UPDATE` unchanged.
 - **Evidence:** `PR563_BBP_CONCURRENCY_HANG_REMEDIATION.md` (AODS registered).
+- **CI on `8bdc0e84`:** all 12 PG concurrency tests passed (run `40657141691`); job failed later on security + unrelated coverage artifact.
+
+## Final CI blockers on `8bdc0e84` (remediated)
+
+| Blocker | Run | Fix |
+|---------|-----|-----|
+| `test_inferred_live_rejects_mock_payment` | Backend `40657141691` | Clear inherited `KARZAR_DATA_PLANE` in inferred-live Settings tests |
+| Hero E2E 390×844 margin 0px | Frontend `40657141678` | Scope hero by slide heading; hide parked strip copy; poll stable inset |
+
+See `PR563_FINAL_CI_BLOCKER_REMEDIATION.md` (AODS registered).
 
 ## Restrictions
 

@@ -666,6 +666,7 @@ function HeroSheetStrip({
                 useCampaignLayout={useCampaignLayout}
                 campaignCompact={useCampaignLayout}
                 campaignStageFill={useCampaignLayout}
+                contentVisible={false}
               />
             </div>
             <div
@@ -700,6 +701,7 @@ function HeroSheetStrip({
                 useCampaignLayout={useCampaignLayout}
                 campaignCompact={useCampaignLayout}
                 campaignStageFill={useCampaignLayout}
+                contentVisible={false}
               />
             </div>
           </>

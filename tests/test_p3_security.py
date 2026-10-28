@@ -261,6 +261,11 @@ class TestEnvStagingExampleTemplate:
 class TestLivePlaneProviderGuards:
     """CR-011: inferred live plane must enforce provider side-effect guards."""
 
+    @pytest.fixture
+    def clear_inherited_data_plane(self, monkeypatch):
+        """Backend CI sets KARZAR_DATA_PLANE=development; inferred-live cases need it unset."""
+        monkeypatch.delenv("KARZAR_DATA_PLANE", raising=False)
+
     def _hardened_base(self) -> dict:
         return {
             "POSTGRES_USER": "karzar_staging",
@@ -279,7 +284,7 @@ class TestLivePlaneProviderGuards:
             "ENABLE_API_DOCS": False,
         }
 
-    def test_inferred_live_rejects_mock_payment(self):
+    def test_inferred_live_rejects_mock_payment(self, clear_inherited_data_plane):
         kwargs = self._hardened_base()
         kwargs["PAYMENT_PROVIDER"] = "mock"
         kwargs["SMS_PROVIDER"] = "faraz"
@@ -294,7 +299,7 @@ class TestLivePlaneProviderGuards:
         with pytest.raises(ValidationError, match="not allowed on the live data plane"):
             Settings(_env_file=None, **kwargs)
 
-    def test_inferred_live_rejects_console_sms(self):
+    def test_inferred_live_rejects_console_sms(self, clear_inherited_data_plane):
         kwargs = self._hardened_base()
         kwargs["PAYMENT_PROVIDER"] = "zarinpal"
         kwargs["SMS_PROVIDER"] = "console"
@@ -376,7 +381,7 @@ class TestLivePlaneProviderGuards:
                 SMS_PROVIDER="console",
             )
 
-    def test_production_app_env_still_rejects_mock_on_live_plane(self):
+    def test_production_app_env_still_rejects_mock_on_live_plane(self, clear_inherited_data_plane):
         kwargs = {
             "POSTGRES_USER": "test",
             "POSTGRES_PASSWORD": "test",
