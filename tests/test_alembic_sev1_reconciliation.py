@@ -153,8 +153,10 @@ def test_staging_docker_proof_uses_offline_entrypoint_and_no_network():
 
 def test_rehearsal_isolation_requires_attested_data_directory():
     env = os.environ.copy()
+    env.pop("REHEARSAL_ATTESTED_DATA_DIRECTORY", None)
     env["REHEARSAL_DEDICATED_PG"] = "1"
     env["REHEARSAL_ATTESTED_SYSTEM_IDENTIFIER"] = "9999999999999999999"
+    env["REHEARSAL_ATTESTED_INSTANCE_ID"] = "test-instance"
     env["TARGET_PGHOST"] = "127.0.0.1"
     env["TARGET_PGPORT"] = "1"
     env["TARGET_PGUSER"] = "postgres"
@@ -195,9 +197,18 @@ def test_disposable_rehearsal_script_uses_isolation_and_verify():
     assert "alembic_sev1_isolation.py" in text
     assert "alembic_sev1_rehearsal_verify.py" in text
     assert "alembic_sev1_rehearsal_evidence.py" in text
+    assert "alembic_sev1_fingerprints_cli.py" in text
     assert "REHEARSAL_FAIL_STAGE" in text or "fail_and_exit" in text
     assert "REHEARSAL_ATTESTED_DATA_DIRECTORY" in text
     assert "REHEARSAL_ATTESTED_INSTANCE_ID" in text
+
+
+def test_synthetic_rehearsal_script_exists():
+    script = REPO_ROOT / "scripts/ops/alembic_sev1_synthetic_rehearsal.sh"
+    text = script.read_text(encoding="utf-8")
+    assert "SYNTHETIC_REHEARSAL_RESULT.json" in text
+    assert "alembic_sev1_synthetic_bootstrap.py" in text
+    assert "REHEARSAL_KIND=synthetic" in text
 
 
 def _docker_daemon_available() -> bool:

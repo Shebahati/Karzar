@@ -28,6 +28,8 @@ if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
 fi
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+# shellcheck source=alembic_sev1_psql_lib.sh
+source "$ROOT/scripts/ops/alembic_sev1_psql_lib.sh"
 EVIDENCE="$ROOT/audit/alembic-sev1-reconciliation-20261028/DISPOSABLE_REHEARSAL_RESULT.json"
 export REHEARSAL_EVIDENCE_PATH="$EVIDENCE"
 REHEARSE_DB=""
@@ -53,8 +55,7 @@ cleanup_db() {
   fi
   export PGPASSWORD="${TARGET_PGPASSWORD:?}"
   local drop_err=""
-  if ! drop_err="$(psql -h "$TARGET_PGHOST" -p "$TARGET_PGPORT" -U "$TARGET_PGUSER" -d postgres -v ON_ERROR_STOP=1 \
-    -c "DROP DATABASE IF EXISTS \"${REHEARSE_DB}\" WITH (FORCE);" 2>&1)"; then
+  if ! drop_err="$(rehearsal_psql postgres -c "DROP DATABASE IF EXISTS \"${REHEARSE_DB}\" WITH (FORCE);" 2>&1)"; then
     REHEARSAL_CLEANUP_ERROR="drop_database_failed:${drop_err}"
     echo "FATAL: rehearsal cleanup failed for database ${REHEARSE_DB}: ${drop_err}" >&2
     return 1
@@ -118,39 +119,37 @@ if [[ "$REHEARSE_DB" == "karzar_staging" ]]; then
   fail_and_exit "precheck" "refuse_live_database_name" 2
 fi
 
-if ! psql -h "$TARGET_PGHOST" -p "$TARGET_PGPORT" -U "$TARGET_PGUSER" -d postgres -v ON_ERROR_STOP=1 \
-  -c "CREATE DATABASE \"${REHEARSE_DB}\";"; then
+if ! rehearsal_psql postgres -c "CREATE DATABASE \"${REHEARSE_DB}\";"; then
   fail_and_exit "create_database" "create_database_failed" 3
 fi
 
-if ! gunzip -c "$BACKUP_SQL_GZ" | psql -h "$TARGET_PGHOST" -p "$TARGET_PGPORT" -U "$TARGET_PGUSER" -d "$REHEARSE_DB" -v ON_ERROR_STOP=1 -q; then
+if ! gunzip -c "$BACKUP_SQL_GZ" | rehearsal_psql_stdin "$REHEARSE_DB"; then
   fail_and_exit "restore" "backup_restore_failed" 4
 fi
 
-ALEMBIC_BEFORE="$(psql -h "$TARGET_PGHOST" -p "$TARGET_PGPORT" -U "$TARGET_PGUSER" -d "$REHEARSE_DB" -At -c \
-  "SELECT version_num FROM alembic_version LIMIT 1")" || fail_and_exit "precheck" "alembic_before_query_failed" 5
-
-AST_BEFORE="$(psql -h "$TARGET_PGHOST" -p "$TARGET_PGPORT" -U "$TARGET_PGUSER" -d "$REHEARSE_DB" -At -c \
-  "SELECT COUNT(*) FROM ast_catalog_execution_batches")" || fail_and_exit "precheck" "ast_count_query_failed" 5
-
-PRODUCTS_BEFORE="$(psql -h "$TARGET_PGHOST" -p "$TARGET_PGPORT" -U "$TARGET_PGUSER" -d "$REHEARSE_DB" -At -c \
-  "SELECT COUNT(*) FROM products WHERE deleted_at IS NULL")" || fail_and_exit "precheck" "products_count_query_failed" 5
-
-READINESS="$(psql -h "$TARGET_PGHOST" -p "$TARGET_PGPORT" -U "$TARGET_PGUSER" -d "$REHEARSE_DB" -At -c "SELECT 1")" || true
-if [[ "$READINESS" != "1" ]]; then
-  fail_and_exit "precheck" "database_not_ready_before_upgrade" 5
+export REHEARSE_DB
+export REHEARSAL_KIND=backup_restore
+BEFORE_LINES=""
+if ! BEFORE_LINES="$(REHEARSE_DB="$REHEARSE_DB" python3 "$ROOT/scripts/ops/alembic_sev1_fingerprints_cli.py" collect-before 2>&1)"; then
+  fail_and_exit "precheck" "before_snapshot_failed:${BEFORE_LINES}" 5
 fi
 
 export REHEARSAL_BEFORE_JSON
 REHEARSAL_BEFORE_JSON="$(python3 - <<PY
 import json
-print(json.dumps({
-  "alembic_before": "$ALEMBIC_BEFORE",
-  "ast_rows_before": "$AST_BEFORE",
-  "products_before": "$PRODUCTS_BEFORE",
-}))
+payload = {}
+for line in """${BEFORE_LINES}""".splitlines():
+    if "=" in line:
+        k, v = line.split("=", 1)
+        payload[k] = v
+print(json.dumps(payload))
 PY
 )"
+
+READINESS="$(rehearsal_psql_at "$REHEARSE_DB" "SELECT 1")" || true
+if [[ "$READINESS" != "1" ]]; then
+  fail_and_exit "precheck" "database_not_ready_before_upgrade" 5
+fi
 
 export POSTGRES_SERVER="$TARGET_PGHOST"
 export POSTGRES_PORT="$TARGET_PGPORT"
@@ -164,10 +163,17 @@ export APP_ENV=development
 export KARZAR_DATA_PLANE=development
 export SECRET_KEY=test-secret-key-with-at-least-32-characters
 
+export REHEARSAL_REPO_ROOT="$ROOT"
+export REHEARSAL_PYTHON_VENV="${REHEARSAL_PYTHON_VENV:-/home/shebahati/Projects/Karzar/.venv}"
+
 cd "$ROOT"
-if ! alembic upgrade head; then
+if ! rehearsal_alembic "$REHEARSE_DB" upgrade head; then
   fail_and_exit "alembic_upgrade" "alembic_upgrade_failed" 6
 fi
+
+export REHEARSAL_REPO_ROOT="$ROOT"
+export ADMIN_STEP_UP_PIN="${ADMIN_STEP_UP_PIN:-93827461}"
+export REHEARSAL_PYTHON_SITE_PACKAGES="${REHEARSAL_PYTHON_SITE_PACKAGES:-/home/shebahati/Projects/Karzar/.venv/lib/python3.12/site-packages}"
 
 export REHEARSE_DB
 export REHEARSAL_ISOLATION_PROOF_JSON="$ISOLATION_PROOF_JSON"
