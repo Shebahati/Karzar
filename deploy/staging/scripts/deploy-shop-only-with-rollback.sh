@@ -29,6 +29,8 @@ CONTAINER_NAME="${KARZAR_SHOP_CONTAINER:-karzar_shop}"
 HOST_BIND="${KARZAR_SHOP_HOST_BIND:-127.0.0.1:3000:3000}"
 TS="$(date -u +%Y%m%dT%H%M%SZ)"
 ROLLBACK_NAME="${CONTAINER_NAME}_rollback_${TS}"
+DEPLOY_SUCCEEDED=0
+ROLLBACK_DONE=0
 
 if ! docker image inspect "$KARZAR_SHOP_IMAGE" >/dev/null 2>&1; then
   echo "FATAL: missing image ${KARZAR_SHOP_IMAGE}" >&2
@@ -57,7 +59,11 @@ PREV_STATUS="$(docker inspect "$CONTAINER_NAME" --format '{{.State.Status}}')"
 echo "ROLLBACK_TARGET container=${CONTAINER_NAME} image=${PREV_IMAGE} status=${PREV_STATUS}"
 
 rollback() {
-  echo "ROLLING BACK STOREFRONT to ${ROLLBACK_NAME} / ${PREV_IMAGE}" >&2
+  if [[ "$ROLLBACK_DONE" == "1" ]]; then
+    return 0
+  fi
+  ROLLBACK_DONE=1
+  echo "ROLLING BACK STOREFRONT to ${ROLLBACK_NAME} (image ${PREV_IMAGE})" >&2
   docker rm -f "$CONTAINER_NAME" 2>/dev/null || true
   if docker ps -a --format '{{.Names}}' | grep -qx "$ROLLBACK_NAME"; then
     docker rename "$ROLLBACK_NAME" "$CONTAINER_NAME"
@@ -68,7 +74,13 @@ rollback() {
   fi
 }
 
-trap 'if [[ "${DEPLOY_SUCCEEDED:-0}" != "1" ]]; then rollback; fi' ERR
+fail_deploy() {
+  local code="$1"
+  rollback
+  exit "$code"
+}
+
+trap 'if [[ "${DEPLOY_SUCCEEDED}" != "1" && "${ROLLBACK_DONE}" != "1" ]]; then rollback; fi' EXIT
 
 docker stop "$CONTAINER_NAME"
 docker rename "$CONTAINER_NAME" "$ROLLBACK_NAME"
@@ -76,8 +88,7 @@ docker rename "$CONTAINER_NAME" "$ROLLBACK_NAME"
 if ! docker run -d --name "$CONTAINER_NAME" --restart unless-stopped \
   -p "$HOST_BIND" "$KARZAR_SHOP_IMAGE"; then
   echo "FATAL: failed to start ${CONTAINER_NAME}" >&2
-  rollback
-  exit 7
+  fail_deploy 7
 fi
 
 export SHOP_BASE="${SHOP_BASE:-http://127.0.0.1:3000}"
@@ -86,16 +97,17 @@ export READINESS_DEADLINE_SEC="${READINESS_DEADLINE_SEC:-180}"
 
 if ! bash "$ROOT_DIR/deploy/staging/scripts/wait-staging-http.sh" shop "${SHOP_BASE}/" 200; then
   docker logs --tail=200 "$CONTAINER_NAME" >&2 || true
-  rollback
-  exit 8
+  fail_deploy 8
 fi
 
 if ! bash "$SCRIPT_DIR/verify-shop-dasqua-smoke.sh"; then
-  rollback
-  exit 10
+  fail_deploy 10
+fi
+
+if ! bash "$SCRIPT_DIR/verify-shop-dasqua-render.sh"; then
+  fail_deploy 11
 fi
 
 DEPLOY_SUCCEEDED=1
-trap - ERR
 echo "SHOP_DEPLOY_OK container=${CONTAINER_NAME} image=${KARZAR_SHOP_IMAGE} rollback_container=${ROLLBACK_NAME}"
-echo "Post-check: curl public https://www.karzartools.com/catalog?brand=4 and encoded brand hub manually."
+echo "Acceptance: DASQUA_SMOKE=PASS and DASQUA_RENDER_ACCEPTANCE=PASS on ${SHOP_BASE}"

@@ -45,8 +45,9 @@ New scripts (do **not** run full `deploy-frontend.sh` — it also replaces **adm
 
 | Script | Purpose |
 |--------|---------|
-| `deploy/staging/scripts/verify-shop-dasqua-smoke.sh` | Correct URLs + minimum product link counts + logs on failure |
-| `deploy/staging/scripts/deploy-shop-only-with-rollback.sh` | **Shop-only** swap, digest/revision checks, rollback rename pattern |
+| `deploy/staging/scripts/verify-shop-dasqua-smoke.sh` | HTTP 200 + RSC product markers (correct URLs) |
+| `deploy/staging/scripts/verify-shop-dasqua-render.sh` | **Playwright:** visible `/product/` cards on `/catalog?brand=4` pages **1 & 2**; page **2** requires **ProductPlaceholder** (`role=img`) |
+| `deploy/staging/scripts/deploy-shop-only-with-rollback.sh` | Shop-only swap; **rollback on smoke or render failure** |
 
 Smoke URLs (production):
 
