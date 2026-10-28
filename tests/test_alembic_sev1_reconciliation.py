@@ -111,19 +111,18 @@ def test_backend_deploy_tree_excludes_frontend_but_includes_seed():
         assert digest == EXPECTED_R0_SHA
 
 
-def test_entrypoint_migration_policy_modes_documented():
+def test_entrypoint_delegates_migration_policy_to_revision_inspect():
     text = ENTRYPOINT.read_text(encoding="utf-8")
+    assert "karzar_alembic_revision_inspect.py" in text
+    assert "migration-gate" in text
     assert "KARZAR_MIGRATION_MODE" in text
-    assert "recovery" in text
-    assert "normal" in text
-    assert "authorized-upgrade" in text
-    assert "schema version mismatch" in text
+    assert "KARZAR_EXPECTED_ALEMBIC_HEAD" in text
 
 
-def test_entrypoint_recovery_skips_migrations_even_when_run_migrations_set():
+def test_entrypoint_recovery_skips_alembic_via_python_gate():
     text = ENTRYPOINT.read_text(encoding="utf-8")
-    assert "Migration mode recovery: skipping alembic" in text
-    assert 'RUN_MIGRATIONS ignored' in text or "RUN_MIGRATIONS ignored" in text
+    assert 'KARZAR_MIGRATION_MODE:-recovery' in text
+    assert "migration-gate" in text
 
 
 def test_pr552_overlap_only_one_d2e3_revision_file_in_repo():
@@ -216,9 +215,9 @@ def test_staging_backend_image_contains_pinned_hero_pack():
 
 
 def test_entrypoint_run_migrations_gate_documented_in_script():
-    text = ENTRYPOINT.read_text(encoding="utf-8")
-    assert "RUN_MIGRATIONS" in text
-    assert "authorized-upgrade requires RUN_MIGRATIONS=1" in text
+    text = (REPO_ROOT / "scripts/ops/karzar_alembic_revision_inspect.py").read_text(encoding="utf-8")
+    assert "authorized_upgrade_requires_RUN_MIGRATIONS=1" in text
+    assert "missing_KARZAR_EXPECTED_ALEMBIC_HEAD" in text
 
 
 def test_f2a3_seed_guard_skips_data_only_not_table_ddl():

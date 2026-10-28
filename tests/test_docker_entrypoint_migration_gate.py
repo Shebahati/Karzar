@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from scripts.ops import karzar_alembic_revision_inspect as inspect_mod
 from scripts.ops.karzar_alembic_revision_inspect import (
     RevisionInspectError,
     inspect_alembic_current,
@@ -17,7 +18,6 @@ from scripts.ops.karzar_alembic_revision_inspect import (
     run_migration_gate,
     verify_expected_head,
 )
-from scripts.ops import karzar_alembic_revision_inspect as inspect_mod
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ENTRYPOINT = REPO_ROOT / "docker-entrypoint.sh"
