@@ -85,21 +85,28 @@ def test_staging_dockerfile_injects_hero_pack_for_f2a3_path():
 
 
 def test_backend_deploy_tree_excludes_frontend_but_includes_seed():
-    """Mirrors karzar_backend_rsync_excludes: live /opt/karzar/Karzar has no frontend/."""
+    """Mirrors karzar_backend_rsync_excludes used for live /opt/karzar/Karzar sync."""
     script = REPO_ROOT / "deploy" / "staging" / "scripts" / "deploy-tree-lib.sh"
     with tempfile.TemporaryDirectory() as tmp:
         tree = Path(tmp) / "tree"
         tree.mkdir()
         subprocess.run(
-            ["bash", "-c", f'source "{script}" && karzar_copy_tracked_deploy_tree "{REPO_ROOT}" "{tree}"'],
+            [
+                "bash",
+                "-c",
+                (
+                    f'source "{script}" && mkdir -p "{tree}" && '
+                    "mapfile -d '' _ex < <(karzar_backend_rsync_excludes) && "
+                    f'rsync -a "${{_ex[@]}}" "{REPO_ROOT}/" "{tree}/"'
+                ),
+            ],
             check=True,
             cwd=REPO_ROOT,
         )
         assert not (tree / "frontend").exists()
-        assert (tree / "app" / "data" / "seeds" / "hero_design_r0.json").is_file()
-        digest = hashlib.sha256(
-            (tree / "app" / "data" / "seeds" / "hero_design_r0.json").read_bytes(),
-        ).hexdigest()
+        seed = tree / "app" / "data" / "seeds" / "hero_design_r0.json"
+        assert seed.is_file()
+        digest = hashlib.sha256(seed.read_bytes()).hexdigest()
         assert digest == EXPECTED_R0_SHA
 
 
