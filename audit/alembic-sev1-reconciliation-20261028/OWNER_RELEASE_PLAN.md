@@ -1,7 +1,8 @@
 # SEV1 Alembic reconciliation — owner release plan (revised draft)
 
-**Status:** `HOLD_NO_MERGE` — agent deliverable: **`ALEMBIC_SEV1_RECONCILIATION_CODE_READY_FOR_OWNER_REVIEW`** (pending owner review of disposable rehearsal)  
-**PR:** [#564](https://github.com/Shebahati/Karzar/pull/564) (draft)  
+**Status:** `OWNER_REVIEW` — real backup restore **completed** (sanitized evidence prepared); **merge/deploy not authorized**
+**PR:** [#564](https://github.com/Shebahati/Karzar/pull/564) (draft)
+**PR #564 HEAD:** `55e3104ec2a9ed73d856daa8658d01f773525cb3`
 **Attested `origin/main`:** `322eae442a0640d8103b7fc966f13295bf0e3604` (PR #563 merge)
 
 ## Live attestation (unchanged — read-only preflight)
@@ -78,10 +79,10 @@ Single head after reconciliation merge **`j0k1l2m3n4o5`**.
 
 | Gate | Mechanism |
 |------|-----------|
-| Isolation | `alembic_sev1_isolation.py` — attested **`system_identifier`**, **`SHOW data_directory`**, and **`REHEARSAL_ATTESTED_INSTANCE_ID`** must match disposable instance; **≠** live `7664189378775347234` |
+| Isolation | `alembic_sev1_isolation.py` — disposable **`system_identifier`** / **`data_directory`** / **`REHEARSAL_ATTESTED_INSTANCE_ID`** attested on rehearsal instance; **≠** production live cluster (numeric values in private archive only) |
 | Orchestration | `scripts/ops/alembic_sev1_disposable_rehearsal.sh` — creates `karzar_sev1_reh_*` only; **never** `karzar_staging` on live cluster |
 | Correctness | `scripts/ops/alembic_sev1_rehearsal_verify.py` — source `d2e3`, head **`j0k1l2m3n4o5`**, AST/products preserved, `a2b3` lifecycle, 3 hero tables, R0 SHA, Admin V2 tables, order attribution columns, DB readiness |
-| Evidence | `audit/.../DISPOSABLE_REHEARSAL_RESULT.json` — **`DISPOSABLE_REHEARSAL_NOT_RUN`** until operator completes rehearsal (**not** claimed completed in this revision) |
+| Evidence | **`DISPOSABLE_REHEARSAL_COMPLETED`** — see `DISPOSABLE_REHEARSAL_RESULT.public.json`, `BACKUP_PRODUCTION_CENSUS.public.json`, `REAL_BACKUP_REHEARSAL_EVIDENCE.md`. Count match ≠ row-level equivalence. |
 
 ## Staging backend image proof
 
@@ -95,8 +96,8 @@ Single head after reconciliation merge **`j0k1l2m3n4o5`**.
 ## Backup restoration requirements (production window)
 
 - HC-08 backup + offsite attestation before any **`authorized-upgrade`** on live.
-- Restore drill on **disposable** Postgres with attested instance identity — **not** completed (`DISPOSABLE_REHEARSAL_NOT_RUN`).
-- Disk: live preflight reported **~89%** utilization — owner must confirm headroom before restore/migration window.
+- Restore drill on **disposable** Postgres — **completed** (2026-10-28); sanitized public JSON prepared for Git.
+- Disk: live preflight reported **~89%** utilization — owner must confirm headroom before **production** restore/migration window.
 
 ## PR #552 overlap (duplicate revision prevention)
 
@@ -104,31 +105,34 @@ Single head after reconciliation merge **`j0k1l2m3n4o5`**.
 |-------|------------|
 | AST migration body | PR #564 carries **`d2e3f4a5b6c7`** with git blob **`6b3ec8350c6e5868d55293905a4325e32c21b42d`** — same artifact PR #552 intended |
 | Graph | PR #564 adds **`g9h0`** + **`j0k1`**; main adds **`f6e5`** + **`h8i9`**; **do not merge PR #552** if it introduces conflicting `d2e3` file or alternate graph |
-| Operator action | Close or retarget PR #552 as **superseded by #564** after blob equality review |
+| Operator action | **Do not close #552** until AST program ports via follow-up PR (`PR552_FOLLOWUP_PR_PLAN.md`). **#564 supersedes #552 for `d2e3` migration only.** |
 
 ## Recovery and rollback limitations
 
 - **Recovery mode** keeps API up without applying migrations; schema drift remains until authorized window.
-- **Rollback** after `authorized-upgrade` is **restore-from-backup**, not `alembic downgrade` across merge revisions (not rehearsed here).
+- **Rollback** after `authorized-upgrade` is **restore-from-backup**, not `alembic downgrade` across merge revisions. Disposable restore success **does not** prove production rollback is safe.
 - No `alembic stamp` to hide missing migrations.
 
 ## GO / NO-GO gates
 
 ### NO-GO (current)
 
-- [ ] Owner **`HOLD_NO_MERGE`** until disposable restore rehearsal **evidence reviewed**
-- [ ] `DISPOSABLE_REHEARSAL_RESULT.json` = **`DISPOSABLE_REHEARSAL_NOT_RUN`** (not completed)
-- [ ] PR #552 overlap not explicitly closed/superseded (B1)
+- [ ] Sanitized rehearsal evidence **committed to Git** (owner approval pending)
+- [ ] PR #552 AST program **follow-up PR** plan accepted (B1)
+- [ ] Offsite backup / OFFSITE_RECOVERY_PROVEN (operations)
+- [ ] VPS disk headroom sign-off
+- [ ] Owner **merge** authorization (#564)
+- [ ] Owner **production maintenance** authorization (`authorized-upgrade`)
 
 ### GO (strict order — **rehearse before merge authorization**)
 
 1. **Backup** live DB + attestation (`docs/OPERATIONS.md` HC-08).
-2. Run `scripts/ops/alembic_sev1_disposable_rehearsal.sh` on **isolated disposable Postgres** with recent backup semantics (synthetic paths in CI; full restore optional operator step):
+2. ~~Run disposable rehearsal~~ **Done** — attested restore `d2e3` → `j0k1`, fingerprints preserved, census cross-check documented.
    - `alembic_before` = `d2e3f4a5b6c7`
    - AST row counts preserved; synthetic `products` count unchanged
    - `alembic_after` = **`j0k1l2m3n4o5`**
    - `hero_design_*` = 3 tables; R0 SHA verified; Admin V2 tables + order attribution columns present
-3. Owner reviews **`DISPOSABLE_REHEARSAL_RESULT.json`** (+ optional `STAGING_BACKEND_DOCKER_PROOF.json` from VPS).
+3. Owner reviews **`DISPOSABLE_REHEARSAL_RESULT.public.json`**, **`BACKUP_PRODUCTION_CENSUS.public.json`**, and **`REAL_BACKUP_REHEARSAL_EVIDENCE.md`** (+ optional `STAGING_BACKEND_DOCKER_PROOF.json` from VPS).
 4. **Owner merge authorization** for PR #564 only after steps 1–3 pass.
 5. **Deploy** new API image (after merge); production stays **`KARZAR_MIGRATION_MODE=recovery`** until authorized maintenance window.
 6. Authorized maintenance: `KARZAR_MIGRATION_MODE=authorized-upgrade`, `RUN_MIGRATIONS=1`, `KARZAR_EXPECTED_ALEMBIC_HEAD=j0k1l2m3n4o5` — one window only.
@@ -153,11 +157,14 @@ Single head after reconciliation merge **`j0k1l2m3n4o5`**.
 
 | ID | Blocker |
 |----|---------|
-| B1 | PR #552 overlap / AST program alignment |
-| B2 | **Mandatory backup restore rehearsal** not completed (operator) — **`DISPOSABLE_REHEARSAL_NOT_RUN`** |
-| B3 | Live **`a2b3`** lifecycle schema attestation on rehearsal clone |
-| B4 | Compose policy for `RUN_MIGRATIONS` after recovery |
-| B5 | Owner explicit **GO** on additive merges + Dockerfile seed COPY |
+| B1 | PR #552 AST program — follow-up PR (`PR552_FOLLOWUP_PR_PLAN.md`) |
+| B2 | Sanitized evidence **publication to Git** (owner approval) |
+| B3 | Offsite backup / OFFSITE_RECOVERY_PROVEN |
+| B4 | VPS disk headroom (~89% preflight) |
+| B5 | Production schema ↔ application compatibility plan |
+| B6 | Transaction-preserving rollback plan (restore-from-backup; not downgrade) |
+| B7 | Owner explicit **merge** + **maintenance** GO |
+| — | **`KARZAR_DEPLOY_FREEZE`** — GitHub **`true`** (necessary not sufficient; B7 still required) |
 
 ## Explicit non-actions
 

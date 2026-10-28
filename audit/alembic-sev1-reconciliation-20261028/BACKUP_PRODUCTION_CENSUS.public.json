@@ -1,0 +1,64 @@
+{
+  "status": "CENSUS_ATTESTED",
+  "evidence_class": "sanitized_public",
+  "timestamp_utc": "2026-10-28T17:56:49Z",
+  "method": "read_only_production_and_backup_census",
+  "disclaimer": "Matching counts do not prove row-level identity, point-in-time equivalence, or that production rollback is safe. Fingerprints in DISPOSABLE_REHEARSAL_RESULT.public.json attest aggregate preservation across the rehearsal upgrade only.",
+  "backup_sha256": "3161abc0f607ba58cbe2d67967bfdb8cd8cadb6fada6e6c7109acb36692088a9",
+  "tables": [
+    {
+      "domain": "products",
+      "metric": "total",
+      "backup": 6537,
+      "production": 6537,
+      "match": true
+    },
+    {
+      "domain": "products",
+      "metric": "non_deleted",
+      "backup": 6536,
+      "production": 6536,
+      "match": true
+    },
+    {
+      "domain": "products",
+      "metric": "soft_deleted",
+      "backup": 1,
+      "production": 1,
+      "match": true
+    },
+    {
+      "domain": "orders",
+      "metric": "total",
+      "backup": 40,
+      "production": 40,
+      "match": true
+    },
+    {
+      "domain": "orders",
+      "metric": "non_deleted",
+      "backup": 6,
+      "production": 6,
+      "match": true
+    },
+    {
+      "domain": "orders",
+      "metric": "soft_deleted",
+      "backup": 34,
+      "production": 34,
+      "match": true
+    },
+    {
+      "domain": "ast_catalog_execution_batches",
+      "metric": "row_count",
+      "backup": 2,
+      "production": 2,
+      "match": true
+    }
+  ],
+  "rehearsal_fingerprint_scope": {
+    "products_active_count_used_in_rehearsal": 6536,
+    "orders_non_deleted_count_used_in_rehearsal": 6,
+    "ast_rows_used_in_rehearsal": 2
+  }
+}

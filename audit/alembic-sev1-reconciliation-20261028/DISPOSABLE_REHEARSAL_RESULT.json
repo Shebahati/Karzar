@@ -1,4 +1,12 @@
 {
-  "status": "DISPOSABLE_REHEARSAL_NOT_RUN",
-  "note": "Operator must run scripts/ops/alembic_sev1_disposable_rehearsal.sh with REHEARSAL_DEDICATED_PG=1, REHEARSAL_ATTESTED_SYSTEM_IDENTIFIER, REHEARSAL_ATTESTED_DATA_DIRECTORY (SHOW data_directory), and REHEARSAL_ATTESTED_INSTANCE_ID on dedicated disposable Postgres."
+  "status": "DISPOSABLE_REHEARSAL_COMPLETED",
+  "note": "Sanitized public summary. Full operator attestation (hostname, container, port, PostgreSQL system_identifier values) remains in private archive outside Git — not in repository.",
+  "public_detail": "DISPOSABLE_REHEARSAL_RESULT.public.json",
+  "census_cross_check": "BACKUP_PRODUCTION_CENSUS.public.json",
+  "rehearsal_kind": "backup_restore",
+  "timestamp_utc": "2026-10-28T17:56:49Z",
+  "alembic_before": "d2e3f4a5b6c7",
+  "alembic_after": "j0k1l2m3n4o5",
+  "repeat_upgrade_noop_verified": true,
+  "backup_sha256": "3161abc0f607ba58cbe2d67967bfdb8cd8cadb6fada6e6c7109acb36692088a9"
 }

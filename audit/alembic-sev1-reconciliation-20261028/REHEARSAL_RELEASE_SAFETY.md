@@ -22,20 +22,22 @@ Do **not** treat `/ready` alone as full application compatibility after merge de
 
 ## Rollback / forward-fix
 
-- **Forward-fix:** authorized-upgrade to `j0k1l2m3n4o5` after backup + real restore rehearsal evidence.
-- **Rollback:** restore database from backup (not downgrade across merge revisions). Requires transaction-preserving restore plan before Production GO.
+- **Forward-fix:** authorized-upgrade to `j0k1l2m3n4o5` after backup + **completed** disposable rehearsal (sanitized evidence in audit pack).
+- **Rollback:** restore database from backup (not downgrade across merge revisions). **Disposable restore success does not prove production rollback is safe.**
 
 ## Deploy freeze (GitHub Actions)
 
-| Variable | Attested value (2026-10-28) | Release impact |
-|----------|----------------------------|----------------|
-| `KARZAR_DEPLOY_FREEZE` | **`false`** | **Blocker B6** — freeze not enabled; owner must re-enable before production deploy regardless of merge |
-
-Preparation authorization does **not** change repository variables.
+| Variable | Attested value | Release impact |
+|----------|----------------|----------------|
+| `KARZAR_DEPLOY_FREEZE` | **`true`** | Deploy pipeline frozen at GitHub layer; **production GO still requires** owner merge + maintenance authorization + open operational blockers in `RELEASE_GATE_MATRIX.md` |
 
 ## Evidence status
 
 | Artifact | Status |
 |----------|--------|
-| `SYNTHETIC_REHEARSAL_RESULT.json` | **`SYNTHETIC_REHEARSAL_COMPLETED`** (workstation disposable PG) |
-| `DISPOSABLE_REHEARSAL_RESULT.json` | **`DISPOSABLE_REHEARSAL_NOT_RUN`** (real backup path) |
+| `SYNTHETIC_REHEARSAL_RESULT.json` | **`SYNTHETIC_REHEARSAL_COMPLETED`** (graph path) |
+| `DISPOSABLE_REHEARSAL_RESULT.public.json` | **`DISPOSABLE_REHEARSAL_COMPLETED`** (real backup restore — sanitized) |
+| `BACKUP_PRODUCTION_CENSUS.public.json` | Census count cross-check (not row-level equivalence) |
+| Private operator JSON | Full attestation — **not in Git** |
+
+See `REAL_BACKUP_REHEARSAL_EVIDENCE.md` and `RELEASE_GATE_MATRIX.md`.
