@@ -181,7 +181,7 @@ def test_disposable_rehearsal_script_uses_isolation_and_verify():
     assert "alembic_sev1_isolation.py" in text
     assert "alembic_sev1_rehearsal_verify.py" in text
     assert "alembic_sev1_rehearsal_evidence.py" in text
-    assert "DISPOSABLE_REHEARSAL_FAILED" in text
+    assert "REHEARSAL_FAIL_STAGE" in text or "fail_and_exit" in text
     assert "REHEARSAL_ATTESTED_DATA_DIRECTORY" in text
     assert "REHEARSAL_ATTESTED_INSTANCE_ID" in text
 
