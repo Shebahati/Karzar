@@ -1,6 +1,6 @@
 # SEV1 Alembic reconciliation — owner release plan (revised draft)
 
-**Status:** `HOLD_NO_MERGE` → agent deliverable: **`REVISED_DRAFT_READY_FOR_OWNER_REVIEW`**  
+**Status:** `HOLD_NO_MERGE` → agent deliverable: **`SEV1_RECONCILIATION_FINAL_REVIEW_READY`** (pending owner sign-off + operator backup rehearsal)  
 **PR:** [#564](https://github.com/Shebahati/Karzar/pull/564) (draft)  
 **Attested `origin/main`:** `d0db312cd0db8bd320d54e53c32119a1e733c972`
 
@@ -45,15 +45,34 @@
 
 **Not assumed:** monorepo `COPY . .` alone on live backend tree.
 
-## `RUN_MIGRATIONS` boundaries
+## `RUN_MIGRATIONS` / `KARZAR_MIGRATION_MODE` boundaries
 
-| Mode | `RUN_MIGRATIONS` | Alembic on container start | Drift risk |
-|------|------------------|----------------------------|------------|
-| **Recovery (current live)** | unset / `0` | **Skipped** | Pending `f2a3` + merge — **intentional** until owner window |
-| Normal ops (post-GO) | **`1` in compose env** | **`upgrade head`** | Fail-closed on boot if migrations pending |
-| Authorized one-shot | `docker compose exec app alembic upgrade head` | N/A | Owner-operated; still requires backup |
+| Mode | `RUN_MIGRATIONS` | Alembic on container start | Drift visibility |
+|------|------------------|----------------------------|------------------|
+| **`recovery` (default; current live)** | ignored | **Skipped** | Pending `f2a3` + merge — intentional until owner window |
+| **`normal` (steady post-GO)** | must be `0` | **Skipped** | **Fail-closed boot** if `alembic current` ≠ `KARZAR_EXPECTED_ALEMBIC_HEAD` |
+| **`authorized-upgrade` (maintenance only)** | **`1` required** | **`upgrade head` + verify expected head** | Owner-operated; requires backup + disposable rehearsal first |
 
-**Hero seed guard:** `f2a3` checks `hero_design_published id=1` before INSERT only — **`op.create_table` is not idempotent**; downgrade/upgrade can fail if tables exist. Documented in tests.
+**Production policy:** do **not** enable auto-migrations on production (`recovery` or `normal` only). Never set `RUN_MIGRATIONS=1` on production compose without an explicit authorized maintenance window.
+
+## Disposable restore rehearsal (mandatory before GO)
+
+| Gate | Mechanism |
+|------|-----------|
+| Isolation | `scripts/ops/alembic_sev1_isolation.py` — attested `REHEARSAL_ATTESTED_SYSTEM_IDENTIFIER` must match target and **≠** live `7664189378775347234` |
+| Orchestration | `scripts/ops/alembic_sev1_disposable_rehearsal.sh` — creates `karzar_sev1_reh_*` only; **never** `karzar_staging` on live cluster |
+| Correctness | `scripts/ops/alembic_sev1_rehearsal_verify.py` — source `d2e3`, head `g9h0`, AST/products preserved, `a2b3` lifecycle, 3 hero tables, R0 SHA, DB readiness |
+| Evidence | `audit/.../DISPOSABLE_REHEARSAL_RESULT.json` — `COMPLETED` or `FAILED` (Alembic exit alone is insufficient) |
+
+## Staging backend image proof
+
+| Step | Command / test |
+|------|----------------|
+| Backend-only context | `scripts/ops/build_staging_backend_deploy_context.sh` (mirrors `karzar_backend_rsync_excludes`) |
+| Build | `docker build -f deploy/staging/Dockerfile.staging <context>` |
+| Integrity | Dockerfile `RUN` asserts hero pack SHA == `hero_design_r0.sha256` |
+| CI/local | `test_staging_backend_image_contains_pinned_hero_pack` (`@pytest.mark.docker`) |
+
 
 ## GO / NO-GO gates
 

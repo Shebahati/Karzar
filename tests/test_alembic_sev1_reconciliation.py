@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import os
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -110,11 +111,90 @@ def test_backend_deploy_tree_excludes_frontend_but_includes_seed():
         assert digest == EXPECTED_R0_SHA
 
 
+def test_entrypoint_migration_policy_modes_documented():
+    text = ENTRYPOINT.read_text(encoding="utf-8")
+    assert "KARZAR_MIGRATION_MODE" in text
+    assert "recovery" in text
+    assert "normal" in text
+    assert "authorized-upgrade" in text
+    assert "schema version mismatch" in text
+
+
+def test_entrypoint_recovery_skips_migrations_even_when_run_migrations_set():
+    text = ENTRYPOINT.read_text(encoding="utf-8")
+    assert "Migration mode recovery: skipping alembic" in text
+    assert 'RUN_MIGRATIONS ignored' in text or "RUN_MIGRATIONS ignored" in text
+
+
+def test_rehearsal_isolation_rejects_live_attested_identifier():
+    env = os.environ.copy()
+    env["REHEARSAL_DEDICATED_PG"] = "1"
+    env["REHEARSAL_ATTESTED_SYSTEM_IDENTIFIER"] = "7664189378775347234"
+    env["TARGET_PGHOST"] = "127.0.0.1"
+    env["TARGET_PGPORT"] = "1"
+    env["TARGET_PGUSER"] = "postgres"
+    env["TARGET_PGPASSWORD"] = "x"
+    proc = subprocess.run(
+        ["python3", str(REPO_ROOT / "scripts/ops/alembic_sev1_isolation.py")],
+        env=env,
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 2
+    assert "REHEARSAL_ISOLATION_FAILED" in proc.stderr
+
+
+def test_disposable_rehearsal_script_uses_isolation_and_verify():
+    script = REPO_ROOT / "scripts/ops/alembic_sev1_disposable_rehearsal.sh"
+    text = script.read_text(encoding="utf-8")
+    assert "alembic_sev1_isolation.py" in text
+    assert "alembic_sev1_rehearsal_verify.py" in text
+    assert "DISPOSABLE_REHEARSAL_FAILED" in text
+    assert "REHEARSAL_ATTESTED_SYSTEM_IDENTIFIER" in text
+
+
+@pytest.mark.docker
+def test_staging_backend_image_contains_pinned_hero_pack():
+    if shutil.which("docker") is None:
+        pytest.skip("docker not available")
+    ctx_script = REPO_ROOT / "scripts/ops/build_staging_backend_deploy_context.sh"
+    with tempfile.TemporaryDirectory() as tmp:
+        ctx = subprocess.check_output(["bash", str(ctx_script), tmp], text=True).strip()
+        assert Path(ctx).is_dir()
+        image = "karzar-sev1-staging-backend-test:local"
+        subprocess.run(
+            [
+                "docker",
+                "build",
+                "-f",
+                str(DOCKERFILE_STAGING),
+                "-t",
+                image,
+                ctx,
+            ],
+            check=True,
+            cwd=REPO_ROOT,
+        )
+        digest = subprocess.check_output(
+            [
+                "docker",
+                "run",
+                "--rm",
+                image,
+                "python3",
+                "-c",
+                "import hashlib,pathlib;print(hashlib.sha256(pathlib.Path('/app/frontend/Storefront/public/hero-design.json').read_bytes()).hexdigest())",
+            ],
+            text=True,
+        ).strip()
+        assert digest == EXPECTED_R0_SHA
+
+
 def test_entrypoint_run_migrations_gate_documented_in_script():
     text = ENTRYPOINT.read_text(encoding="utf-8")
-    assert 'RUN_MIGRATIONS:-0' in text or "RUN_MIGRATIONS" in text
-    assert "Skipping alembic" in text
-    assert "Applying database migrations" in text
+    assert "RUN_MIGRATIONS" in text
+    assert "authorized-upgrade requires RUN_MIGRATIONS=1" in text
 
 
 def test_f2a3_seed_guard_skips_data_only_not_table_ddl():

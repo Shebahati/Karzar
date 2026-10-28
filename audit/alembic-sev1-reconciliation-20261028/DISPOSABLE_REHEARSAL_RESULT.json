@@ -1,6 +1,4 @@
 {
   "status": "DISPOSABLE_REHEARSAL_NOT_RUN",
-  "reason": "No local live backup artifact available in agent workspace; mandatory restore rehearsal must be executed by owner/operator on an isolated PostgreSQL instance using scripts/ops/alembic_sev1_disposable_rehearsal.sh",
-  "refuses": ["live karzar_staging cluster", "production writes", "stamp without upgrade"],
-  "synthetic_upgrade_tests": "tests/test_alembic_sev1_reconciliation.py (USE_POSTGRES_TESTS=1 on disposable karzar_u6_mig_*)"
+  "note": "Operator must run scripts/ops/alembic_sev1_disposable_rehearsal.sh on dedicated disposable Postgres with REHEARSAL_DEDICATED_PG=1 and non-live REHEARSAL_ATTESTED_SYSTEM_IDENTIFIER."
 }
