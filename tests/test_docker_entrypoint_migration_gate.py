@@ -20,6 +20,7 @@ from scripts.ops.karzar_alembic_revision_inspect import (
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ENTRYPOINT = REPO_ROOT / "docker-entrypoint.sh"
+EXPECTED_HEAD = "j0k1l2m3n4o5"
 G9H0 = "g9h0i1j2k3l4"
 D2E3 = "d2e3f4a5b6c7"
 
@@ -41,7 +42,7 @@ def test_verify_expected_head_rejects_multiple_heads():
         alembic_stderr="",
     )
     with pytest.raises(RevisionInspectError, match="multiple_heads"):
-        verify_expected_head(inspection, expected=G9H0)
+        verify_expected_head(inspection, expected=EXPECTED_HEAD)
 
 
 def test_verify_expected_head_rejects_alembic_failure():
@@ -52,7 +53,7 @@ def test_verify_expected_head_rejects_alembic_failure():
         alembic_stderr="connection refused",
     )
     with pytest.raises(RevisionInspectError, match="alembic_current_failed"):
-        verify_expected_head(inspection, expected=G9H0)
+        verify_expected_head(inspection, expected=EXPECTED_HEAD)
 
 
 @pytest.fixture
@@ -127,19 +128,19 @@ def test_migration_gate_recovery_skips_alembic_without_expected_head(stub_alembi
 
 def test_migration_gate_normal_requires_expected_head(stub_alembic_bin, tmp_path):
     current = tmp_path / "current.txt"
-    current.write_text(f"{G9H0} (head)\n", encoding="utf-8")
+    current.write_text(f"{EXPECTED_HEAD} (head)\n", encoding="utf-8")
     env = _gate_env(
         stub_alembic_bin,
         current_file=current,
         mode="normal",
-        expected=G9H0,
+        expected=EXPECTED_HEAD,
     )
-    run_migration_gate(mode="normal", expected_head=G9H0, run_migrations="0", env=env)
+    run_migration_gate(mode="normal", expected_head=EXPECTED_HEAD, run_migrations="0", env=env)
 
 
 def test_migration_gate_normal_fails_when_expected_head_missing(stub_alembic_bin, tmp_path):
     current = tmp_path / "current.txt"
-    current.write_text(f"{G9H0} (head)\n", encoding="utf-8")
+    current.write_text(f"{EXPECTED_HEAD} (head)\n", encoding="utf-8")
     env = _gate_env(stub_alembic_bin, current_file=current, mode="normal", expected="")
     with pytest.raises(RevisionInspectError, match="missing_KARZAR_EXPECTED_ALEMBIC_HEAD"):
         run_migration_gate(mode="normal", expected_head="", run_migrations="0", env=env)
@@ -150,7 +151,7 @@ def test_migration_gate_normal_fails_on_g9h0_mismatch(stub_alembic_bin, tmp_path
     current.write_text(f"{D2E3} (head)\n", encoding="utf-8")
     env = _gate_env(stub_alembic_bin, current_file=current, mode="normal", expected=G9H0)
     with pytest.raises(RevisionInspectError, match="schema_mismatch"):
-        run_migration_gate(mode="normal", expected_head=G9H0, run_migrations="0", env=env)
+        run_migration_gate(mode="normal", expected_head=EXPECTED_HEAD, run_migrations="0", env=env)
 
 
 def test_migration_gate_authorized_upgrade_requires_expected_and_run_migrations(
@@ -158,17 +159,17 @@ def test_migration_gate_authorized_upgrade_requires_expected_and_run_migrations(
     tmp_path,
 ):
     current = tmp_path / "current.txt"
-    current.write_text(f"{G9H0} (head)\n", encoding="utf-8")
+    current.write_text(f"{EXPECTED_HEAD} (head)\n", encoding="utf-8")
     env = _gate_env(
         stub_alembic_bin,
         current_file=current,
         mode="authorized-upgrade",
-        expected=G9H0,
+        expected=EXPECTED_HEAD,
         run_migrations="1",
     )
     run_migration_gate(
         mode="authorized-upgrade",
-        expected_head=G9H0,
+        expected_head=EXPECTED_HEAD,
         run_migrations="1",
         env=env,
     )
@@ -181,30 +182,30 @@ def test_migration_gate_authorized_upgrade_fails_when_upgrade_fails(stub_alembic
         stub_alembic_bin,
         current_file=current,
         mode="authorized-upgrade",
-        expected=G9H0,
+        expected=EXPECTED_HEAD,
         run_migrations="1",
         upgrade_fail="1",
     )
     with pytest.raises(RevisionInspectError, match="alembic_upgrade_failed"):
         run_migration_gate(
             mode="authorized-upgrade",
-            expected_head=G9H0,
+            expected_head=EXPECTED_HEAD,
             run_migrations="1",
             env=env,
         )
 
 
-def test_inspect_alembic_current_uses_stub_with_g9h0(stub_alembic_bin, tmp_path):
+def test_inspect_alembic_current_uses_stub_with_final_head(stub_alembic_bin, tmp_path):
     current = tmp_path / "current.txt"
-    current.write_text(f"{G9H0} (head)\n", encoding="utf-8")
+    current.write_text(f"{EXPECTED_HEAD} (head)\n", encoding="utf-8")
     env = _gate_env(stub_alembic_bin, current_file=current)
     inspection = inspect_alembic_current(env=env)
-    assert inspection.revisions == (G9H0,)
+    assert inspection.revisions == (EXPECTED_HEAD,)
 
 
 def test_docker_entrypoint_runs_gate_before_uvicorn_stub(stub_alembic_bin, tmp_path):
     current = tmp_path / "current.txt"
-    current.write_text(f"{G9H0} (head)\n", encoding="utf-8")
+    current.write_text(f"{EXPECTED_HEAD} (head)\n", encoding="utf-8")
     uvicorn_stub = tmp_path / "uvicorn"
     uvicorn_stub.write_text(
         "#!/bin/sh\necho ENTRYPOINT_UVICORN_STUB\nexit 0\n",
@@ -215,7 +216,7 @@ def test_docker_entrypoint_runs_gate_before_uvicorn_stub(stub_alembic_bin, tmp_p
         stub_alembic_bin,
         current_file=current,
         mode="normal",
-        expected=G9H0,
+        expected=EXPECTED_HEAD,
     )
     env["PATH"] = f"{stub_alembic_bin}:{tmp_path}:{env['PATH']}"
     proc = subprocess.run(
@@ -235,7 +236,7 @@ def test_migration_gate_normal_fails_on_multiple_current_heads(stub_alembic_bin,
     current.write_text(f"{D2E3} (head)\n{G9H0} (head)\n", encoding="utf-8")
     env = _gate_env(stub_alembic_bin, current_file=current, mode="normal", expected=G9H0)
     with pytest.raises(RevisionInspectError, match="multiple_heads"):
-        run_migration_gate(mode="normal", expected_head=G9H0, run_migrations="0", env=env)
+        run_migration_gate(mode="normal", expected_head=EXPECTED_HEAD, run_migrations="0", env=env)
 
 
 def test_migration_gate_normal_propagates_alembic_current_failure(stub_alembic_bin, tmp_path):
@@ -245,16 +246,16 @@ def test_migration_gate_normal_propagates_alembic_current_failure(stub_alembic_b
         stub_alembic_bin,
         current_file=current,
         mode="normal",
-        expected=G9H0,
+        expected=EXPECTED_HEAD,
         current_exit="1",
     )
     with pytest.raises(RevisionInspectError, match="alembic_current_failed"):
-        run_migration_gate(mode="normal", expected_head=G9H0, run_migrations="0", env=env)
+        run_migration_gate(mode="normal", expected_head=EXPECTED_HEAD, run_migrations="0", env=env)
 
 
 def test_docker_entrypoint_fails_closed_on_missing_expected_head(stub_alembic_bin, tmp_path):
     current = tmp_path / "current.txt"
-    current.write_text(f"{G9H0} (head)\n", encoding="utf-8")
+    current.write_text(f"{EXPECTED_HEAD} (head)\n", encoding="utf-8")
     env = _gate_env(stub_alembic_bin, current_file=current, mode="normal", expected="")
     proc = subprocess.run(
         ["sh", str(ENTRYPOINT)],

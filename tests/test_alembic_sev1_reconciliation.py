@@ -20,7 +20,9 @@ requires_postgres = pytest.mark.skipif(not USE_POSTGRES_TESTS, reason="requires 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 D2E3_BLOB_SHA256 = "6b3ec8350c6e5868d55293905a4325e32c21b42d"
-MERGE_HEAD = "g9h0i1j2k3l4"
+MERGE_HEAD = "j0k1l2m3n4o5"
+SEV1_MERGE = "g9h0i1j2k3l4"
+ADMIN_V2_MERGE = "h8i9j0k1l2m3"
 BACKEND_SEED = REPO_ROOT / "app" / "data" / "seeds" / "hero_design_r0.json"
 BACKEND_SEED_SHA = REPO_ROOT / "app" / "data" / "seeds" / "hero_design_r0.sha256"
 EXPECTED_R0_SHA = "1d4e7aa46f2d6f3aa04578be67af18bbb9672e337ef1b1ad8eeaa16acbdae674"
@@ -66,8 +68,20 @@ def test_additive_merge_graph_preserves_f2a3_and_d2e3_bodies():
     assert set(hero.down_revision) == {"a2b3c4d5e6f7", "a3f410b5c6d7"}
     ast = script.get_revision("d2e3f4a5b6c7")
     assert ast.down_revision == "a3f410b5c6d7"
-    merge = script.get_revision(MERGE_HEAD)
-    assert set(merge.down_revision) == {"f2a3b4c5d6e7", "d2e3f4a5b6c7"}
+    sev1 = script.get_revision(SEV1_MERGE)
+    assert set(sev1.down_revision) == {"f2a3b4c5d6e7", "d2e3f4a5b6c7"}
+    admin = script.get_revision(ADMIN_V2_MERGE)
+    assert set(admin.down_revision) == {"f2a3b4c5d6e7", "f6e5d4c3b2a1"}
+    final = script.get_revision(MERGE_HEAD)
+    assert set(final.down_revision) == {SEV1_MERGE, ADMIN_V2_MERGE}
+
+
+def test_g9h0_merge_revision_never_required_on_live_plane():
+    """Live preflight attests d2e3 only; g9h0 exists for disposable/CI graph honesty."""
+    script = get_alembic_script_directory()
+    g9 = script.get_revision(SEV1_MERGE)
+    assert g9 is not None
+    assert set(g9.down_revision) == {"f2a3b4c5d6e7", "d2e3f4a5b6c7"}
 
 
 def test_backend_hero_seed_bundle_sha256():
@@ -244,12 +258,24 @@ def test_live_revision_equivalent_upgrade_path_to_merge_head():
                 hero = await conn.fetchval(
                     "SELECT to_regclass('public.hero_design_revisions')",
                 )
+                bbp = await conn.fetchval(
+                    "SELECT to_regclass('public.brand_price_operations')",
+                )
+                attr = await conn.fetchval(
+                    "SELECT COUNT(*)::int FROM information_schema.columns "
+                    "WHERE table_schema='public' AND table_name='orders' "
+                    "AND column_name='acquisition_source'",
+                )
                 if expected_rev == "d2e3f4a5b6c7":
                     assert ast is not None
                     assert hero is None
+                    assert bbp is None
+                    assert attr == 0
                 elif expected_rev == MERGE_HEAD:
                     assert ast is not None
                     assert hero is not None
+                    assert bbp is not None
+                    assert attr == 1
             finally:
                 await conn.close()
 
@@ -275,3 +301,45 @@ def test_f2a3_only_environment_applies_d2e3_then_merge():
                 await conn.close()
 
         assert asyncio.run(read_rev()) == MERGE_HEAD
+
+
+@requires_postgres
+def test_h8i9_stub_upgrade_to_final_head():
+    """Database already at PR563 integration merge before SEV1 final merge."""
+    with disposable_migration_database() as db_name:
+        _run_alembic(db_name, "upgrade", ADMIN_V2_MERGE)
+
+        async def read_rev() -> str:
+            conn = await connect_disposable(db_name)
+            try:
+                return await conn.fetchval("SELECT version_num FROM alembic_version")
+            finally:
+                await conn.close()
+
+        assert asyncio.run(read_rev()) == ADMIN_V2_MERGE
+        _run_alembic(db_name, "upgrade", "head")
+        assert asyncio.run(read_rev()) == MERGE_HEAD
+
+
+@requires_postgres
+def test_fresh_database_upgrade_to_final_is_idempotent():
+    with disposable_migration_database() as db_name:
+        _run_alembic(db_name, "upgrade", "head")
+
+        async def snapshot() -> tuple[str, int]:
+            conn = await connect_disposable(db_name)
+            try:
+                rev = await conn.fetchval("SELECT version_num FROM alembic_version")
+                products = await conn.fetchval(
+                    "SELECT COUNT(*)::int FROM products WHERE deleted_at IS NULL",
+                )
+                return rev, products
+            finally:
+                await conn.close()
+
+        rev1, products1 = asyncio.run(snapshot())
+        assert rev1 == MERGE_HEAD
+        _run_alembic(db_name, "upgrade", "head")
+        rev2, products2 = asyncio.run(snapshot())
+        assert rev2 == MERGE_HEAD
+        assert products2 == products1

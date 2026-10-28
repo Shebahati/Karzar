@@ -10,6 +10,7 @@ python_classes = ["Test*"]
 python_functions = ["test_*"]
 addopts = "-v --strict-markers --tb=short"
 markers = [
+    "asyncio: asyncio coroutine tests",
     "unit: Unit tests",
     "integration: Integration tests requiring external services",
     "slow: Slow smoke/performance checks",

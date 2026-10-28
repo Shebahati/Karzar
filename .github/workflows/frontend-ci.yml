@@ -152,3 +152,35 @@ jobs:
         run: npm run test:http-contract
         env:
           CI: "true"
+
+  admin-panel-e2e:
+    name: admin-panel-e2e
+    needs: classify
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: frontend/admin-panel
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Skip (classifier)
+        if: needs.classify.outputs.run_frontend_admin != 'true'
+        run: echo "Admin panel e2e not required (tier=${{ needs.classify.outputs.risk_tier }})."
+
+      - uses: actions/setup-node@v4
+        if: needs.classify.outputs.run_frontend_admin == 'true'
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/admin-panel/package-lock.json
+
+      - if: needs.classify.outputs.run_frontend_admin == 'true'
+        run: npm ci
+      - if: needs.classify.outputs.run_frontend_admin == 'true'
+        run: npx playwright install --with-deps chromium
+      - if: needs.classify.outputs.run_frontend_admin == 'true'
+        run: npm run test:e2e
+        env:
+          CI: "true"
+          NEXT_PUBLIC_USE_MOCK: "true"

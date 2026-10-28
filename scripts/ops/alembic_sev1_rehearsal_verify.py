@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Any
 
 EXPECTED_SOURCE_REVISION = "d2e3f4a5b6c7"
-EXPECTED_MERGE_HEAD = "g9h0i1j2k3l4"
+EXPECTED_MERGE_HEAD = "j0k1l2m3n4o5"
 EXPECTED_R0_SHA256 = "1d4e7aa46f2d6f3aa04578be67af18bbb9672e337ef1b1ad8eeaa16acbdae674"
 HERO_TABLES = (
     "hero_design_revisions",
@@ -93,6 +93,19 @@ def verify_rehearsal_outcome(
     )
     if products_before != products_after:
         errors.append(f"products_count:{products_before}!={products_after}")
+
+    bbp = _psql(target, "SELECT to_regclass('public.brand_price_operations') IS NOT NULL")
+    if bbp.lower() != "t":
+        errors.append("brand_price_operations_missing")
+
+    attr = _psql(
+        target,
+        "SELECT COUNT(*)::text FROM information_schema.columns "
+        "WHERE table_schema = 'public' AND table_name = 'orders' "
+        "AND column_name = 'acquisition_source'",
+    )
+    if attr != "1":
+        errors.append("orders_acquisition_source_missing")
 
     trgm = _psql(
         target,

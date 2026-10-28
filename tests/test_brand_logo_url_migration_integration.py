@@ -17,6 +17,7 @@ from tests.migration_disposable_db import connect_disposable, disposable_migrati
 requires_postgres = pytest.mark.skipif(not USE_POSTGRES_TESTS, reason="requires PostgreSQL")
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+FINAL_ALEMBIC_HEAD = "j0k1l2m3n4o5"
 
 
 def _alembic_env(db_name: str) -> dict[str, str]:
@@ -39,9 +40,9 @@ def _run_alembic(db_name: str, *args: str) -> None:
     )
 
 
-def test_alembic_single_head_is_f2a3b4c5d6e7():
+def test_alembic_single_head_is_final_integration_merge():
     heads = get_alembic_script_directory().get_heads()
-    assert heads == ["g9h0i1j2k3l4"]
+    assert heads == [FINAL_ALEMBIC_HEAD]
 
 
 @requires_postgres
@@ -59,7 +60,7 @@ def test_c1_drift_upgrade_to_head_creates_bestseller_without_seeding():
             conn = await connect_disposable(db_name)
             try:
                 rev = await conn.fetchval("SELECT version_num FROM alembic_version")
-                assert rev == "g9h0i1j2k3l4"
+                assert rev == FINAL_ALEMBIC_HEAD
                 preserved = await conn.fetchval(
                     "SELECT logo_url FROM brands WHERE slug = $1",
                     slug,

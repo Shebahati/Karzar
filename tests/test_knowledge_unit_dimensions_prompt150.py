@@ -335,14 +335,18 @@ def test_t17_t21_legacy_dimensions_still_valid_in_seed():
 def test_alembic_head_is_single_descendant_of_s2():
     script = get_alembic_script_directory()
     heads = script.get_heads()
-    assert heads == ["g9h0i1j2k3l4"]
+    assert heads == ["j0k1l2m3n4o5"]
+    integration = script.get_revision("h8i9j0k1l2m3")
+    assert set(integration.down_revision) == {"f2a3b4c5d6e7", "f6e5d4c3b2a1"}
     hero = script.get_revision("f2a3b4c5d6e7")
     assert set(hero.down_revision) == {"a2b3c4d5e6f7", "a3f410b5c6d7"}
-    merge = script.get_revision("g9h0i1j2k3l4")
-    assert set(merge.down_revision) == {"f2a3b4c5d6e7", "d2e3f4a5b6c7"}
+    sev1_merge = script.get_revision("g9h0i1j2k3l4")
+    assert set(sev1_merge.down_revision) == {"f2a3b4c5d6e7", "d2e3f4a5b6c7"}
+    final = script.get_revision("j0k1l2m3n4o5")
+    assert set(final.down_revision) == {"g9h0i1j2k3l4", "h8i9j0k1l2m3"}
     assert is_runtime_revision_compatible(
         "s2t3u4v5w6x7",
-        "f2a3b4c5d6e7",
+        "j0k1l2m3n4o5",
         script_directory=script,
     )
     merge = script.get_revision("a3f410b5c6d7")
