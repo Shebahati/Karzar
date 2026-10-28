@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# Storefront-only (karzar_shop) image swap with rollback. Does NOT touch lathe_* or karzar_admin.
+#
+# Requires explicit owner authorization before running on production:
+#   KARZAR_OWNER_AUTHORIZED_SHOP_DEPLOY=1
+#
+# Usage (on VPS):
+#   KARZAR_OWNER_AUTHORIZED_SHOP_DEPLOY=1 \
+#   KARZAR_SHOP_IMAGE=karzar-shop:sha-d0db312cd0db8bd320d54e53c32119a1e733c972 \
+#   EXPECTED_SHOP_REVISION=d0db312cd0db8bd320d54e53c32119a1e733c972 \
+#   EXPECTED_SHOP_IMAGE_ID=sha256:9d5d5de418a834ec4416ba0d0e83e4c10fae1e8f52ec114551ee99cf8b973493 \
+#   bash deploy/staging/scripts/deploy-shop-only-with-rollback.sh
+set -euo pipefail
+
+if [[ "${KARZAR_OWNER_AUTHORIZED_SHOP_DEPLOY:-}" != "1" ]]; then
+  echo "FATAL: set KARZAR_OWNER_AUTHORIZED_SHOP_DEPLOY=1 after explicit owner approval" >&2
+  exit 2
+fi
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
+# shellcheck source=frontend-image-lib.sh
+source "${SCRIPT_DIR}/frontend-image-lib.sh"
+
+: "${KARZAR_SHOP_IMAGE:?set KARZAR_SHOP_IMAGE}"
+EXPECTED_SHOP_REVISION="${EXPECTED_SHOP_REVISION:-}"
+EXPECTED_SHOP_IMAGE_ID="${EXPECTED_SHOP_IMAGE_ID:-}"
+CONTAINER_NAME="${KARZAR_SHOP_CONTAINER:-karzar_shop}"
+HOST_BIND="${KARZAR_SHOP_HOST_BIND:-127.0.0.1:3000:3000}"
+TS="$(date -u +%Y%m%dT%H%M%SZ)"
+ROLLBACK_NAME="${CONTAINER_NAME}_rollback_${TS}"
+
+if ! docker image inspect "$KARZAR_SHOP_IMAGE" >/dev/null 2>&1; then
+  echo "FATAL: missing image ${KARZAR_SHOP_IMAGE}" >&2
+  exit 3
+fi
+
+ACTUAL_ID="$(docker image inspect --format '{{.Id}}' "$KARZAR_SHOP_IMAGE")"
+ACTUAL_REV="$(karzar_docker_image_revision "$KARZAR_SHOP_IMAGE")"
+echo "TARGET image=${KARZAR_SHOP_IMAGE} id=${ACTUAL_ID} revision=${ACTUAL_REV:-unknown}"
+
+if [[ -n "$EXPECTED_SHOP_IMAGE_ID" && "$ACTUAL_ID" != "$EXPECTED_SHOP_IMAGE_ID" ]]; then
+  echo "FATAL: image id mismatch expected=${EXPECTED_SHOP_IMAGE_ID} actual=${ACTUAL_ID}" >&2
+  exit 4
+fi
+if [[ -n "$EXPECTED_SHOP_REVISION" ]]; then
+  karzar_verify_image_revision "$KARZAR_SHOP_IMAGE" "$EXPECTED_SHOP_REVISION" || exit 5
+fi
+
+if ! docker ps -a --format '{{.Names}}' | grep -qx "$CONTAINER_NAME"; then
+  echo "FATAL: container ${CONTAINER_NAME} not found" >&2
+  exit 6
+fi
+
+PREV_IMAGE="$(docker inspect "$CONTAINER_NAME" --format '{{.Config.Image}}')"
+PREV_STATUS="$(docker inspect "$CONTAINER_NAME" --format '{{.State.Status}}')"
+echo "ROLLBACK_TARGET container=${CONTAINER_NAME} image=${PREV_IMAGE} status=${PREV_STATUS}"
+
+rollback() {
+  echo "ROLLING BACK STOREFRONT to ${ROLLBACK_NAME} / ${PREV_IMAGE}" >&2
+  docker rm -f "$CONTAINER_NAME" 2>/dev/null || true
+  if docker ps -a --format '{{.Names}}' | grep -qx "$ROLLBACK_NAME"; then
+    docker rename "$ROLLBACK_NAME" "$CONTAINER_NAME"
+    docker start "$CONTAINER_NAME" || true
+  else
+    echo "FATAL: rollback container ${ROLLBACK_NAME} missing" >&2
+    exit 9
+  fi
+}
+
+trap 'if [[ "${DEPLOY_SUCCEEDED:-0}" != "1" ]]; then rollback; fi' ERR
+
+docker stop "$CONTAINER_NAME"
+docker rename "$CONTAINER_NAME" "$ROLLBACK_NAME"
+
+if ! docker run -d --name "$CONTAINER_NAME" --restart unless-stopped \
+  -p "$HOST_BIND" "$KARZAR_SHOP_IMAGE"; then
+  echo "FATAL: failed to start ${CONTAINER_NAME}" >&2
+  rollback
+  exit 7
+fi
+
+export SHOP_BASE="${SHOP_BASE:-http://127.0.0.1:3000}"
+export WAIT_DOCKER_CONTAINER="$CONTAINER_NAME"
+export READINESS_DEADLINE_SEC="${READINESS_DEADLINE_SEC:-180}"
+
+if ! bash "$ROOT_DIR/deploy/staging/scripts/wait-staging-http.sh" shop "${SHOP_BASE}/" 200; then
+  docker logs --tail=200 "$CONTAINER_NAME" >&2 || true
+  rollback
+  exit 8
+fi
+
+if ! bash "$SCRIPT_DIR/verify-shop-dasqua-smoke.sh"; then
+  rollback
+  exit 10
+fi
+
+DEPLOY_SUCCEEDED=1
+trap - ERR
+echo "SHOP_DEPLOY_OK container=${CONTAINER_NAME} image=${KARZAR_SHOP_IMAGE} rollback_container=${ROLLBACK_NAME}"
+echo "Post-check: curl public https://www.karzartools.com/catalog?brand=4 and encoded brand hub manually."
