@@ -69,9 +69,9 @@
 | Step | Command / test |
 |------|----------------|
 | Backend-only context | `scripts/ops/build_staging_backend_deploy_context.sh` (mirrors `karzar_backend_rsync_excludes`) |
-| Build | `docker build -f deploy/staging/Dockerfile.staging <context>` |
+| Build (operator / VPS) | `KARZAR_STAGING_DOCKER_PROOF=1 bash scripts/ops/staging_backend_docker_proof.sh` |
 | Integrity | Dockerfile `RUN` asserts hero pack SHA == `hero_design_r0.sha256` |
-| CI/local | `test_staging_backend_image_contains_pinned_hero_pack` (skips when Docker unavailable) |
+| CI/local | Context + Dockerfile static tests; full image build gated on `KARZAR_STAGING_DOCKER_PROOF=1` |
 
 
 ## GO / NO-GO gates

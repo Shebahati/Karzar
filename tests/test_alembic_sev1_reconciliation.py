@@ -158,40 +158,28 @@ def _docker_daemon_available() -> bool:
     return shutil.which("docker") is not None and Path("/var/run/docker.sock").exists()
 
 
-def test_staging_backend_image_contains_pinned_hero_pack():
-    if not _docker_daemon_available():
-        pytest.skip("docker daemon not available")
+def test_staging_dockerfile_has_build_time_hero_sha_integrity():
+    text = DOCKERFILE_STAGING.read_text(encoding="utf-8")
+    assert "hero_design_r0.sha256" in text
+    assert "hero_pack_sha_mismatch" in text or "hashlib.sha256" in text
+
+
+def test_build_staging_backend_context_excludes_frontend_includes_seed():
     ctx_script = REPO_ROOT / "scripts/ops/build_staging_backend_deploy_context.sh"
     with tempfile.TemporaryDirectory() as tmp:
         ctx = subprocess.check_output(["bash", str(ctx_script), tmp], text=True).strip()
-        assert Path(ctx).is_dir()
-        image = "karzar-sev1-staging-backend-test:local"
-        subprocess.run(
-            [
-                "docker",
-                "build",
-                "-f",
-                str(DOCKERFILE_STAGING),
-                "-t",
-                image,
-                ctx,
-            ],
-            check=True,
-            cwd=REPO_ROOT,
-        )
-        digest = subprocess.check_output(
-            [
-                "docker",
-                "run",
-                "--rm",
-                image,
-                "python3",
-                "-c",
-                "import hashlib,pathlib;print(hashlib.sha256(pathlib.Path('/app/frontend/Storefront/public/hero-design.json').read_bytes()).hexdigest())",
-            ],
-            text=True,
-        ).strip()
-        assert digest == EXPECTED_R0_SHA
+        assert not (Path(ctx) / "frontend").exists()
+        seed = Path(ctx) / "app" / "data" / "seeds" / "hero_design_r0.json"
+        assert hashlib.sha256(seed.read_bytes()).hexdigest() == EXPECTED_R0_SHA
+
+
+def test_staging_backend_image_contains_pinned_hero_pack():
+    if os.environ.get("KARZAR_STAGING_DOCKER_PROOF", "").strip() != "1":
+        pytest.skip("set KARZAR_STAGING_DOCKER_PROOF=1 to run staging Dockerfile build (VPS/isolated)")
+    if not _docker_daemon_available():
+        pytest.skip("docker daemon not available")
+    proof = REPO_ROOT / "scripts/ops/staging_backend_docker_proof.sh"
+    subprocess.run(["bash", str(proof)], check=True, cwd=REPO_ROOT)
 
 
 def test_entrypoint_run_migrations_gate_documented_in_script():
