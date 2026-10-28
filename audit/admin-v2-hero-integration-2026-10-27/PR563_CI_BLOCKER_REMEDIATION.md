@@ -44,3 +44,11 @@ Files:
 
 ## CI expectation
 Fresh GitHub runs required on post-remediation HEAD (this commit).
+
+## Verified CI (2026-10-28)
+| Job | Run | HEAD | Result |
+|-----|-----|------|--------|
+| Backend CI (test 16m, aods, lint) | [40662755751](https://github.com/Shebahati/Karzar/actions/runs/40662755751) | `6f5d4e1f` | **success** |
+| Frontend CI (storefront-e2e incl. hero spec) | [40662755685](https://github.com/Shebahati/Karzar/actions/runs/40662755685) | `6f5d4e1f` | **success** |
+
+Intermediate commits: `bbe39466` (security + first e2e pass), `6f5d4e1f` (AODS naming + heading-ancestor e2e).
