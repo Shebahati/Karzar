@@ -1,113 +1,110 @@
-# SEV1 Alembic reconciliation — owner release plan (DRAFT)
+# SEV1 Alembic reconciliation — owner release plan (revised draft)
 
-**Status:** `READY_FOR_OWNER_REVIEW`  
-**Attested `origin/main`:** `d0db312cd0db8bd320d54e53c32119a1e733c972` (2026-10-28)  
-**Draft PR branch:** `draft/alembic-sev1-reconciliation` (not merged)
+**Status:** `HOLD_NO_MERGE` → agent deliverable: **`REVISED_DRAFT_READY_FOR_OWNER_REVIEW`**  
+**PR:** [#564](https://github.com/Shebahati/Karzar/pull/564) (draft)  
+**Attested `origin/main`:** `d0db312cd0db8bd320d54e53c32119a1e733c972`
 
-## Verified live plane (owner attested)
+## Live attestation (unchanged)
 
 | Signal | Value |
 |--------|--------|
-| Database | `karzar_staging` (CR-011 live VPS) |
-| `alembic_version` | **`d2e3f4a5b6c7`** (single row) |
-| `ast_catalog_execution_batches` | **present** (AST Stage‑1 journal) |
-| `home_bestseller_selection` | **present** |
-| Hero Studio tables (`hero_design_*`) | **absent** (3 tables) |
-| API | Temporarily healthy; **entrypoint skips Alembic** (recovery override) |
-| Git `main` head (pre‑draft) | **`f2a3b4c5d6e7`** — file **missing** `d2e3` revision |
-| Open AST PR | **#552** (`chore/ast-price-catalog-20261024`) — contains `d2e3` blob `6b3ec835…` |
+| DB | `karzar_staging` (CR-011) |
+| `alembic_version` | **`d2e3f4a5b6c7`** |
+| `ast_catalog_execution_batches` | present |
+| `home_bestseller_selection` | present |
+| `hero_design_*` | **absent** (3 tables) |
+| API | healthy under **recovery entrypoint (Alembic skipped)** |
+| Live backend tree | `/opt/karzar/Karzar` — **`frontend/` excluded** from backend rsync (`deploy-tree-lib.sh`) |
 
-## Root cause
+## Migration graph design (preferred: additive merge)
 
-1. **AST migration applied on live** (`d2e3f4a5b6c7`) from PR #552 tooling, **never merged** to `main`.
-2. **`main` Hero merge** (`f2a3b4c5d6e7`) merges `(a2b3c4d5e6f7, a3f410b5c6d7)` and seeds Hero tables from `frontend/Storefront/public/hero-design.json`.
-3. Live stopped at **`d2e3`** → Hero migrations never ran → API/code expecting Hero tables may be partially disabled or file‑fallback.
-4. Re‑enabling stock `docker-entrypoint.sh` **`alembic upgrade head`** against **unreconciled** graph would either **fail** (missing `d2e3` in tree) or **fork** history if operators stamp manually.
+| Revision | Role | Mutable in this PR? |
+|----------|------|---------------------|
+| `d2e3f4a5b6c7` | AST journal table | **No** — byte-identical to PR #552 blob `6b3ec835…` |
+| `f2a3b4c5d6e7` | Hero DDL + R0 seed | **No** — restored to original parents `(a2b3, a3f410)` |
+| **`g9h0i1j2k3l4`** | **Empty merge** of `(f2a3, d2e3)` | **New** — single head |
 
-## Proposed reconciliation (smallest, preserves revision IDs)
+### Why not re-parent `f2a3`?
 
-| Step | Action | Touches applied history? |
-|------|--------|---------------------------|
-| 1 | Add **`d2e3f4a5b6c7_ast_catalog_execution_batches.py`** unchanged (blob `6b3ec8350c6e5868d55293905a4325e32c21b42d`, parent `a3f410b5c6d7`) | **No** on live (already at `d2e3`) |
-| 2 | **Edit** `f2a3b4c5d6e7` merge parents → `(a2b3c4d5e6f7, d2e3f4a5b6c7)` instead of `(a2b3, a3f410)` | **Justified graph surgery** — envs that already ran old `f2a3` from `a3f410` are **not** live plane; live never reached `f2a3` |
-| 3 | Keep single Alembic head **`f2a3b4c5d6e7`** | — |
-| 4 | Gate entrypoint: **`RUN_MIGRATIONS=1`** required to run Alembic (default **skip**) | Prevents accidental schema apply on container recreate during recovery |
+| Approach | CI / fresh DB | Env already at **`f2a3`** | Live at **`d2e3`** | History honesty |
+|----------|---------------|---------------------------|---------------------|-----------------|
+| Re-parent `f2a3` → `(a2b3, d2e3)` | Works | **Invalidates applied merge metadata** | Works | **Rewrites published revision meaning** |
+| **Additive merge `g9h0…`** | Works | **`upgrade head` → applies `d2e3` + merge** | **`upgrade head` → applies `f2a3` + merge** | **Preserves `f2a3` and `d2e3` bodies** |
 
-**Live forward path after merge + authorized deploy:**
+**Preferred:** additive merge **`g9h0i1j2k3l4`**.
 
-```text
-current d2e3  →  alembic upgrade head  →  applies f2a3 only
-(creates hero_design_* + R0 seed if absent)
-```
+## Hero R0 packaging (production-correct)
 
-**Fresh disposable DB path:**
+| Layer | Mechanism |
+|-------|-----------|
+| Source of truth | `app/data/seeds/hero_design_r0.json` + sidecar `.sha256` (`1d4e7aa46f2d6f3aa04578be67af18bbb9672e337ef1b1ad8eeaa16acbdae674`) |
+| Backend deploy tree | Tracked under `app/` — **included** when `frontend/` is excluded |
+| Staging API image | `deploy/staging/Dockerfile.staging` copies seed → `/app/frontend/Storefront/public/hero-design.json` for **`f2a3` path** |
+| Dev API image | Root `Dockerfile` — same COPY |
+| Tests | `test_backend_deploy_tree_excludes_frontend_but_includes_seed`, `test_staging_dockerfile_injects_hero_pack_for_f2a3_path` |
 
-```text
-… → a3f410 → d2e3 → (parallel a2b3 branch) → f2a3 merge
-```
+**Not assumed:** monorepo `COPY . .` alone on live backend tree.
 
-## Hero design asset packaging
+## `RUN_MIGRATIONS` boundaries
 
-| Check | Result |
-|-------|--------|
-| Migration reads pack | `frontend/Storefront/public/hero-design.json` |
-| Expected R0 SHA | `1d4e7aa46f2d6f3aa04578be67af18bbb9672e337ef1b1ad8eeaa16acbdae674` |
-| Root `Dockerfile` | `COPY . .` — pack **included** (not in `.dockerignore`) |
-| Duplicate seed guard | `f2a3` upgrade returns early if `hero_design_published.id=1` exists |
+| Mode | `RUN_MIGRATIONS` | Alembic on container start | Drift risk |
+|------|------------------|----------------------------|------------|
+| **Recovery (current live)** | unset / `0` | **Skipped** | Pending `f2a3` + merge — **intentional** until owner window |
+| Normal ops (post-GO) | **`1` in compose env** | **`upgrade head`** | Fail-closed on boot if migrations pending |
+| Authorized one-shot | `docker compose exec app alembic upgrade head` | N/A | Owner-operated; still requires backup |
 
-**Blocker:** If live pack on disk diverges from `EXPECTED_R0_SHA`, **`f2a3` upgrade will fail** until pack is aligned or owner approves a forward migration with a new expected SHA.
+**Hero seed guard:** `f2a3` checks `hero_design_published id=1` before INSERT only — **`op.create_table` is not idempotent**; downgrade/upgrade can fail if tables exist. Documented in tests.
 
-## Merge ≠ automatic schema change
+## GO / NO-GO gates
 
-| Event | Applies DDL? |
-|-------|------------|
-| Git merge of this PR | **No** |
-| GitHub Actions CI `alembic upgrade head` | **Yes, on CI Postgres only** |
-| VPS container start (recovery override) | **No** (Alembic skipped) |
-| VPS container start after **`RUN_MIGRATIONS=1`** | **Yes** — owner must authorize window + backup |
+### NO-GO (current)
 
-Do **not** merge and deploy in one step without backup + scratch rehearsal.
+- [ ] Owner accepts **`HOLD_NO_MERGE`** until disposable restore rehearsal passes
+- [ ] Live backup restore rehearsal **not executed** in agent workspace (see `DISPOSABLE_REHEARSAL_RESULT.json`)
+- [ ] PR #552 / AST tooling alignment unresolved (B1)
 
-## Automated evidence (draft PR)
+### GO (all required)
 
-| Test | Proves |
-|------|--------|
-| `test_alembic_sev1_reconciliation.py::test_d2e3_migration_file_matches_pr552_blob` | Byte-identical AST migration to PR #552 |
-| `test_alembic_sev1_reconciliation.py::test_alembic_single_head_and_production_reconciliation_graph` | Single head `f2a3`, `d2e3` parent `a3f410`, hero merge on `d2e3` |
-| `test_alembic_sev1_reconciliation.py::test_hero_design_pack_present_for_f2a3_seed` | Pack file + SHA for Docker/migration |
-| `test_alembic_sev1_reconciliation.py::test_ast_revision_equivalent_upgrade_to_head` | Disposable PG: `a3f410` → `d2e3` → `head` |
-| `test_knowledge_unit_dimensions_prompt150.py` (updated) | Graph regression |
-| `test_brand_logo_url_migration_integration.py` | Prior u6/a3f410 → head path still valid |
+1. **Merge PR #564** (after owner sign-off only — **not authorized now**).
+2. **Backup** live DB + attestation (`docs/OPERATIONS.md` HC-08).
+3. Run `scripts/ops/alembic_sev1_disposable_rehearsal.sh` on **isolated** Postgres with recent backup:
+   - `alembic_before` = `d2e3f4a5b6c7`
+   - AST row counts preserved
+   - `products` count unchanged
+   - `alembic_after` = `g9h0i1j2k3l4`
+   - `hero_design_*` = 3 tables; R0 SHA verified
+   - `a2b3` lifecycle objects present (manual `\d` / catalog check on rehearsal DB)
+4. **Deploy** new API image (staging Dockerfile includes hero seed COPY).
+5. Set **`RUN_MIGRATIONS=1`** for **one** maintenance recreate **or** run manual `alembic upgrade head` once.
+6. Smoke: `/ready`, `/api/v1/storefront/hero-design`, AST apply gates unchanged.
+7. Restore recovery policy: either keep `RUN_MIGRATIONS=0` until verified, then enable permanently.
 
-Run locally:
+## Recovery procedure (validated in isolation only)
 
-```bash
-pytest tests/test_alembic_sev1_reconciliation.py -q
-USE_POSTGRES_TESTS=1 POSTGRES_SERVER=127.0.0.1 POSTGRES_PORT=5435 \
-  POSTGRES_USER=… POSTGRES_PASSWORD=… pytest tests/test_alembic_sev1_reconciliation.py -q
-```
+1. Keep live API on **entrypoint override** (no Alembic) — **do not change during HOLD**.
+2. After GO merge + image: **rehearse first** on disposable DB (script above).
+3. Production window: backup → `alembic upgrade head` → verify head `g9h0…` → smoke → remove skip override **only if** `RUN_MIGRATIONS=1` policy approved.
 
-## Owner GO checklist (not authorized by this document)
+## Source / image identities
 
-1. Read-only live: `alembic current`; confirm `d2e3`; `\dt hero_design*` absent; AST table row count baseline.
-2. Fresh backup + attestation (`docs/OPERATIONS.md`).
-3. Restore backup to **disposable** DB → run **`alembic upgrade head`** with draft code → expect **`f2a3`**, Hero tables, AST preserved.
-4. Set compose env **`RUN_MIGRATIONS=1`** only for maintenance window OR run **`docker compose exec app alembic upgrade head`** once manually, then keep recovery skip until verified.
-5. Smoke: `GET /api/v1/storefront/hero-design`, `GET /ready`, AST catalog apply gates unchanged.
-6. Re-enable normal entrypoint policy only after sign-off.
+| Artifact | Identity |
+|----------|----------|
+| Reconciliation commit | PR #564 HEAD (post-revision push) |
+| `d2e3` file | git blob `6b3ec8350c6e5868d55293905a4325e32c21b42d` |
+| Hero seed | SHA256 `1d4e7aa46f2d6f3aa04578be67af18bbb9672e337ef1b1ad8eeaa16acbdae674` |
+| Alembic head (post-merge) | **`g9h0i1j2k3l4`** |
+| Staging image build | `deploy/staging/Dockerfile.staging` from `/opt/karzar/Karzar` backend tree |
 
 ## Remaining blockers
 
 | ID | Blocker |
 |----|---------|
-| B1 | **PR #552** still open — reconcile overlap (close or merge strategy) so AST Python tooling and migration stay aligned |
-| B2 | **Edited `f2a3` revision** — owner must accept merge-parent change (documented above) |
-| B3 | **Live `a2b3` lifecycle DDL** not re-attested on VPS — `f2a3` merge requires **`a2b3` + `d2e3`** applied; verify before upgrade |
-| B4 | **`RUN_MIGRATIONS` default** — compose/staging env must be updated when exiting recovery or boots will skip migrations |
-| B5 | **Scratch restore rehearsal on clone of live backup** — mandatory HC‑08 gate; not executed in this draft |
+| B1 | PR #552 overlap / AST program alignment |
+| B2 | **Mandatory backup restore rehearsal** not completed (operator) |
+| B3 | Live **`a2b3`** lifecycle schema attestation on rehearsal clone |
+| B4 | Compose policy for `RUN_MIGRATIONS` after recovery |
+| B5 | Owner explicit **GO** on additive merge + Dockerfile seed COPY |
 
-## Explicit non-actions (this task)
+## Explicit non-actions
 
-- No production migration, stamp, deploy, container recreate, or schema mutation.
-- No merge of draft PR.
-- No modification of **`d2e3`** file content (blob preserved).
+No production migration, stamp, deploy, container recreate, merge, or live DB mutation performed in this revision.

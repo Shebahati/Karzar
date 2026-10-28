@@ -19,6 +19,7 @@ unclassified_allow:
   - "audit/ci-acceleration-2026-10-14/**"
   - "audit/hero-image-quality-20261019/**"
   - "audit/owner-migration-reconciliation-20261019/**"
+  - "audit/alembic-sev1-reconciliation-20261028/**"
   - "audit/taxonomy-phase1b-baseline-2026-10-15/preserved-evidence/**"
 
 documents:
@@ -2651,6 +2652,16 @@ documents:
     branch: audit/catalog-258-insize-final-commercial-source
     notes: >
       Guarded APPLY plan for INSIZE commercial reconcile (#258). Not authorized.
+
+  - id: ALEMBIC-SEV1-OWNER-RELEASE-PLAN-20261028
+    path: audit/alembic-sev1-reconciliation-20261028/OWNER_RELEASE_PLAN.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    branch: draft/alembic-sev1-reconciliation
+    notes: >
+      SEV1 Alembic live d2e3 vs main f2a3 reconciliation. HOLD — no merge/deploy authorized.
 
   - id: INSIZE-COMMERCIAL-ROLLBACK-PLAN-258-20261013
     path: audit/insize-commercial-reconcile-258-2026-10-13/INSIZE_COMMERCIAL_ROLLBACK_PLAN.md
