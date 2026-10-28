@@ -65,6 +65,10 @@ def fetch_system_identifier(target: PgTarget) -> str:
     return _psql(target, "postgres", "SELECT system_identifier::text FROM pg_control_system();")
 
 
+def fetch_data_directory(target: PgTarget) -> str:
+    return _psql(target, "postgres", "SHOW data_directory;")
+
+
 def assert_rehearsal_target_isolated(target: PgTarget) -> dict[str, str]:
     """Verify target is a dedicated disposable instance, not the live cluster."""
     if os.environ.get("REHEARSAL_DEDICATED_PG", "").strip() != "1":
@@ -73,6 +77,14 @@ def assert_rehearsal_target_isolated(target: PgTarget) -> dict[str, str]:
     attested = os.environ.get("REHEARSAL_ATTESTED_SYSTEM_IDENTIFIER", "").strip()
     if not attested:
         raise RehearsalIsolationError("missing_REHEARSAL_ATTESTED_SYSTEM_IDENTIFIER")
+
+    attested_data_dir = os.environ.get("REHEARSAL_ATTESTED_DATA_DIRECTORY", "").strip()
+    if not attested_data_dir:
+        raise RehearsalIsolationError("missing_REHEARSAL_ATTESTED_DATA_DIRECTORY")
+
+    attested_instance = os.environ.get("REHEARSAL_ATTESTED_INSTANCE_ID", "").strip()
+    if not attested_instance:
+        raise RehearsalIsolationError("missing_REHEARSAL_ATTESTED_INSTANCE_ID")
 
     if attested == LIVE_PG_SYSTEM_IDENTIFIER:
         raise RehearsalIsolationError("attested_identifier_is_live_plane")
@@ -108,9 +120,18 @@ def assert_rehearsal_target_isolated(target: PgTarget) -> dict[str, str]:
     if live_db_exists == "1" and system_id == LIVE_PG_SYSTEM_IDENTIFIER:
         raise RehearsalIsolationError("live_database_name_on_live_cluster")
 
+    data_directory = fetch_data_directory(target)
+    if data_directory.rstrip("/") != attested_data_dir.rstrip("/"):
+        raise RehearsalIsolationError(
+            f"attested_data_directory_mismatch:attested={attested_data_dir}:actual={data_directory}",
+        )
+
     return {
         "system_identifier": system_id,
         "attested_system_identifier": attested,
+        "attested_instance_id": attested_instance,
+        "data_directory": data_directory,
+        "attested_data_directory": attested_data_dir,
         "host": target.host,
         "port": target.port,
     }

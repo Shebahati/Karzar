@@ -126,6 +126,37 @@ def test_entrypoint_recovery_skips_migrations_even_when_run_migrations_set():
     assert 'RUN_MIGRATIONS ignored' in text or "RUN_MIGRATIONS ignored" in text
 
 
+def test_pr552_overlap_only_one_d2e3_revision_file_in_repo():
+    paths = list((REPO_ROOT / "alembic" / "versions").glob("d2e3f4a5b6c7*.py"))
+    assert paths == [REPO_ROOT / "alembic" / "versions" / "d2e3f4a5b6c7_ast_catalog_execution_batches.py"]
+
+
+def test_staging_docker_proof_uses_offline_entrypoint_and_no_network():
+    text = (REPO_ROOT / "scripts/ops/staging_backend_docker_proof.sh").read_text(encoding="utf-8")
+    assert "--entrypoint python3" in text
+    assert "--network none" in text
+    assert "/var/run/docker.sock" in text
+
+
+def test_rehearsal_isolation_requires_attested_data_directory():
+    env = os.environ.copy()
+    env["REHEARSAL_DEDICATED_PG"] = "1"
+    env["REHEARSAL_ATTESTED_SYSTEM_IDENTIFIER"] = "9999999999999999999"
+    env["TARGET_PGHOST"] = "127.0.0.1"
+    env["TARGET_PGPORT"] = "1"
+    env["TARGET_PGUSER"] = "postgres"
+    env["TARGET_PGPASSWORD"] = "x"
+    proc = subprocess.run(
+        ["python3", str(REPO_ROOT / "scripts/ops/alembic_sev1_isolation.py")],
+        env=env,
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 2
+    assert "missing_REHEARSAL_ATTESTED_DATA_DIRECTORY" in proc.stderr
+
+
 def test_rehearsal_isolation_rejects_live_attested_identifier():
     env = os.environ.copy()
     env["REHEARSAL_DEDICATED_PG"] = "1"
@@ -150,8 +181,10 @@ def test_disposable_rehearsal_script_uses_isolation_and_verify():
     text = script.read_text(encoding="utf-8")
     assert "alembic_sev1_isolation.py" in text
     assert "alembic_sev1_rehearsal_verify.py" in text
+    assert "alembic_sev1_rehearsal_evidence.py" in text
     assert "DISPOSABLE_REHEARSAL_FAILED" in text
-    assert "REHEARSAL_ATTESTED_SYSTEM_IDENTIFIER" in text
+    assert "REHEARSAL_ATTESTED_DATA_DIRECTORY" in text
+    assert "REHEARSAL_ATTESTED_INSTANCE_ID" in text
 
 
 def _docker_daemon_available() -> bool:

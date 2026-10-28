@@ -183,6 +183,7 @@ def main() -> int:
     except (RehearsalVerifyError, json.JSONDecodeError, KeyError, OSError) as exc:
         payload = {
             "status": "DISPOSABLE_REHEARSAL_FAILED",
+            "stage": "verify",
             "error": str(exc),
         }
         evidence = os.environ.get("REHEARSAL_EVIDENCE_PATH")

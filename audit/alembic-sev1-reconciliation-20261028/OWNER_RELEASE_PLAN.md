@@ -1,6 +1,6 @@
 # SEV1 Alembic reconciliation — owner release plan (revised draft)
 
-**Status:** `HOLD_NO_MERGE` → agent deliverable: **`SEV1_RECONCILIATION_FINAL_REVIEW_READY`** (pending owner sign-off + operator backup rehearsal)  
+**Status:** `HOLD_NO_MERGE` → agent deliverable: **`SEV1_FINAL_CORRECTIONS_READY_FOR_OWNER_REVIEW`**  
 **PR:** [#564](https://github.com/Shebahati/Karzar/pull/564) (draft)  
 **Attested `origin/main`:** `d0db312cd0db8bd320d54e53c32119a1e733c972`
 
@@ -59,7 +59,7 @@
 
 | Gate | Mechanism |
 |------|-----------|
-| Isolation | `scripts/ops/alembic_sev1_isolation.py` — attested `REHEARSAL_ATTESTED_SYSTEM_IDENTIFIER` must match target and **≠** live `7664189378775347234` |
+| Isolation | `alembic_sev1_isolation.py` — attested **`system_identifier`**, **`SHOW data_directory`**, and **`REHEARSAL_ATTESTED_INSTANCE_ID`** must match disposable instance; **≠** live `7664189378775347234` |
 | Orchestration | `scripts/ops/alembic_sev1_disposable_rehearsal.sh` — creates `karzar_sev1_reh_*` only; **never** `karzar_staging` on live cluster |
 | Correctness | `scripts/ops/alembic_sev1_rehearsal_verify.py` — source `d2e3`, head `g9h0`, AST/products preserved, `a2b3` lifecycle, 3 hero tables, R0 SHA, DB readiness |
 | Evidence | `audit/.../DISPOSABLE_REHEARSAL_RESULT.json` — `COMPLETED` or `FAILED` (Alembic exit alone is insufficient) |
@@ -74,35 +74,44 @@
 | CI/local | Context + Dockerfile static tests; full image build gated on `KARZAR_STAGING_DOCKER_PROOF=1` |
 
 
+## PR #552 overlap (duplicate revision prevention)
+
+| Topic | Resolution |
+|-------|------------|
+| AST migration body | PR #564 carries **`d2e3f4a5b6c7`** with git blob **`6b3ec8350c6e5868d55293905a4325e32c21b42d`** — same artifact PR #552 intended |
+| Graph | PR #564 adds **`g9h0i1j2k3l4`** merge only; **do not merge PR #552** if it also introduces a conflicting `d2e3` revision file or alternate parent |
+| Operator action | Close or retarget PR #552 as **superseded by #564** after blob equality review; never apply two different Alembic files for the same revision id |
+
 ## GO / NO-GO gates
 
 ### NO-GO (current)
 
-- [ ] Owner accepts **`HOLD_NO_MERGE`** until disposable restore rehearsal passes
-- [ ] Live backup restore rehearsal **not executed** in agent workspace (see `DISPOSABLE_REHEARSAL_RESULT.json`)
-- [ ] PR #552 / AST tooling alignment unresolved (B1)
+- [ ] Owner **`HOLD_NO_MERGE`** until disposable restore rehearsal **evidence reviewed**
+- [ ] `DISPOSABLE_REHEARSAL_RESULT.json` ≠ **`DISPOSABLE_REHEARSAL_COMPLETED`**
+- [ ] PR #552 overlap not explicitly closed/superseded (B1)
 
-### GO (all required)
+### GO (strict order — **rehearse before merge authorization**)
 
-1. **Merge PR #564** (after owner sign-off only — **not authorized now**).
-2. **Backup** live DB + attestation (`docs/OPERATIONS.md` HC-08).
-3. Run `scripts/ops/alembic_sev1_disposable_rehearsal.sh` on **isolated** Postgres with recent backup:
+1. **Backup** live DB + attestation (`docs/OPERATIONS.md` HC-08).
+2. Run `scripts/ops/alembic_sev1_disposable_rehearsal.sh` on **isolated disposable Postgres** (attested `system_identifier`, **`SHOW data_directory`**, `REHEARSAL_ATTESTED_INSTANCE_ID`) with recent backup:
    - `alembic_before` = `d2e3f4a5b6c7`
-   - AST row counts preserved
-   - `products` count unchanged
+   - AST row counts preserved; `products` count unchanged
    - `alembic_after` = `g9h0i1j2k3l4`
-   - `hero_design_*` = 3 tables; R0 SHA verified
-   - `a2b3` lifecycle objects present (manual `\d` / catalog check on rehearsal DB)
-4. **Deploy** new API image (staging Dockerfile includes hero seed COPY).
-5. Set **`RUN_MIGRATIONS=1`** for **one** maintenance recreate **or** run manual `alembic upgrade head` once.
-6. Smoke: `/ready`, `/api/v1/storefront/hero-design`, AST apply gates unchanged.
-7. Restore recovery policy: either keep `RUN_MIGRATIONS=0` until verified, then enable permanently.
+   - `hero_design_*` = 3 tables; R0 SHA verified; `a2b3` lifecycle objects present
+3. Owner reviews **`DISPOSABLE_REHEARSAL_RESULT.json`** (+ optional `STAGING_BACKEND_DOCKER_PROOF.json` from VPS).
+4. **Owner merge authorization** for PR #564 only after steps 1–3 pass.
+5. **Deploy** new API image (after merge); production stays **`KARZAR_MIGRATION_MODE=recovery`** until authorized maintenance window.
+6. Authorized maintenance: `KARZAR_MIGRATION_MODE=authorized-upgrade`, `RUN_MIGRATIONS=1`, `KARZAR_EXPECTED_ALEMBIC_HEAD=g9h0i1j2k3l4` — one window only.
+7. Post-upgrade steady state: **`normal`** mode with mandatory expected head (fail-closed on drift).
+8. Smoke: `/ready`, `/api/v1/storefront/hero-design`, AST apply gates unchanged.
+
+**Forbidden:** merge PR #564 first and rehearse afterward.
 
 ## Recovery procedure (validated in isolation only)
 
-1. Keep live API on **entrypoint override** (no Alembic) — **do not change during HOLD**.
-2. After GO merge + image: **rehearse first** on disposable DB (script above).
-3. Production window: backup → `alembic upgrade head` → verify head `g9h0…` → smoke → remove skip override **only if** `RUN_MIGRATIONS=1` policy approved.
+1. Keep live API on **recovery entrypoint** — **do not change during HOLD**.
+2. Complete disposable rehearsal **before** any merge/deploy authorization.
+3. Production window (post-GO): backup → authorized-upgrade → verify head `g9h0…` → smoke → switch to **`normal`** with expected head.
 
 ## Source / image identities
 
