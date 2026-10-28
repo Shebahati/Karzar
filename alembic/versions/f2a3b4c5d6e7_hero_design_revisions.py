@@ -1,7 +1,10 @@
 """Hero design revision tables and R0 seed from Storefront pack.
 
 Revision ID: f2a3b4c5d6e7
-Revises: a2b3c4d5e6f7, a3f410b5c6d7 (merge)
+Revises: a2b3c4d5e6f7, d2e3f4a5b6c7 (merge — AST journal line + lifecycle branch)
+
+Graph note (SEV1 reconciliation): production live plane reached `d2e3f4a5b6c7`
+(AST table) before this merge; parent `a3f410b5c6d7` remains in history via `d2e3`.
 """
 
 from __future__ import annotations
@@ -17,7 +20,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "f2a3b4c5d6e7"
-down_revision: str | tuple[str, str] = ("a2b3c4d5e6f7", "a3f410b5c6d7")
+down_revision: str | tuple[str, str] = ("a2b3c4d5e6f7", "d2e3f4a5b6c7")
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

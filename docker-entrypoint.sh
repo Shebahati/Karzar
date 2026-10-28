@@ -1,8 +1,14 @@
 #!/bin/sh
 set -e
 
-echo "Applying database migrations (alembic upgrade head)..."
-alembic upgrade head
+# Fail-closed: live recovery may override entrypoint to skip migrations.
+# Authorize schema apply only when RUN_MIGRATIONS=1 (owner release window).
+if [ "${RUN_MIGRATIONS:-0}" = "1" ]; then
+  echo "Applying database migrations (alembic upgrade head)..."
+  alembic upgrade head
+else
+  echo "Skipping alembic (set RUN_MIGRATIONS=1 to apply pending revisions)."
+fi
 
 APP_SERVER="${APP_SERVER:-uvicorn}"
 echo "Starting API server with ${APP_SERVER}..."
