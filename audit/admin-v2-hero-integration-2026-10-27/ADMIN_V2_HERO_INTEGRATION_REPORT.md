@@ -55,7 +55,25 @@ python3 aods/tools/aods_validate.py --gate registry --gate links --gate naming -
 | Storefront Hero API-read | no dedicated enable flag in config; publish path remains gated by `HERO_STUDIO_API_PUBLISH` |
 | Next.js (Storefront + Admin) | **16.4.3** |
 
-## CI findings (pre-remediation, `caa0bf1b`)
+## CI after remediation push (`dbf0fc2d`)
+
+| Check | Run | Result |
+|-------|-----|--------|
+| AODS fast gates | `40526704826` | **pass** |
+| Backend lint | same | **pass** |
+| Backend test + coverage | job `122268337232` | **fail (canceled)** — 25m job timeout; not registry-related |
+| Frontend (storefront, admin, e2e) | `40526704384` | **pass** |
+| Workflow lint / scope gate | `40526704294`, `40526704309` | **pass** |
+
+## Remaining verification
+
+- Backend CI **test** job on `dbf0fc2d`: canceled at workflow timeout while pytest still running — re-run or investigate stall (no merge authorized here).
+
+## BBP concurrency hang remediation (2026-10-28)
+
+- **Root cause:** apply holds `brands` `FOR UPDATE` while race harness waited on competitor insert that needs FK `KEY SHARE` on the same row → deadlock before `test_concurrent_product_insert_*`.
+- **Fix:** Test A (post-confirm insert drift) + Test B (insert serialized after apply); bounded waits in `bbp_apply_race_harness.py`. Production `FOR UPDATE` unchanged.
+- **Evidence:** `PR563_BBP_CONCURRENCY_HANG_REMEDIATION.md` (AODS registered).
 
 ## Restrictions
 

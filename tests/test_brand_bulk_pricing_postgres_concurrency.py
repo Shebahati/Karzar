@@ -33,7 +33,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
-from tests.bbp_apply_race_harness import install_apply_cohort_snapshot_hook, run_apply_with_race
+from tests.bbp_apply_race_harness import (
+    ApplyRaceCoordinator,
+    install_apply_cohort_snapshot_hook,
+    run_apply_with_race,
+)
 from tests.brand_bulk_pricing_disposable_db import (
     assert_disposable_database_name,
     disposable_bbp_database,
@@ -496,17 +500,18 @@ async def _async_test_concurrent_base_price_update_during_apply_is_drift(
 def test_concurrent_product_insert_during_apply_fingerprint_drift(
     disposable_bbp_db: str, monkeypatch
 ):
-    asyncio.run(
-        _async_test_concurrent_product_insert_during_apply_fingerprint_drift(
-            disposable_bbp_db, monkeypatch
-        )
-    )
+    """Legacy matrix entry — delegates to post-confirm fingerprint drift (Test A)."""
+    asyncio.run(_async_test_post_confirm_product_insert_fingerprint_drift_409(disposable_bbp_db))
 
 
-async def _async_test_concurrent_product_insert_during_apply_fingerprint_drift(
+def test_post_confirm_product_insert_fingerprint_drift_409(disposable_bbp_db: str):
+    asyncio.run(_async_test_post_confirm_product_insert_fingerprint_drift_409(disposable_bbp_db))
+
+
+async def _async_test_post_confirm_product_insert_fingerprint_drift_409(
     disposable_bbp_db: str,
-    monkeypatch,
 ) -> None:
+    """Test A — insert after confirm, before apply locks: genuine catalog fingerprint drift."""
     engine, maker, ctx = await _prepare_db(
         disposable_bbp_db,
         product_specs=[("BBP-INS", "100", None)],
@@ -516,14 +521,87 @@ async def _async_test_concurrent_product_insert_during_apply_fingerprint_drift(
             actor = await _load_actor(session, ctx.admin_id)
             operation_id = await confirm_operation(session, brand_id=ctx.brand_id, actor=actor)
 
-        async def _competitor(_coord) -> None:
+        async with maker() as session:
+            suffix = uuid.uuid4().hex[:6]
+            session.add(
+                Product(
+                    sku=f"BBP-NEW-{suffix}",
+                    slug=f"bbp-new-{suffix}",
+                    name="Inserted after confirm",
+                    category_id=ctx.category_id,
+                    brand_id=ctx.brand_id,
+                    base_price=Decimal("50"),
+                    is_available=True,
+                    is_active=True,
+                    stock_unit=StockUnitEnum.PIECE,
+                    specifications=get_default_specifications(),
+                )
+            )
+            await session.commit()
+
+        async with maker() as session:
+            actor = await _load_actor(session, ctx.admin_id)
+            with pytest.raises(HTTPException) as exc_info:
+                await apply_operation(
+                    session,
+                    operation_id,
+                    actor=actor,
+                    idempotency_key="drift-insert-post-confirm",
+                )
+            assert exc_info.value.status_code == 409
+
+        async with maker() as session:
+            prices = await _product_prices(session, ctx.product_ids)
+        assert prices[ctx.product_ids[0]][0] == decimal_to_api_string(Decimal("100.00"))
+    finally:
+        await engine.dispose()
+
+
+def test_concurrent_product_insert_blocked_until_apply_completes(
+    disposable_bbp_db: str, monkeypatch
+):
+    asyncio.run(
+        _async_test_concurrent_product_insert_blocked_until_apply_completes(
+            disposable_bbp_db, monkeypatch
+        )
+    )
+
+
+async def _async_test_concurrent_product_insert_blocked_until_apply_completes(
+    disposable_bbp_db: str,
+    monkeypatch,
+) -> None:
+    """Test B — FK insert blocks on brand FOR UPDATE; apply must not wait on competitor commit."""
+    engine, maker, ctx = await _prepare_db(
+        disposable_bbp_db,
+        product_specs=[("BBP-INS", "100", None)],
+    )
+    install_apply_cohort_snapshot_hook(monkeypatch)
+    inserted_sku = f"BBP-NEW-{uuid.uuid4().hex[:6]}"
+    try:
+        async with maker() as session:
+            actor = await _load_actor(session, ctx.admin_id)
+            operation_id = await confirm_operation(session, brand_id=ctx.brand_id, actor=actor)
+
+        coord = ApplyRaceCoordinator(wait_for_competitor_before_cohort_return=False)
+
+        async def _apply_coro():
             async with maker() as session:
-                suffix = uuid.uuid4().hex[:6]
+                actor = await _load_actor(session, ctx.admin_id)
+                return await apply_operation(
+                    session,
+                    operation_id,
+                    actor=actor,
+                    idempotency_key="insert-serialized",
+                )
+
+        async def _competitor(_coord: ApplyRaceCoordinator) -> None:
+            async with maker() as session:
                 session.add(
                     Product(
-                        sku=f"BBP-NEW-{suffix}",
-                        slug=f"bbp-new-{suffix}",
-                        name="Inserted during apply",
+                        sku=inserted_sku,
+                        slug=inserted_sku.lower(),
+                        name="Inserted during apply lock",
                         category_id=ctx.category_id,
                         brand_id=ctx.brand_id,
                         base_price=Decimal("50"),
@@ -535,21 +613,20 @@ async def _async_test_concurrent_product_insert_during_apply_fingerprint_drift(
                 )
                 await session.commit()
 
-        drift_exc, coord = await _apply_expect_conflict_during_race(
-            maker,
-            ctx,
-            operation_id,
-            "drift-insert",
-            monkeypatch,
-            _competitor,
+        apply_result, race = await run_apply_with_race(
+            _apply_coro(), _competitor, coordinator=coord
         )
-        assert coord.snapshot_product_count == 1
-        assert drift_exc is not None
-        assert drift_exc.status_code == 409
+        assert race.snapshot_product_count == 1
+        assert race.competitor_committed_after_snapshot
+        assert apply_result.status == "applied"
 
         async with maker() as session:
             prices = await _product_prices(session, ctx.product_ids)
-        assert prices[ctx.product_ids[0]][0] == decimal_to_api_string(Decimal("100.00"))
+            assert prices[ctx.product_ids[0]][0] == decimal_to_api_string(Decimal("110.00"))
+            extra = (
+                await session.execute(select(Product).where(Product.sku == inserted_sku))
+            ).scalar_one_or_none()
+            assert extra is not None
     finally:
         await engine.dispose()
 
@@ -783,6 +860,12 @@ TEST_MATRIX = {
         "test_concurrent_base_price_update_during_apply_is_drift"
     ),
     "product_insert_fingerprint_drift_409": (
+        "test_post_confirm_product_insert_fingerprint_drift_409"
+    ),
+    "product_insert_serialized_during_apply_lock": (
+        "test_concurrent_product_insert_blocked_until_apply_completes"
+    ),
+    "product_insert_fingerprint_drift_409_legacy_name": (
         "test_concurrent_product_insert_during_apply_fingerprint_drift"
     ),
     "brand_id_change_during_apply_409": ("test_concurrent_brand_id_change_during_apply_conflict"),

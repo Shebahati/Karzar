@@ -2688,3 +2688,14 @@ documents:
     notes: >
       Admin V2 + Hero Studio combined integration evidence for Draft PR #563
       (Alembic merge h8i9j0k1l2m3, CI remediation, migration rehearsal).
+
+  - id: PR563-BBP-CONCURRENCY-HANG-REMEDIATION-20261028
+    path: audit/admin-v2-hero-integration-2026-10-27/PR563_BBP_CONCURRENCY_HANG_REMEDIATION.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    branch: chore/admin-v2-hero-integration-verify
+    notes: >
+      PR563 Backend CI hang root cause (brand FOR UPDATE vs FK insert) and
+      test-harness remediation; preserves production locking semantics.
