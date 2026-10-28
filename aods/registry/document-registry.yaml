@@ -2700,8 +2700,8 @@ documents:
       PR563 Backend CI hang root cause (brand FOR UPDATE vs FK insert) and
       test-harness remediation; preserves production locking semantics.
 
-  - id: PR563-FINAL-CI-BLOCKER-REMEDIATION-20261028
-    path: audit/admin-v2-hero-integration-2026-10-27/PR563_FINAL_CI_BLOCKER_REMEDIATION.md
+  - id: PR563-CI-BLOCKER-REMEDIATION-20261028
+    path: audit/admin-v2-hero-integration-2026-10-27/PR563_CI_BLOCKER_REMEDIATION.md
     class: EVIDENCE
     rank: 6
     status: current

@@ -83,7 +83,7 @@ python3 aods/tools/aods_validate.py --gate registry --gate links --gate naming -
 | `test_inferred_live_rejects_mock_payment` | Backend `40657141691` | Clear inherited `KARZAR_DATA_PLANE` in inferred-live Settings tests |
 | Hero E2E 390×844 margin 0px | Frontend `40657141678` | Scope hero by slide heading; hide parked strip copy; poll stable inset |
 
-See `PR563_FINAL_CI_BLOCKER_REMEDIATION.md` (AODS registered).
+See `PR563_CI_BLOCKER_REMEDIATION.md` (AODS registered).
 
 ## Restrictions
 

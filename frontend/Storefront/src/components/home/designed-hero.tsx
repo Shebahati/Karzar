@@ -673,6 +673,7 @@ function HeroSheetStrip({
               className={
                 useCampaignLayout ? "absolute inset-0 z-[1]" : "absolute inset-0"
               }
+              data-testid="campaign-hero-strip-active"
             >
               <SlideCanvas
                 slide={current}
@@ -1142,6 +1143,7 @@ export function DesignedHero({
               <AnimatePresence initial={false} custom={direction} mode="sync">
                 <motion.div
                   key={slide.id}
+                  data-testid="campaign-hero-active-slide"
                   custom={direction}
                   variants={sheetVariants}
                   initial="enter"
@@ -1173,6 +1175,7 @@ export function DesignedHero({
           <AnimatePresence initial={false} custom={direction} mode="sync">
             <motion.div
               key={slide.id}
+              data-testid="campaign-hero-active-slide"
               custom={direction}
               variants={sheetVariants}
               initial="enter"
