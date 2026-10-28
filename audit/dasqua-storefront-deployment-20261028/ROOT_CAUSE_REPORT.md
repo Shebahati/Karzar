@@ -1,6 +1,6 @@
 # DASQUA Storefront deployment — root cause & recovery (2026-10-28)
 
-**Status:** `DASQUA_STOREFRONT_READY_FOR_OWNER_DEPLOY` (procedure + evidence; **no production swap performed**)
+**Status:** `DASQUA_SHOP_ONLY_DEPLOY_READY_FOR_OWNER_GO`
 
 ## Executive summary
 
@@ -71,7 +71,7 @@ Smoke URLs (production):
 1. Image id + OCI revision match above.
 2. Loopback `/` → 200 after swap.
 3. `verify-shop-dasqua-smoke.sh` → `DASQUA_SMOKE=PASS`.
-4. Public HTTPS check on `/catalog?brand=4&page=2` (owner browser or curl).
+4. `verify-shop-dasqua-render.sh` → `DASQUA_RENDER_ACCEPTANCE=PASS` (visible cards + placeholders on page 2).
 5. **`lathe_api` untouched** (no restart).
 
 **NO-GO:** any smoke fail → script rolls back to renamed previous container.
