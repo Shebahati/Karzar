@@ -13,7 +13,7 @@ async function assertDasquaPlpPage(
   pagePath: string,
   requirePlaceholders: boolean,
 ) {
-  await page.goto(pagePath, { waitUntil: "networkidle" });
+  await page.goto(pagePath, { waitUntil: "domcontentloaded" });
   const main = page.locator("main");
   const productLinks = main.locator('a[href*="/product/"]');
   await expect(productLinks.first()).toBeVisible();

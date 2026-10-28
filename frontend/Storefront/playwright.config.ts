@@ -7,6 +7,8 @@ export default defineConfig({
     "**/entity-http-status.spec.ts",
     "**/crawl-discovery.spec.ts",
     "**/sitemap-contract.spec.ts",
+    "**/dasqua-shop-deploy-acceptance.spec.ts",
+    "**/dasqua-brand-plp-smoke.spec.ts",
   ],
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
