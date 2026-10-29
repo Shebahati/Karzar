@@ -41,7 +41,10 @@ COPY --from=builder /usr/local/bin/ /usr/local/bin/
 RUN addgroup --system appuser && adduser --system --group appuser
 
 # Create app directories owned by the runtime user
-RUN mkdir -p /app/logs /app/data/uploads && chown -R appuser:appuser /app/logs /app/data/uploads
+RUN mkdir -p /app/logs /app/data/uploads /app/frontend/Storefront/public && chown -R appuser:appuser /app/logs /app/data/uploads
+
+# Backend-only live deploy tree excludes frontend/; bundle R0 hero pack for f2a3 migration.
+COPY app/data/seeds/hero_design_r0.json /app/frontend/Storefront/public/hero-design.json
 
 # Copy application code
 COPY --chown=appuser:appuser . .

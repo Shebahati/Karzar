@@ -1,8 +1,21 @@
 #!/bin/sh
 set -e
 
-echo "Applying database migrations (alembic upgrade head)..."
-alembic upgrade head
+APP_ROOT="$(cd "$(dirname "$0")" && pwd)"
+
+if [ -z "${KARZAR_MIGRATION_MODE+x}" ]; then
+  MIGRATION_MODE=recovery
+elif [ -z "$KARZAR_MIGRATION_MODE" ]; then
+  echo "FATAL: empty_KARZAR_MIGRATION_MODE" >&2
+  exit 1
+else
+  MIGRATION_MODE="$KARZAR_MIGRATION_MODE"
+fi
+
+python3 "${APP_ROOT}/scripts/ops/karzar_alembic_revision_inspect.py" migration-gate \
+  --mode "$MIGRATION_MODE" \
+  --expected "${KARZAR_EXPECTED_ALEMBIC_HEAD:-}" \
+  --run-migrations "${RUN_MIGRATIONS:-0}" || exit 1
 
 APP_SERVER="${APP_SERVER:-uvicorn}"
 echo "Starting API server with ${APP_SERVER}..."
