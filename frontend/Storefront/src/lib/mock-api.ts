@@ -36,7 +36,6 @@ import type { ContactValues } from "@/lib/validation";
 import { buildOrderTimeline } from "@/lib/order-timeline";
 import { ORDER_STATUS_LABELS } from "@/lib/constants";
 import type { CategoryBrief, ProductDetail, ProductListParams, ProductListResponse, ProductSummary } from "@/types/product";
-import { hasPublicProductImage } from "@/lib/product-image";
 import { productHasDiscount } from "@/types/product";
 import type {
   MeResponse,
@@ -57,27 +56,8 @@ import type {
 } from "@/types/payment";
 import type { SpecFilterOptions } from "@/types/spec-filter";
 
-function productHasListableImage(p: (typeof PRODUCTS)[number]): boolean {
-  return hasPublicProductImage({
-    id: p.id,
-    sku: p.sku,
-    slug: "fixture",
-    name: p.name,
-    thumbnail: p.thumbnail,
-    images: p.images,
-    base_price: p.base_price,
-    original_price: p.original_price,
-    discount_percent: p.discount_percent,
-    stock_status: "in_stock",
-    availability: p.availability,
-    is_original: p.is_original,
-    category: null,
-    brand: null,
-  });
-}
-
 function storefrontListable(p: (typeof PRODUCTS)[number]): boolean {
-  return p.is_active && productHasListableImage(p);
+  return p.is_active;
 }
 
 const flat: CategoryFlat[] = enrichCategories(CATEGORIES).map((c) => {

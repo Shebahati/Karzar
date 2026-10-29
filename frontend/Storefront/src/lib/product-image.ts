@@ -42,7 +42,7 @@ export function resolveProductCardImages(product: ProductSummary): string[] {
   return out;
 }
 
-/** Storefront lists should not render products without a real displayable image. */
+/** True when the product has a real displayable image URL (not a generic placeholder). */
 export function hasPublicProductImage(product: ProductSummary): boolean {
   return resolveProductCardImages(product).length > 0;
 }
