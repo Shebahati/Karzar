@@ -56,7 +56,7 @@ Expected outcomes (sanitized in `DISPOSABLE_REHEARSAL_RESULT.json`):
 
 ## Forbidden
 
-- Restore into `karzar_staging` on live cluster (`7664189378775347234`).
+- Restore into `karzar_staging` on the live production PostgreSQL cluster (production `system_identifier` attested only in the **private operator archive** — never paste into Git or tickets).
 - Catalog-staging, scratch, or Gate F databases/volumes.
 - Customer row payloads in logs, CI artifacts, or Git.
 - Treating synthetic success as backup restore proof.

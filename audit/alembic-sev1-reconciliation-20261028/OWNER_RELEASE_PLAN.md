@@ -1,8 +1,8 @@
 # SEV1 Alembic reconciliation — owner release plan (revised draft)
 
-**Status:** `OWNER_REVIEW` — real backup restore **completed** (sanitized evidence prepared); **merge/deploy not authorized**
+**Status:** `FINAL_OWNER_REVIEW_READY` — sanitized evidence **committed** on PR branch; **merge/deploy/production maintenance not authorized**
 **PR:** [#564](https://github.com/Shebahati/Karzar/pull/564) (draft)
-**PR #564 HEAD:** `55e3104ec2a9ed73d856daa8658d01f773525cb3`
+**PR #564 HEAD:** `9bd0fa2497e27e588d49bfe46696d8240ba6e88a`
 **Attested `origin/main`:** `322eae442a0640d8103b7fc966f13295bf0e3604` (PR #563 merge)
 
 ## Live attestation (unchanged — read-only preflight)
@@ -65,11 +65,11 @@ Single head after reconciliation merge **`j0k1l2m3n4o5`**.
 
 | Mode | `RUN_MIGRATIONS` | Alembic on container start | Drift visibility |
 |------|------------------|----------------------------|------------------|
-| **`recovery` (default; current live)** | ignored | **Skipped** | Pending migrations — intentional until owner window |
+| **`recovery` (default when env unset)** | ignored | **Skipped** | Pending migrations — intentional until owner window |
 | **`normal` (steady post-GO)** | must be `0` | **Skipped** | **Fail-closed boot** if `alembic current` ≠ `KARZAR_EXPECTED_ALEMBIC_HEAD` |
 | **`authorized-upgrade` (maintenance only)** | **`1` required** | **`upgrade head` + verify expected head** | Owner-operated; requires backup + disposable rehearsal first |
 
-**Invalid / missing mode:** fails safely (no silent upgrade). **Recovery does not auto-upgrade.** Stale API cannot pass **`normal`** readiness if schema is behind expected head.
+**Unset vs invalid:** Docker entrypoint uses `${KARZAR_MIGRATION_MODE:-recovery}` — **missing variable → recovery** (skip Alembic). **Explicit invalid/empty mode** → `unknown_KARZAR_MIGRATION_MODE` and **container exit 1** (tested in `tests/test_docker_entrypoint_migration_gate.py`). **Recovery does not auto-upgrade.**
 
 **Production policy:** do **not** enable auto-migrations on production (`recovery` or `normal` only). Never set `RUN_MIGRATIONS=1` on production compose without an explicit authorized maintenance window.
 
@@ -97,7 +97,42 @@ Single head after reconciliation merge **`j0k1l2m3n4o5`**.
 
 - HC-08 backup + offsite attestation before any **`authorized-upgrade`** on live.
 - Restore drill on **disposable** Postgres — **completed** (2026-10-28); sanitized public JSON prepared for Git.
-- Disk: live preflight reported **~89%** utilization — owner must confirm headroom before **production** restore/migration window.
+- Disk: owner attestation **~75% used / ~25 GB available** on VPS (2026-10-28) — confirm headroom before **production** restore/migration window (prior preflight cited ~89%).
+
+## Schema ↔ application compatibility (live at `d2e3`)
+
+Production DB remains at **`d2e3f4a5b6c7`**. PR #564 **code** includes Hero Studio routes and Admin V2 ORM surfaces that **require** migrations through **`f2a3`**, **`f6e5`/`h8i9`**, and final **`j0k1`**.
+
+| Surface | At schema `d2e3` | New API image + `recovery` (no migration) |
+|---------|------------------|-------------------------------------------|
+| Core catalog / checkout (pre-Hero paths) | Works | Generally OK if routes unchanged |
+| `/api/v1/storefront/hero-design` | **No `hero_design_*` tables** | **DB errors (500)** on query — not safe to expose |
+| Hero CMS publish/rollback | Tables absent | **500**; keep **`HERO_STUDIO_API_PUBLISH=false`** |
+| Admin V2 brand pricing (`brand_price_operations`) | **Absent** | **500** if admin V2 enabled |
+| Order `acquisition_*` columns | **Absent** | **500** on attribution-aware order paths |
+
+**Mandatory publish order (no compatibility proof → no new API on old schema):**
+
+1. **Pre-merge:** disposable rehearsal **done**; owner reviews public evidence (`9bd0fa24`).
+2. **Merge #564 only** (graph + gate + docs) — **no production deploy yet** unless explicitly scoped.
+3. **If** deploying backend before migration: stay on **pre–Hero/Admin-V2 API image** **OR** keep **`KARZAR_MIGRATION_MODE=recovery`** and **do not** enable Hero publish / Admin V2 / attribution-dependent admin flows.
+4. **Authorized maintenance window (required before Hero/Admin V2):** HC-08 backup + **offsite** attestation → `authorized-upgrade` to **`j0k1l2m3n4o5`** → verify fingerprints / smoke.
+5. Switch steady state to **`normal`** + `KARZAR_EXPECTED_ALEMBIC_HEAD=j0k1l2m3n4o5`.
+6. **Separate owner gates** for Hero publish, Admin V2 activation, AST pricing APPLY.
+
+**Forbidden:** deploy merged API expecting Hero/Admin V2 while DB remains at **`d2e3`** without proven graceful degradation.
+
+## Rollback / NO-GO (production)
+
+| Requirement | Why |
+|-------------|-----|
+| **Off-server backup** + integrity attestation before maintenance | HC-08; VPS-only backup **≠** disaster recovery |
+| **Transaction-preserving rollback plan** | Post-upgrade rollback = **restore backup**, not `alembic downgrade` across merges |
+| **NO-GO if** offsite not proven, disk headroom rejected, or maintenance window without restore drill acceptance | |
+| **NO-GO if** treating disposable restore success as proof production rollback preserves commerce transactions | Rehearsal proves **upgrade path**, not live rollback economics |
+| **NO-GO if** merge deploy + `recovery` while enabling Hero/Admin V2 product flags | Schema mismatch |
+
+Successful disposable restore **does not** imply safe production rollback.
 
 ## PR #552 overlap (duplicate revision prevention)
 
@@ -115,14 +150,15 @@ Single head after reconciliation merge **`j0k1l2m3n4o5`**.
 
 ## GO / NO-GO gates
 
-### NO-GO (current)
+### NO-GO (production maintenance — review complete, GO not granted)
 
-- [ ] Sanitized rehearsal evidence **committed to Git** (owner approval pending)
+- [x] Sanitized rehearsal evidence **committed to Git** (`9bd0fa24`)
 - [ ] PR #552 AST program **follow-up PR** plan accepted (B1)
 - [ ] Offsite backup / OFFSITE_RECOVERY_PROVEN (operations)
-- [ ] VPS disk headroom sign-off
+- [ ] VPS disk headroom sign-off (**75% / ~25 GB free** attested — owner confirm)
 - [ ] Owner **merge** authorization (#564)
 - [ ] Owner **production maintenance** authorization (`authorized-upgrade`)
+- [ ] Publish order accepted (no Hero/Admin V2 on schema `d2e3`)
 
 ### GO (strict order — **rehearse before merge authorization**)
 
@@ -145,8 +181,8 @@ Single head after reconciliation merge **`j0k1l2m3n4o5`**.
 
 | Artifact | Identity |
 |----------|----------|
-| Reconciliation commit | PR #564 HEAD (post push — see agent exit summary) |
-| Prior PR #564 tip | `799e430c2eb6cbfb710e349c567b7753f5df0728` |
+| Reconciliation commit | PR #564 HEAD **`9bd0fa2497e27e588d49bfe46696d8240ba6e88a`** |
+| Prior PR #564 tip | `55e3104ec2a9ed73d856daa8658d01f773525cb3` (pre-evidence commit) |
 | `d2e3` file | git blob `6b3ec8350c6e5868d55293905a4325e32c21b42d` |
 | Hero seed | SHA256 `1d4e7aa46f2d6f3aa04578be67af18bbb9672e337ef1b1ad8eeaa16acbdae674` |
 | Alembic head (post-reconciliation) | **`j0k1l2m3n4o5`** |
@@ -158,9 +194,9 @@ Single head after reconciliation merge **`j0k1l2m3n4o5`**.
 | ID | Blocker |
 |----|---------|
 | B1 | PR #552 AST program — follow-up PR (`PR552_FOLLOWUP_PR_PLAN.md`) |
-| B2 | Sanitized evidence **publication to Git** (owner approval) |
-| B3 | Offsite backup / OFFSITE_RECOVERY_PROVEN |
-| B4 | VPS disk headroom (~89% preflight) |
+| B2 | Sanitized evidence in Git | **Done** @ `9bd0fa24` |
+| B3 | Offsite backup / OFFSITE_RECOVERY_PROVEN | Open |
+| B4 | VPS disk headroom | Owner attestation **75% / ~25 GB** — sign-off open |
 | B5 | Production schema ↔ application compatibility plan |
 | B6 | Transaction-preserving rollback plan (restore-from-backup; not downgrade) |
 | B7 | Owner explicit **merge** + **maintenance** GO |

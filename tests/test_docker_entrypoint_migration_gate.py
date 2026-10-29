@@ -119,6 +119,17 @@ def _gate_env(
     return env
 
 
+def test_migration_gate_unknown_mode_fails_closed():
+    with pytest.raises(RevisionInspectError, match="unknown_KARZAR_MIGRATION_MODE"):
+        run_migration_gate(mode="upgrade-now", expected_head="", run_migrations="0")
+
+
+def test_migration_gate_empty_string_mode_is_not_recovery_fallback():
+    """Explicit empty mode must not fall through to recovery (entrypoint default is separate)."""
+    with pytest.raises(RevisionInspectError, match="unknown_KARZAR_MIGRATION_MODE"):
+        run_migration_gate(mode="", expected_head="", run_migrations="0")
+
+
 def test_migration_gate_recovery_skips_alembic_without_expected_head(stub_alembic_bin, tmp_path):
     current = tmp_path / "current.txt"
     current.write_text(f"{D2E3}\n", encoding="utf-8")

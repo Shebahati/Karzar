@@ -32,6 +32,8 @@ Removed or generalized vs private archive: workstation hostname, Docker containe
 
 Retained: revision IDs, counts, aggregate fingerprints, backup SHA256, boolean isolation attestation, capacity gate thresholds.
 
+`ISOLATION_PROOF.json` in Git is **synthetic-rehearsal sample only**; pending patch redacts host/container/port and production gate identifiers (placeholders only).
+
 ## Rollback safety
 
 Successful disposable restore **does not** prove production rollback is safe. Production GO still requires offsite recovery proof, disk headroom, explicit maintenance authorization, and restore drill on production backup policy — not rehearse-only evidence.

@@ -8,7 +8,8 @@
 | `normal` | **No** | Fail-closed if `alembic current` ≠ `KARZAR_EXPECTED_ALEMBIC_HEAD` |
 | `authorized-upgrade` | **Yes** (requires `RUN_MIGRATIONS=1`) | Upgrade then verify expected head |
 
-Missing/invalid mode → safe failure (no silent upgrade).
+**Unset** `KARZAR_MIGRATION_MODE` → entrypoint default **`recovery`** (skip Alembic; not a boot failure).
+**Invalid explicit mode** (typo, empty string) → **`unknown_KARZAR_MIGRATION_MODE`** fail-closed (no silent upgrade).
 
 ## Running new API against old schema (`d2e3`) while migration deferred
 

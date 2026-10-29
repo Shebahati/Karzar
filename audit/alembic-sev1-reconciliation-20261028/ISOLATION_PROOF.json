@@ -1,26 +1,27 @@
 {
   "status": "ISOLATION_ATTESTED_SYNTHETIC_REHEARSAL",
   "attested_at_utc": "2026-10-28T12:13:15Z",
-  "note": "Sanitized identity proof from synthetic rehearsal only. Does not attest real backup restore.",
-  "system_identifier": "7701688332568891426",
-  "attested_system_identifier": "7701688332568891426",
-  "attested_instance_id": "workstation-docker-karzar_sev1_reh_8a1452",
+  "note": "Sanitized for Git. Synthetic rehearsal identity proof only. Production PostgreSQL system_identifier values live in private operator archive only.",
+  "system_identifier": "REDACTED_SYNTHETIC_DISPOSABLE",
+  "attested_system_identifier": "REDACTED_SYNTHETIC_DISPOSABLE",
+  "attested_instance_id": "workstation-docker-karzar_sev1_reh_<suffix>",
   "data_directory": "/var/lib/postgresql/data",
   "attested_data_directory": "/var/lib/postgresql/data",
   "host": "127.0.0.1",
-  "port": "5461",
-  "workstation_hostname": "hp-g2-450",
+  "port": "REDACTED",
+  "workstation_hostname": "REDACTED",
   "disk_available_mb": "8811",
   "mem_available_mb": "7037",
   "min_disk_mb_required": "2048",
   "min_mem_mb_required": "512",
-  "docker_container": "karzar_sev1_reh_8a1452",
+  "docker_container": "karzar_sev1_reh_<suffix>",
   "docker_network_mode": "bridge",
-  "forbidden_live_system_identifier": "7664189378775347234",
+  "forbidden_live_system_identifier": "REDACTED_PRODUCTION_PG_SYSTEM_IDENTIFIER",
   "forbidden_database_names_checked": [
     "karzar_staging",
     "karzar_catalog_staging",
     "karzar_gate_f",
     "karzar_scratch"
-  ]
+  ],
+  "production_identity_match": false
 }
