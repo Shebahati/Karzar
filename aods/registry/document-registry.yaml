@@ -2941,3 +2941,23 @@ documents:
     status: current
     owner_role: R-OPS
     branch: chore/ast-price-catalog-20261024
+
+  - id: AST-PR552-PORT-MATRIX-20261029
+    path: audit/ast-price-and-catalog-20261024/PR552_PORT_MATRIX.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+    branch: feat/ast-price-catalog-program-port-from-552
+    notes: >
+      Lossless port disposition matrix for PR #552 → post-#564 main (72 files).
+
+  - id: AST-MANIFEST-COHORT-DISCREPANCY-REPORT-20261029
+    path: audit/ast-price-and-catalog-20261024/sanitized/MANIFEST_COHORT_DISCREPANCY_REPORT.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+    branch: feat/ast-price-catalog-program-port-from-552
+    notes: >
+      Owner-facing explanation of 1706 / 1083 / CREATE MANIFEST_ABSENT accounting; no digest changes.
