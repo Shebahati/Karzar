@@ -1,0 +1,10 @@
+{
+  "recorded_at": "2026-10-26T07:28:55+00:00",
+  "status": "STAGE1_OWNER_PUBLIC_KEY_PINNED \u2014 READY_FOR_FINAL_OWNER_SIGNATURE",
+  "owner_principal": "karzar-owner@production",
+  "public_key_fingerprint_sha256": "SHA256:VqUwuVKundt7mjLWDcaMj9d6NDQgpRai0h2w415E2b8",
+  "private_key_offline_attestation": "owner_provided_pubkey_only_engineering_has_no_private_key",
+  "allowed_signers_sha256": "59858fd1dfc6bd9d3c090ef2cd77efa95de14b6c00ea3a4e4fe469466eb42d5f",
+  "trust_anchor_file_sha256": "0e28b6432a14ce3ce47f141e5a9321be7dd9ec93bed172dd972f908a6b01fefe",
+  "immutable_manifest_bindings_unchanged": true
+}

@@ -72,6 +72,10 @@ def test_c1_drift_upgrade_to_head_creates_bestseller_without_seeding():
                 assert exists is not None
                 count = await conn.fetchval("SELECT COUNT(*) FROM home_bestseller_selection")
                 assert count == 0
+                exec_table = await conn.fetchval(
+                    "SELECT to_regclass('public.ast_catalog_execution_batches')",
+                )
+                assert exec_table is not None
             finally:
                 await conn.close()
 
