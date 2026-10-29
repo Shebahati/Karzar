@@ -28,8 +28,9 @@ See `RELEASE_GATE_MATRIX.md` and `OWNER_RELEASE_PLAN.md`.
 
 | File | Finding |
 |------|---------|
-| `ISOLATION_PROOF.json` | **Redacted in pending owner patch** — was on GitHub @ `55e3104e` with workstation/container labels and production PG gate id; replaced with placeholders (see diff). |
-| `REAL_BACKUP_REHEARSAL_OPERATOR.md` | Operator-only; **production numeric id removed** in pending patch; procedure unchanged. |
+| `ISOLATION_PROOF.json` | Redacted @ `26bb8c75`; pending patch extends gate + synthetic JSON |
+| `SYNTHETIC_REHEARSAL_RESULT.json` | **Pending patch** — redact host/container/port (full metrics in private archive) |
+| `REAL_BACKUP_REHEARSAL_OPERATOR.md` | Operator-only; production numeric id removed @ `26bb8c75` |
 | `*.public.json` | Sanitized — safe for Git per redaction policy in `REAL_BACKUP_REHEARSAL_EVIDENCE.md` |
 
 ## Owner next step

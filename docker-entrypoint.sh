@@ -3,8 +3,17 @@ set -e
 
 APP_ROOT="$(cd "$(dirname "$0")" && pwd)"
 
+if [ -z "${KARZAR_MIGRATION_MODE+x}" ]; then
+  MIGRATION_MODE=recovery
+elif [ -z "$KARZAR_MIGRATION_MODE" ]; then
+  echo "FATAL: empty_KARZAR_MIGRATION_MODE" >&2
+  exit 1
+else
+  MIGRATION_MODE="$KARZAR_MIGRATION_MODE"
+fi
+
 python3 "${APP_ROOT}/scripts/ops/karzar_alembic_revision_inspect.py" migration-gate \
-  --mode "${KARZAR_MIGRATION_MODE:-recovery}" \
+  --mode "$MIGRATION_MODE" \
   --expected "${KARZAR_EXPECTED_ALEMBIC_HEAD:-}" \
   --run-migrations "${RUN_MIGRATIONS:-0}" || exit 1
 

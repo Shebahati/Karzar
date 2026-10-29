@@ -133,10 +133,11 @@ def test_entrypoint_delegates_migration_policy_to_revision_inspect():
     assert "KARZAR_EXPECTED_ALEMBIC_HEAD" in text
 
 
-def test_entrypoint_recovery_skips_alembic_via_python_gate():
+def test_entrypoint_unset_only_defaults_migration_mode_to_recovery():
     text = ENTRYPOINT.read_text(encoding="utf-8")
-    assert 'KARZAR_MIGRATION_MODE:-recovery' in text
-    assert "migration-gate" in text
+    assert "empty_KARZAR_MIGRATION_MODE" in text
+    assert '${KARZAR_MIGRATION_MODE+x}' in text or '[ -z "${KARZAR_MIGRATION_MODE+x}" ]' in text
+    assert "KARZAR_MIGRATION_MODE:-recovery" not in text
 
 
 def test_pr552_overlap_only_one_d2e3_revision_file_in_repo():

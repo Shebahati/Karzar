@@ -69,7 +69,7 @@ Single head after reconciliation merge **`j0k1l2m3n4o5`**.
 | **`normal` (steady post-GO)** | must be `0` | **Skipped** | **Fail-closed boot** if `alembic current` ≠ `KARZAR_EXPECTED_ALEMBIC_HEAD` |
 | **`authorized-upgrade` (maintenance only)** | **`1` required** | **`upgrade head` + verify expected head** | Owner-operated; requires backup + disposable rehearsal first |
 
-**Unset vs invalid:** Docker entrypoint uses `${KARZAR_MIGRATION_MODE:-recovery}` — **missing variable → recovery** (skip Alembic). **Explicit invalid/empty mode** → `unknown_KARZAR_MIGRATION_MODE` and **container exit 1** (tested in `tests/test_docker_entrypoint_migration_gate.py`). **Recovery does not auto-upgrade.**
+**Unset vs invalid:** Entrypoint sets **`recovery` only when `KARZAR_MIGRATION_MODE` is unset** (`${KARZAR_MIGRATION_MODE+x}`). **Explicit empty** → `empty_KARZAR_MIGRATION_MODE` exit 1; **invalid** → `unknown_KARZAR_MIGRATION_MODE`. Tested via `sh docker-entrypoint.sh` in `tests/test_docker_entrypoint_migration_gate.py`. **Recovery does not auto-upgrade.**
 
 **Production policy:** do **not** enable auto-migrations on production (`recovery` or `normal` only). Never set `RUN_MIGRATIONS=1` on production compose without an explicit authorized maintenance window.
 

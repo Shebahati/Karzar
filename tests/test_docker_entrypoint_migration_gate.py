@@ -23,6 +23,7 @@ ENTRYPOINT = REPO_ROOT / "docker-entrypoint.sh"
 EXPECTED_HEAD = "j0k1l2m3n4o5"
 G9H0 = "g9h0i1j2k3l4"
 D2E3 = "d2e3f4a5b6c7"
+_UNSET = object()
 
 
 def test_parse_alembic_current_accepts_alphanumeric_g9h0_head():
@@ -277,3 +278,74 @@ def test_docker_entrypoint_fails_closed_on_missing_expected_head(stub_alembic_bi
     )
     assert proc.returncode != 0
     assert "missing_KARZAR_EXPECTED_ALEMBIC_HEAD" in proc.stderr
+
+
+def _entrypoint_integration_env(
+    stub_alembic_bin: Path,
+    tmp_path: Path,
+    *,
+    migration_mode: str | None | object = _UNSET,
+) -> dict[str, str]:
+    """Build env for real `sh docker-entrypoint.sh` runs. migration_mode: omit key, str, or \"\"."""
+    current = tmp_path / "current.txt"
+    current.write_text(f"{D2E3}\n", encoding="utf-8")
+    uvicorn_stub = tmp_path / "uvicorn"
+    uvicorn_stub.write_text(
+        "#!/bin/sh\necho ENTRYPOINT_UVICORN_STUB\nexit 0\n",
+        encoding="utf-8",
+    )
+    uvicorn_stub.chmod(uvicorn_stub.stat().st_mode | stat.S_IXUSR)
+    env = os.environ.copy()
+    env["PATH"] = f"{stub_alembic_bin}:{tmp_path}:{env.get('PATH', '')}"
+    env["KARZAR_STUB_ALEMBIC_CURRENT_FILE"] = str(current)
+    env["KARZAR_STUB_ALEMBIC_CURRENT_EXIT"] = "0"
+    env["KARZAR_STUB_ALEMBIC_UPGRADE_FAIL"] = "0"
+    env.pop("KARZAR_EXPECTED_ALEMBIC_HEAD", None)
+    env["RUN_MIGRATIONS"] = "0"
+    if migration_mode is _UNSET:
+        env.pop("KARZAR_MIGRATION_MODE", None)
+    else:
+        env["KARZAR_MIGRATION_MODE"] = migration_mode  # type: ignore[assignment]
+    return env
+
+
+def test_docker_entrypoint_unset_migration_mode_runs_recovery(stub_alembic_bin, tmp_path):
+    env = _entrypoint_integration_env(stub_alembic_bin, tmp_path, migration_mode=_UNSET)
+    proc = subprocess.run(
+        ["sh", str(ENTRYPOINT)],
+        cwd=REPO_ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert "Migration mode recovery" in proc.stdout
+    assert "ENTRYPOINT_UVICORN_STUB" in proc.stdout
+
+
+def test_docker_entrypoint_empty_migration_mode_fails_before_server(stub_alembic_bin, tmp_path):
+    env = _entrypoint_integration_env(stub_alembic_bin, tmp_path, migration_mode="")
+    proc = subprocess.run(
+        ["sh", str(ENTRYPOINT)],
+        cwd=REPO_ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode != 0
+    assert "empty_KARZAR_MIGRATION_MODE" in proc.stderr
+    assert "ENTRYPOINT_UVICORN_STUB" not in proc.stdout
+
+
+def test_docker_entrypoint_invalid_migration_mode_fails_before_server(stub_alembic_bin, tmp_path):
+    env = _entrypoint_integration_env(stub_alembic_bin, tmp_path, migration_mode="not-a-valid-mode")
+    proc = subprocess.run(
+        ["sh", str(ENTRYPOINT)],
+        cwd=REPO_ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode != 0
+    assert "unknown_KARZAR_MIGRATION_MODE" in proc.stderr
+    assert "ENTRYPOINT_UVICORN_STUB" not in proc.stdout
