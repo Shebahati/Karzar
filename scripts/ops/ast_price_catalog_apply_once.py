@@ -106,7 +106,7 @@ def main() -> int:
         stage_sha = master_update_sha
         if cohort == "update":
             stage_allowlist_sha = product_id_allowlist_sha256(
-                [int(r["product_id"]) for r in load_update_plan(update_path)] if update_path.is_file() else []
+                [int(r.product_id) for r in load_update_plan(update_path)] if update_path.is_file() else []
             )
 
     bundle_path = resolve_bundle_path(args.audit_dir, cohort, update_stage=update_stage)

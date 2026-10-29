@@ -2961,3 +2961,13 @@ documents:
     branch: feat/ast-price-catalog-program-port-from-552
     notes: >
       Owner-facing explanation of 1706 / 1083 / CREATE MANIFEST_ABSENT accounting; no digest changes.
+
+  - id: AST-PR566-DISPOSABLE-INTEGRATION-EVIDENCE-20261029
+    path: audit/ast-price-and-catalog-20261024/PR566_DISPOSABLE_INTEGRATION_EVIDENCE.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+    branch: feat/ast-price-catalog-program-port-from-552
+    notes: >
+      PR #566 integration fix evidence (dry-run CLI, reconcile test strategy). No APPLY.
