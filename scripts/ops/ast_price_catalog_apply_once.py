@@ -29,12 +29,12 @@ from catalog_target.ast_price_catalog_backup_attestation import (  # noqa: E402
     assert_production_backup_attestation_gate,
 )
 from catalog_target.ast_price_catalog_constants import SOURCE_ARCHIVE_SHA256  # noqa: E402
+from catalog_target.ast_price_catalog_database_identity import (  # noqa: E402
+    fetch_database_identity_fingerprint,
+)
 from catalog_target.ast_price_catalog_execution import (  # noqa: E402
     ApplyCohort,
     execute_ast_apply_async,
-)
-from catalog_target.ast_price_catalog_database_identity import (  # noqa: E402
-    fetch_database_identity_fingerprint,
 )
 from catalog_target.ast_price_catalog_manifest_acceptance import (  # noqa: E402
     assert_owner_manifest_acceptance_gate,
@@ -158,8 +158,10 @@ def main() -> int:
                 raise ApplyAbort("update_stage_full_blocked_use_stage1_stage2_stage3_canary_sequence")
             if update_stage in {"stage2", "stage3"} and args.database_url:
                 from catalog_target.ast_price_catalog_execution import async_sqlalchemy_database_url
-                from catalog_target.ast_price_catalog_execution_store import assert_prior_canary_stages_verified
-                from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
+                from catalog_target.ast_price_catalog_execution_store import (
+                    assert_prior_canary_stages_verified,
+                )
+                from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
                 async def _check_prior() -> None:
                     engine = create_async_engine(async_sqlalchemy_database_url(args.database_url))

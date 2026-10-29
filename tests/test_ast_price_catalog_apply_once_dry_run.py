@@ -19,7 +19,10 @@ if str(SCRIPTS) not in sys.path:
 if str(OPS) not in sys.path:
     sys.path.insert(0, str(OPS))
 
-from catalog_target.ast_price_catalog_constants import PRICING_POLICY_ID, SOURCE_ARCHIVE_SHA256  # noqa: E402
+from catalog_target.ast_price_catalog_constants import (  # noqa: E402
+    PRICING_POLICY_ID,
+    SOURCE_ARCHIVE_SHA256,
+)
 
 
 def _minimal_update_csv(path: Path, *, product_id: int = 900001, sku: str = "AST-DRYRUN-1") -> None:
