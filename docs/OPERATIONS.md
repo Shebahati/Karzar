@@ -57,13 +57,15 @@ The named volume mount is independent of ownership set in the Docker image layer
 
 **Read-only audit** (never mutates the filesystem):
 
+Writability is derived from POSIX owner/group/other mode bits for the configured runtime UID/GID. ACLs, extended attributes, mandatory access control, or other non-mode access controls are **not** modeled; a directory reported writable here is not a guarantee that every filesystem configuration will allow creating a new file (for example when ACLs deny write despite mode bits). Treat non-writable results as actionable; treat writable results as necessary but not sufficient where ACLs may apply.
+
 ```bash
 docker compose exec app python3 scripts/ops/audit_upload_volume_permissions.py --root /app/data/uploads
 docker compose exec app python3 scripts/ops/audit_upload_volume_permissions.py --root /app/data/uploads --product-id 3794
 docker compose exec app python3 scripts/ops/audit_upload_volume_permissions.py --root /app/data/uploads --json
 ```
 
-Exit non-zero when any inspected product directory is not writable for the runtime identity or inspection errors occur.
+Exit non-zero when the uploads layout scan fails, any inspected product directory is not writable for the runtime identity, or inspection errors occur. An empty but valid `products/` directory exits zero.
 
 **Controlled repair** (dry-run default; no whole-volume `chown`):
 

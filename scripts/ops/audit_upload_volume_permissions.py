@@ -70,7 +70,7 @@ def main(argv: list[str] | None = None) -> int:
             print(str(exc), file=sys.stderr)
             return 2
 
-    inspections = audit_upload_root(
+    result = audit_upload_root(
         root,
         product_ids=product_ids,
         runtime_uid=args.runtime_uid,
@@ -78,7 +78,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     payload = audit_payload(
         root,
-        inspections,
+        result,
         runtime_uid=args.runtime_uid,
         runtime_gid=args.runtime_gid,
     )
@@ -86,7 +86,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         sys.stdout.write(stable_audit_json(payload))
     else:
-        print(format_human_report(inspections))
+        if result.scan_error is not None:
+            print(
+                f"scan_error code={result.scan_error.code} path={result.scan_error.path} "
+                f"message={result.scan_error.message}"
+            )
+        print(format_human_report(result.inspections))
         summary = payload["summary"]
         print(
             f"summary total={summary['total']} writable={summary['writable']} "
@@ -94,7 +99,7 @@ def main(argv: list[str] | None = None) -> int:
             f"errors={summary['errors']}"
         )
 
-    return audit_exit_code(inspections)
+    return audit_exit_code(result)
 
 
 if __name__ == "__main__":

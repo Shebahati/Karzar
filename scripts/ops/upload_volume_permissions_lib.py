@@ -6,6 +6,7 @@ separate script with dry-run default.
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 import re
@@ -31,6 +32,16 @@ PRODUCT_ID_RE = re.compile(r"^[1-9][0-9]*$")
 
 REPAIR_CONFIRM_TOKEN = "APPLY"
 
+AUDIT_PRODUCT_REQUIRED_FIELDS = (
+    "product_id",
+    "path",
+    "exists",
+    "status",
+    "runtime_writable",
+    "runtime_uid",
+    "runtime_gid",
+)
+
 
 class ProductDirStatus(StrEnum):
     WRITABLE = "writable"
@@ -39,6 +50,21 @@ class ProductDirStatus(StrEnum):
     NOT_A_DIRECTORY = "not_a_directory"
     SYMLINK = "symlink"
     ERROR = "error"
+
+
+@dataclass(frozen=True)
+class AuditScanError:
+    code: str
+    message: str
+    path: str | None = None
+
+    def to_json_dict(self) -> dict[str, Any]:
+        return {
+            "ok": False,
+            "code": self.code,
+            "message": self.message,
+            "path": self.path,
+        }
 
 
 @dataclass(frozen=True)
@@ -59,6 +85,12 @@ class ProductDirInspection:
         payload = asdict(self)
         payload["status"] = self.status.value
         return payload
+
+
+@dataclass(frozen=True)
+class AuditRunResult:
+    inspections: list[ProductDirInspection]
+    scan_error: AuditScanError | None = None
 
 
 @dataclass(frozen=True)
@@ -270,18 +302,114 @@ def inspect_product_dir(
     )
 
 
+def _lstat_path(path: Path) -> os.stat_result | AuditScanError:
+    try:
+        return path.lstat()
+    except FileNotFoundError:
+        return AuditScanError(
+            "path_missing",
+            f"path does not exist: {path}",
+            str(path),
+        )
+    except OSError as exc:
+        return AuditScanError(
+            "path_inaccessible",
+            str(exc),
+            str(path),
+        )
+
+
+def validate_upload_layout(upload_root: Path) -> AuditScanError | None:
+    """Fail-closed layout checks before a full products scan."""
+    root = resolve_upload_root(upload_root)
+    root_stat = _lstat_path(root)
+    if isinstance(root_stat, AuditScanError):
+        if root_stat.code == "path_missing":
+            return AuditScanError(
+                "upload_root_missing",
+                root_stat.message,
+                root_stat.path,
+            )
+        return AuditScanError(
+            "upload_root_inaccessible",
+            root_stat.message,
+            root_stat.path,
+        )
+    if stat.S_ISLNK(root_stat.st_mode):
+        return AuditScanError(
+            "upload_root_symlink",
+            f"upload root is a symlink: {root}",
+            str(root),
+        )
+    if not stat.S_ISDIR(root_stat.st_mode):
+        return AuditScanError(
+            "upload_root_not_directory",
+            f"upload root is not a directory: {root}",
+            str(root),
+        )
+
+    products = root / PRODUCTS_SUBDIR
+    products_stat = _lstat_path(products)
+    if isinstance(products_stat, AuditScanError):
+        if products_stat.code == "path_missing":
+            return AuditScanError(
+                "products_missing",
+                f"products directory does not exist: {products}",
+                str(products),
+            )
+        return AuditScanError(
+            "products_inaccessible",
+            products_stat.message,
+            str(products),
+        )
+    if stat.S_ISLNK(products_stat.st_mode):
+        return AuditScanError(
+            "products_symlink",
+            f"products path is a symlink: {products}",
+            str(products),
+        )
+    if not stat.S_ISDIR(products_stat.st_mode):
+        return AuditScanError(
+            "products_not_directory",
+            f"products path is not a directory: {products}",
+            str(products),
+        )
+    return None
+
+
+def enumerate_product_ids(upload_root: Path) -> tuple[list[int], AuditScanError | None]:
+    layout_error = validate_upload_layout(upload_root)
+    if layout_error is not None:
+        return [], layout_error
+
+    root = resolve_upload_root(upload_root)
+    products = root / PRODUCTS_SUBDIR
+    product_ids: list[int] = []
+    try:
+        with os.scandir(products) as entries:
+            for entry in entries:
+                if entry.is_symlink():
+                    continue
+                if not entry.is_dir(follow_symlinks=False):
+                    continue
+                if not PRODUCT_ID_RE.fullmatch(entry.name):
+                    continue
+                product_ids.append(int(entry.name))
+    except OSError as exc:
+        return [], AuditScanError(
+            "products_enumerate_failed",
+            str(exc),
+            str(products),
+        )
+    product_ids.sort()
+    return product_ids, None
+
+
 def iter_product_ids(upload_root: Path) -> Iterator[int]:
-    products = resolve_products_root(upload_root)
-    if not products.is_dir():
+    ids, error = enumerate_product_ids(upload_root)
+    if error is not None:
         return
-    for entry in sorted(products.iterdir(), key=lambda p: p.name):
-        if entry.is_symlink():
-            continue
-        if not entry.is_dir():
-            continue
-        if not PRODUCT_ID_RE.fullmatch(entry.name):
-            continue
-        yield int(entry.name)
+    yield from ids
 
 
 def audit_upload_root(
@@ -290,22 +418,35 @@ def audit_upload_root(
     product_ids: Iterable[int] | None = None,
     runtime_uid: int = RUNTIME_UID,
     runtime_gid: int = RUNTIME_GID,
-) -> list[ProductDirInspection]:
+) -> AuditRunResult:
     root = resolve_upload_root(upload_root)
-    ids = list(product_ids) if product_ids is not None else list(iter_product_ids(root))
-    return [
+    scan_error: AuditScanError | None = None
+    if product_ids is None:
+        ids, scan_error = enumerate_product_ids(root)
+        if scan_error is not None:
+            return AuditRunResult([], scan_error)
+        resolved_ids = ids
+    else:
+        layout_error = validate_upload_layout(root)
+        if layout_error is not None:
+            return AuditRunResult([], layout_error)
+        resolved_ids = list(product_ids)
+
+    inspections = [
         inspect_product_dir(root, pid, runtime_uid=runtime_uid, runtime_gid=runtime_gid)
-        for pid in ids
+        for pid in resolved_ids
     ]
+    return AuditRunResult(inspections, None)
 
 
 def audit_payload(
     upload_root: Path,
-    inspections: list[ProductDirInspection],
+    result: AuditRunResult,
     *,
     runtime_uid: int = RUNTIME_UID,
     runtime_gid: int = RUNTIME_GID,
 ) -> dict[str, Any]:
+    inspections = result.inspections
     non_writable = sum(
         1
         for row in inspections
@@ -315,11 +456,17 @@ def audit_payload(
     )
     errors = sum(1 for row in inspections if row.status == ProductDirStatus.ERROR)
     missing = sum(1 for row in inspections if row.status == ProductDirStatus.MISSING)
+    scan_payload = (
+        {"ok": True}
+        if result.scan_error is None
+        else result.scan_error.to_json_dict()
+    )
     return {
         "schema_version": AUDIT_SCHEMA_VERSION,
         "root": str(resolve_upload_root(upload_root)),
         "runtime_uid": runtime_uid,
         "runtime_gid": runtime_gid,
+        "scan": scan_payload,
         "summary": {
             "total": len(inspections),
             "writable": sum(1 for row in inspections if row.status == ProductDirStatus.WRITABLE),
@@ -331,8 +478,10 @@ def audit_payload(
     }
 
 
-def audit_exit_code(inspections: list[ProductDirInspection]) -> int:
-    for row in inspections:
+def audit_exit_code(result: AuditRunResult) -> int:
+    if result.scan_error is not None:
+        return 1
+    for row in result.inspections:
         if row.status == ProductDirStatus.WRITABLE:
             continue
         return 1
@@ -463,9 +612,91 @@ def plan_product_dir_repair(
     return planned, skipped, inspection
 
 
+def _require_o_nofollow() -> None:
+    if not hasattr(os, "O_NOFOLLOW"):
+        raise OSError(
+            errno.EOPNOTSUPP,
+            "O_NOFOLLOW is unavailable; refusing path-based ownership repair",
+        )
+
+
+def _fchown_chmod_metadata(
+    fd: int,
+    *,
+    uid: int,
+    gid: int,
+    mode: int,
+    expect_dir: bool,
+) -> None:
+    st = os.fstat(fd)
+    if stat.S_ISLNK(st.st_mode):
+        raise OSError(errno.ELOOP, "refusing to modify symlink target")
+    if expect_dir:
+        if not stat.S_ISDIR(st.st_mode):
+            raise OSError(errno.ENOTDIR, "expected directory file descriptor")
+    elif not stat.S_ISREG(st.st_mode):
+        raise OSError(errno.EISDIR, "expected regular file file descriptor")
+    os.fchown(fd, uid, gid)
+    os.fchmod(fd, mode)
+
+
+def apply_product_repair(
+    upload_root: Path,
+    product_id: int,
+    planned: list[PlannedChange],
+) -> None:
+    """Apply planned metadata changes using no-follow descriptor operations."""
+    _require_o_nofollow()
+    if not planned:
+        return
+
+    product_path = product_dir_path(upload_root, product_id)
+    dir_changes = [c for c in planned if c.change == "chown_chmod_directory"]
+    file_changes = [c for c in planned if c.change == "chown_chmod_file"]
+    if len(dir_changes) > 1:
+        raise ValueError("multiple directory changes in one product repair plan")
+
+    dir_fd = os.open(
+        product_path,
+        os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+    )
+    try:
+        if dir_changes:
+            change = dir_changes[0]
+            _fchown_chmod_metadata(
+                dir_fd,
+                uid=change.after_uid,
+                gid=change.after_gid,
+                mode=change.after_mode,
+                expect_dir=True,
+            )
+        for change in file_changes:
+            name = Path(change.path).name
+            if name in {".", ".."} or "/" in name:
+                raise ValueError(f"unsafe planned file name: {name!r}")
+            file_fd = os.open(
+                name,
+                os.O_RDONLY | os.O_NOFOLLOW,
+                dir_fd=dir_fd,
+            )
+            try:
+                _fchown_chmod_metadata(
+                    file_fd,
+                    uid=change.after_uid,
+                    gid=change.after_gid,
+                    mode=change.after_mode,
+                    expect_dir=False,
+                )
+            finally:
+                os.close(file_fd)
+    finally:
+        os.close(dir_fd)
+
+
 def apply_planned_change(change: PlannedChange) -> None:
-    os.chown(change.path, change.after_uid, change.after_gid)
-    os.chmod(change.path, change.after_mode)
+    raise RuntimeError(
+        "apply_planned_change is deprecated; use apply_product_repair for TOCTOU-safe apply"
+    )
 
 
 def verify_product_dir_repair(
@@ -524,6 +755,84 @@ def load_audit_file(path: Path) -> dict[str, Any]:
     return data
 
 
+def _parse_audit_status(raw: Any, index: int) -> ProductDirStatus:
+    if not isinstance(raw, str):
+        raise ValueError(f"products[{index}] status must be string")
+    try:
+        return ProductDirStatus(raw)
+    except ValueError as exc:
+        raise ValueError(f"products[{index}] invalid status: {raw!r}") from exc
+
+
+def _validate_audit_product_record(
+    item: dict[str, Any],
+    index: int,
+    *,
+    expected_root: Path,
+    runtime_uid: int,
+    runtime_gid: int,
+) -> ProductDirStatus:
+    for field in AUDIT_PRODUCT_REQUIRED_FIELDS:
+        if field not in item:
+            raise ValueError(f"products[{index}] missing required field: {field}")
+
+    if "path" in item and not isinstance(item["path"], str):
+        raise ValueError(f"products[{index}] path must be string when present")
+
+    pid_raw = item["product_id"]
+    if isinstance(pid_raw, bool) or not isinstance(pid_raw, int):
+        raise ValueError(f"products[{index}] product_id must be integer")
+    if pid_raw < 1:
+        raise ValueError(f"products[{index}] invalid product_id")
+
+    exists = item["exists"]
+    if not isinstance(exists, bool):
+        raise ValueError(f"products[{index}] exists must be boolean")
+
+    runtime_writable = item["runtime_writable"]
+    if not isinstance(runtime_writable, bool):
+        raise ValueError(f"products[{index}] runtime_writable must be boolean")
+
+    record_uid = item["runtime_uid"]
+    record_gid = item["runtime_gid"]
+    if isinstance(record_uid, bool) or not isinstance(record_uid, int):
+        raise ValueError(f"products[{index}] runtime_uid must be integer")
+    if isinstance(record_gid, bool) or not isinstance(record_gid, int):
+        raise ValueError(f"products[{index}] runtime_gid must be integer")
+    if record_uid != runtime_uid or record_gid != runtime_gid:
+        raise ValueError(f"products[{index}] runtime identity does not match expected runtime")
+
+    status = _parse_audit_status(item["status"], index)
+    expected_path = product_dir_path(expected_root, pid_raw)
+    if Path(item["path"]) != expected_path:
+        raise ValueError(f"products[{index}] path does not match product_id")
+
+    if status == ProductDirStatus.WRITABLE:
+        if not runtime_writable:
+            raise ValueError(
+                f"products[{index}] inconsistent status=writable with runtime_writable=false"
+            )
+        if not exists:
+            raise ValueError(
+                f"products[{index}] inconsistent status=writable with exists=false"
+            )
+    elif status == ProductDirStatus.MISSING:
+        if exists:
+            raise ValueError(
+                f"products[{index}] inconsistent status=missing with exists=true"
+            )
+        if runtime_writable:
+            raise ValueError(
+                f"products[{index}] inconsistent status=missing with runtime_writable=true"
+            )
+    elif runtime_writable:
+        raise ValueError(
+            f"products[{index}] inconsistent status={status.value} with runtime_writable=true"
+        )
+
+    return status
+
+
 def product_ids_from_audit_file(
     data: dict[str, Any],
     *,
@@ -555,27 +864,22 @@ def product_ids_from_audit_file(
     for index, item in enumerate(products):
         if not isinstance(item, dict):
             raise ValueError(f"products[{index}] must be an object")
-        if "product_id" not in item:
-            raise ValueError(f"products[{index}] missing product_id")
-        pid_raw = item["product_id"]
-        if isinstance(pid_raw, bool) or not isinstance(pid_raw, int):
-            raise ValueError(f"products[{index}] product_id must be integer")
-        if pid_raw < 1:
-            raise ValueError(f"products[{index}] invalid product_id")
-        if "path" in item and isinstance(item["path"], str):
-            expected = product_dir_path(expected_root, pid_raw)
-            if Path(item["path"]) != expected:
-                raise ValueError(f"products[{index}] path does not match product_id")
-        writable = item.get("runtime_writable")
-        status = item.get("status")
-        if writable is True:
+
+        status = _validate_audit_product_record(
+            item,
+            index,
+            expected_root=expected_root,
+            runtime_uid=runtime_uid,
+            runtime_gid=runtime_gid,
+        )
+        pid = int(item["product_id"])
+        if pid in seen:
+            raise ValueError(f"duplicate product_id in audit file: {pid}")
+        seen.add(pid)
+
+        if status == ProductDirStatus.WRITABLE:
             continue
-        if status == ProductDirStatus.WRITABLE.value:
-            continue
-        if pid_raw in seen:
-            raise ValueError(f"duplicate product_id in audit file: {pid_raw}")
-        seen.add(pid_raw)
-        selected.append(pid_raw)
+        selected.append(pid)
 
     if not selected:
         raise ValueError("audit file contains no repair candidates (non-writable products)")

@@ -15,6 +15,28 @@ from scripts.ops.audit_upload_volume_permissions import main as audit_main
 from scripts.ops.repair_upload_product_dir_permissions import main as repair_main
 
 
+def _audit_result(root: Path, **kwargs):
+    return lib.audit_upload_root(root, **kwargs)
+
+
+def _audit_file_wrapper(root: Path, products: list[dict]) -> dict:
+    return {
+        "schema_version": lib.AUDIT_SCHEMA_VERSION,
+        "root": str(root.resolve()),
+        "runtime_uid": lib.RUNTIME_UID,
+        "runtime_gid": lib.RUNTIME_GID,
+        "scan": {"ok": True},
+        "summary": {"total": len(products), "writable": 0, "non_writable": 0, "missing": 0, "errors": 0},
+        "products": products,
+    }
+
+
+def _product_record(root: Path, product_id: int, **overrides) -> dict:
+    row = lib.inspect_product_dir(root, product_id)
+    record = row.to_json_dict()
+    record.update(overrides)
+    return record
+
 def _upload_root(tmp_path: Path) -> Path:
     root = tmp_path / "uploads"
     (root / "products").mkdir(parents=True)
@@ -125,10 +147,11 @@ class TestAudit:
     def test_audit_json_stable(self, tmp_path: Path):
         root = _upload_root(tmp_path)
         _product_dir(root, 1)
-        inspections = lib.audit_upload_root(root, product_ids=[1])
-        payload = lib.audit_payload(root, inspections)
+        result = _audit_result(root, product_ids=[1])
+        payload = lib.audit_payload(root, result)
         text = lib.stable_audit_json(payload)
         assert json.loads(text)["schema_version"] == lib.AUDIT_SCHEMA_VERSION
+        assert json.loads(text)["scan"]["ok"] is True
 
     def test_audit_cli_exit_nonzero_on_bad_dir(self, tmp_path: Path):
         root = _upload_root(tmp_path)
@@ -139,6 +162,50 @@ class TestAudit:
         os.chmod(path, 0o775)
         code = audit_main(["--root", str(root), "--product-id", "55"])
         assert code == 1
+
+
+class TestAuditScanLayout:
+    def test_empty_products_directory_succeeds(self, tmp_path: Path):
+        root = _upload_root(tmp_path)
+        assert audit_main(["--root", str(root)]) == 0
+
+    def test_missing_upload_root_fails(self, tmp_path: Path):
+        missing = tmp_path / "missing-uploads"
+        assert audit_main(["--root", str(missing)]) == 1
+        result = _audit_result(missing)
+        assert result.scan_error is not None
+        assert result.scan_error.code == "upload_root_missing"
+
+    def test_missing_products_directory_fails(self, tmp_path: Path):
+        root = tmp_path / "uploads"
+        root.mkdir()
+        assert audit_main(["--root", str(root)]) == 1
+        result = _audit_result(root)
+        assert result.scan_error is not None
+        assert result.scan_error.code == "products_missing"
+
+    def test_products_not_directory_fails(self, tmp_path: Path):
+        root = tmp_path / "uploads"
+        root.mkdir()
+        (root / "products").write_text("not-a-directory", encoding="utf-8")
+        result = _audit_result(root)
+        assert result.scan_error is not None
+        assert result.scan_error.code == "products_not_directory"
+
+    def test_products_symlink_fails(self, tmp_path: Path):
+        root = tmp_path / "uploads"
+        target = tmp_path / "elsewhere"
+        target.mkdir(parents=True)
+        root.mkdir()
+        (root / "products").symlink_to(target)
+        result = _audit_result(root)
+        assert result.scan_error is not None
+        assert result.scan_error.code == "products_symlink"
+
+    def test_single_product_requires_layout(self, tmp_path: Path):
+        root = tmp_path / "uploads"
+        root.mkdir()
+        assert audit_main(["--root", str(root), "--product-id", "1"]) == 1
 
 
 class TestRepairDryRunAndApply:
@@ -277,45 +344,122 @@ class TestRepairDryRunAndApply:
         assert stat.S_ISLNK(after.st_mode)
         assert after.st_uid == before.st_uid
 
+    def test_apply_rejects_symlink_file_replacement(self, tmp_path: Path):
+        root = _upload_root(tmp_path)
+        product = _product_dir(root, 70)
+        target = tmp_path / "outside-secret"
+        target.write_bytes(b"secret")
+        file_path = product / "image.jpg"
+        file_path.write_bytes(b"bytes")
+        os.chmod(product, 0o755)
+        os.chmod(file_path, 0o600)
+        planned, _, _ = lib.plan_product_dir_repair(
+            root,
+            70,
+            runtime_uid=os.getuid(),
+            runtime_gid=os.getgid(),
+        )
+        assert planned
+        file_path.unlink()
+        file_path.symlink_to(target)
+        with pytest.raises(OSError):
+            lib.apply_product_repair(root, 70, planned)
+
+    def test_apply_rejects_product_dir_symlink_race(self, tmp_path: Path):
+        root = _upload_root(tmp_path)
+        product = _product_dir(root, 71)
+        outside = tmp_path / "outside-dir"
+        outside.mkdir()
+        os.chmod(product, 0o755)
+        planned, _, _ = lib.plan_product_dir_repair(
+            root,
+            71,
+            runtime_uid=os.getuid(),
+            runtime_gid=os.getgid(),
+        )
+        assert planned
+        product.rmdir()
+        (root / "products" / "71").symlink_to(outside)
+        with pytest.raises(OSError):
+            lib.apply_product_repair(root, 71, planned)
+
 
 class TestAuditManifest:
     def test_rejects_root_mismatch(self, tmp_path: Path):
         root = _upload_root(tmp_path)
         other = tmp_path / "other"
         other.mkdir()
-        data = {
-            "schema_version": lib.AUDIT_SCHEMA_VERSION,
-            "root": str(other),
-            "runtime_uid": lib.RUNTIME_UID,
-            "runtime_gid": lib.RUNTIME_GID,
-            "products": [
-                {
-                    "product_id": 1,
-                    "runtime_writable": False,
-                    "status": "not_writable",
-                }
-            ],
-        }
+        record = _product_record(
+            root,
+            1,
+            runtime_writable=False,
+            status=lib.ProductDirStatus.NOT_WRITABLE.value,
+        )
+        data = _audit_file_wrapper(root, [record])
+        data["root"] = str(other)
         with pytest.raises(ValueError):
             lib.product_ids_from_audit_file(data, expected_root=root)
 
     def test_rejects_manipulated_path(self, tmp_path: Path):
         root = _upload_root(tmp_path)
         _product_dir(root, 1)
-        data = {
-            "schema_version": lib.AUDIT_SCHEMA_VERSION,
-            "root": str(root),
-            "runtime_uid": lib.RUNTIME_UID,
-            "runtime_gid": lib.RUNTIME_GID,
-            "products": [
-                {
-                    "product_id": 1,
-                    "path": str(root / "products" / "999"),
-                    "runtime_writable": False,
-                    "status": "not_writable",
-                }
-            ],
-        }
+        record = _product_record(
+            root,
+            1,
+            path=str(root / "products" / "999"),
+            runtime_writable=False,
+            status=lib.ProductDirStatus.NOT_WRITABLE.value,
+        )
+        data = _audit_file_wrapper(root, [record])
+        with pytest.raises(ValueError):
+            lib.product_ids_from_audit_file(data, expected_root=root)
+
+    def test_rejects_non_string_path(self, tmp_path: Path):
+        root = _upload_root(tmp_path)
+        _product_dir(root, 1)
+        record = _product_record(root, 1)
+        record["path"] = 123
+        data = _audit_file_wrapper(root, [record])
+        with pytest.raises(ValueError):
+            lib.product_ids_from_audit_file(data, expected_root=root)
+
+    def test_rejects_missing_required_fields(self, tmp_path: Path):
+        root = _upload_root(tmp_path)
+        data = _audit_file_wrapper(root, [{"product_id": 1}])
+        with pytest.raises(ValueError):
+            lib.product_ids_from_audit_file(data, expected_root=root)
+
+    def test_rejects_invalid_status(self, tmp_path: Path):
+        root = _upload_root(tmp_path)
+        _product_dir(root, 1)
+        record = _product_record(root, 1, status="bogus")
+        data = _audit_file_wrapper(root, [record])
+        with pytest.raises(ValueError):
+            lib.product_ids_from_audit_file(data, expected_root=root)
+
+    def test_rejects_inconsistent_writable_flag(self, tmp_path: Path):
+        root = _upload_root(tmp_path)
+        _product_dir(root, 1)
+        record = _product_record(
+            root,
+            1,
+            runtime_writable=False,
+            status=lib.ProductDirStatus.WRITABLE.value,
+        )
+        data = _audit_file_wrapper(root, [record])
+        with pytest.raises(ValueError):
+            lib.product_ids_from_audit_file(data, expected_root=root)
+
+    def test_rejects_duplicate_product_ids(self, tmp_path: Path):
+        root = _upload_root(tmp_path)
+        _product_dir(root, 1)
+        record = _product_record(
+            root,
+            1,
+            runtime_writable=False,
+            status=lib.ProductDirStatus.NOT_WRITABLE.value,
+        )
+        data = _audit_file_wrapper(root, [record, dict(record)])
         with pytest.raises(ValueError):
             lib.product_ids_from_audit_file(data, expected_root=root)
 
@@ -328,12 +472,9 @@ class TestAuditManifest:
         _chown(path, 1000, 1000)
         os.chmod(path, 0o775)
         audit_path = tmp_path / "audit.json"
-        code = audit_main(["--root", str(root), "--product-id", "50", "--json"])
-        assert code == 1
-        # capture json via lib instead
-        inspections = lib.audit_upload_root(root, product_ids=[50])
+        result = _audit_result(root, product_ids=[50])
         audit_path.write_text(
-            lib.stable_audit_json(lib.audit_payload(root, inspections)),
+            lib.stable_audit_json(lib.audit_payload(root, result)),
             encoding="utf-8",
         )
         code = repair_main(

@@ -15,7 +15,7 @@ from scripts.ops.upload_volume_permissions_lib import (
     TARGET_DIR_MODE,
     TARGET_FILE_MODE,
     ProductDirStatus,
-    apply_planned_change,
+    apply_product_repair,
     format_human_report,
     load_audit_file,
     parse_product_id,
@@ -172,12 +172,15 @@ def main(argv: list[str] | None = None) -> int:
                 f"after={change.after_uid}:{change.after_gid}:{oct(change.after_mode)}"
             )
         if args.apply:
-            for change in planned:
-                try:
-                    apply_planned_change(change)
-                except OSError as exc:
-                    print(f"apply_failed path={change.path} error={exc}", file=sys.stderr)
-                    exit_code = 1
+            try:
+                apply_product_repair(root, product_id, planned)
+            except OSError as exc:
+                print(
+                    f"apply_failed product_id={product_id} error={exc}",
+                    file=sys.stderr,
+                )
+                exit_code = 1
+                continue
             ok, reason = verify_product_dir_repair(
                 root,
                 product_id,
