@@ -40,6 +40,53 @@ Compose network `karzar`: Postgres `db:5432`, Redis `redis:6379`. Host maps: API
 ./scripts/check_backup_health.sh                # read-only local + offsite evidence
 ```
 
+### Upload volume permissions (product images)
+
+**Identity (live VPS / API container `lathe_api`):**
+
+| Item | Value |
+|------|--------|
+| Docker volume | `karzar_karzar_uploads` |
+| Container mount | `/app/data/uploads` |
+| API runtime user | `appuser` |
+| Runtime UID / GID | `100` / `101` |
+
+The named volume mount is independent of ownership set in the Docker image layer (`Dockerfile` may `chown` under `/app/data/uploads`, but the live volume hides that layer). `docker-entrypoint.sh` does **not** initialize upload permissions. Deploy/rsync excludes `data/uploads/`; backup/restore tar archives **preserve numeric UID/GID**, so a restore can reintroduce legacy ownership.
+
+**Failure mode:** Product directories owned `1000:1000` with mode `775` are not writable by UID `100` (group `101` is not the directory group). Admin image upload then fails at `target_path.write_bytes(...)` in `app/utils/file_storage.py` (`PermissionError` → HTTP 500).
+
+**Read-only audit** (never mutates the filesystem):
+
+Writability is derived from POSIX owner/group/other mode bits for the configured runtime UID/GID. ACLs, extended attributes, mandatory access control, or other non-mode access controls are **not** modeled; a directory reported writable here is not a guarantee that every filesystem configuration will allow creating a new file (for example when ACLs deny write despite mode bits). Treat non-writable results as actionable; treat writable results as necessary but not sufficient where ACLs may apply.
+
+```bash
+docker compose exec app python3 scripts/ops/audit_upload_volume_permissions.py --root /app/data/uploads
+docker compose exec app python3 scripts/ops/audit_upload_volume_permissions.py --root /app/data/uploads --product-id 3794
+docker compose exec app python3 scripts/ops/audit_upload_volume_permissions.py --root /app/data/uploads --json
+```
+
+Exit non-zero when the uploads layout scan fails, any inspected product directory is not writable for the runtime identity, or inspection errors occur. An empty but valid `products/` directory exits zero.
+
+**Controlled repair** (dry-run default; no whole-volume `chown`):
+
+1. Run audit (JSON optional) and record product IDs + paths.
+2. Dry-run repair for explicit IDs only; review planned metadata changes.
+3. Obtain Owner authorization; take a uploads backup (`scripts/backup_uploads.sh`) before mutation when operating on production — operator responsibility, not automatic in the repair script.
+4. Apply only with `--apply --confirm APPLY` after authorization.
+5. Re-run read-only audit to verify writability.
+
+```bash
+python3 scripts/ops/repair_upload_product_dir_permissions.py --root /app/data/uploads --product-id 4140
+python3 scripts/ops/repair_upload_product_dir_permissions.py --root /app/data/uploads --from-audit-file audit.json
+python3 scripts/ops/repair_upload_product_dir_permissions.py --root /app/data/uploads --product-id 4140 --apply --confirm APPLY
+```
+
+Repairs only `products/{id}/` for explicitly selected IDs (or non-writable entries validated from an audit JSON with matching `--root`). Sets directories to `100:101` mode `775`, regular files to `100:101` mode `664`; skips symlinks; does not change file contents. No automatic repair on startup or during `restore_uploads.sh`.
+
+**Post-restore:** After `restore_uploads.sh`, run a full read-only audit; if legacy ownership returns, use separately authorized targeted repair — do not add automatic repair to restore.
+
+**2026-10-31 incident record:** Product upload directories **3794** (INSIZE SKU 5024) and **4140** (SKU 5042) were repaired in production during the incident. Exclude them from future bulk repair manifests unless a new, independently verified reason exists (document exclusions in the manifest procedure — the tools do not hardcode permanent ID blocks).
+
 ### Readiness tiers (do not collapse these)
 
 | Tier | Meaning | Current truth |
