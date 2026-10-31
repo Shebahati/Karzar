@@ -145,7 +145,7 @@ def main(argv: list[str] | None = None) -> int:
 
     exit_code = 0
     for product_id in deduped:
-        planned, skipped, inspection = plan_product_dir_repair(
+        plan, skipped, inspection = plan_product_dir_repair(
             root,
             product_id,
             runtime_uid=args.runtime_uid,
@@ -163,17 +163,17 @@ def main(argv: list[str] | None = None) -> int:
             print(f"product_id={product_id} repair_unavailable status={inspection.status.value}")
             exit_code = 1
             continue
-        if not planned:
+        if plan is None or not plan.has_changes():
             print(f"product_id={product_id} already_correct=true")
-        for change in planned:
+        for change in plan.display_changes() if plan is not None else []:
             print(
                 f"planned path={change.path} change={change.change} "
                 f"before={change.before_uid}:{change.before_gid}:{oct(change.before_mode or 0)} "
                 f"after={change.after_uid}:{change.after_gid}:{oct(change.after_mode)}"
             )
-        if args.apply:
+        if args.apply and plan is not None and plan.has_changes():
             try:
-                apply_product_repair(root, product_id, planned)
+                apply_product_repair(plan)
             except OSError as exc:
                 print(
                     f"apply_failed product_id={product_id} error={exc}",

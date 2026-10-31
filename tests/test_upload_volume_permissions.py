@@ -344,6 +344,37 @@ class TestRepairDryRunAndApply:
         assert stat.S_ISLNK(after.st_mode)
         assert after.st_uid == before.st_uid
 
+
+class TestUploadRootSymlink:
+    def test_upload_root_symlink_rejected(self, tmp_path: Path):
+        real = tmp_path / "real-uploads"
+        real.mkdir()
+        link = tmp_path / "uploads-link"
+        link.symlink_to(real)
+        with pytest.raises(ValueError, match="symlink"):
+            lib.resolve_upload_root(link)
+        result = _audit_result(link)
+        assert result.scan_error is not None
+        assert result.scan_error.code == "upload_root_invalid"
+
+
+class TestToctouInodeBinding:
+    def _plan(self, root: Path, product_id: int) -> lib.ProductRepairPlan:
+        product = root / "products" / str(product_id)
+        os.chmod(product, 0o755)
+        for entry in product.iterdir():
+            if entry.is_file():
+                os.chmod(entry, 0o600)
+        plan, _, inspection = lib.plan_product_dir_repair(
+            root,
+            product_id,
+            runtime_uid=os.getuid(),
+            runtime_gid=os.getgid(),
+        )
+        assert plan is not None and plan.has_changes()
+        assert inspection.status == lib.ProductDirStatus.WRITABLE
+        return plan
+
     def test_apply_rejects_symlink_file_replacement(self, tmp_path: Path):
         root = _upload_root(tmp_path)
         product = _product_dir(root, 70)
@@ -351,37 +382,60 @@ class TestRepairDryRunAndApply:
         target.write_bytes(b"secret")
         file_path = product / "image.jpg"
         file_path.write_bytes(b"bytes")
-        os.chmod(product, 0o755)
-        os.chmod(file_path, 0o600)
-        planned, _, _ = lib.plan_product_dir_repair(
-            root,
-            70,
-            runtime_uid=os.getuid(),
-            runtime_gid=os.getgid(),
-        )
-        assert planned
+        plan = self._plan(root, 70)
         file_path.unlink()
         file_path.symlink_to(target)
         with pytest.raises(OSError):
-            lib.apply_product_repair(root, 70, planned)
+            lib.apply_product_repair(plan)
 
     def test_apply_rejects_product_dir_symlink_race(self, tmp_path: Path):
         root = _upload_root(tmp_path)
         product = _product_dir(root, 71)
         outside = tmp_path / "outside-dir"
         outside.mkdir()
-        os.chmod(product, 0o755)
-        planned, _, _ = lib.plan_product_dir_repair(
-            root,
-            71,
-            runtime_uid=os.getuid(),
-            runtime_gid=os.getgid(),
-        )
-        assert planned
+        plan = self._plan(root, 71)
         product.rmdir()
         (root / "products" / "71").symlink_to(outside)
         with pytest.raises(OSError):
-            lib.apply_product_repair(root, 71, planned)
+            lib.apply_product_repair(plan)
+
+    def test_apply_rejects_products_directory_replacement(self, tmp_path: Path):
+        root = _upload_root(tmp_path)
+        product = _product_dir(root, 72)
+        (product / "a.jpg").write_bytes(b"x")
+        plan = self._plan(root, 72)
+        products = root / "products"
+        backup = root / "products_backup"
+        products.rename(backup)
+        replacement = tmp_path / "replacement_products"
+        replacement.mkdir()
+        (replacement / "72").mkdir()
+        products.symlink_to(replacement)
+        try:
+            with pytest.raises(OSError):
+                lib.apply_product_repair(plan)
+        finally:
+            products.unlink(missing_ok=True)
+            backup.rename(products)
+
+    def test_apply_rejects_regular_file_inode_replacement(self, tmp_path: Path):
+        root = _upload_root(tmp_path)
+        product = _product_dir(root, 73)
+        file_path = product / "keep.jpg"
+        file_path.write_bytes(b"original")
+        outside = tmp_path / "outside-target"
+        outside.write_bytes(b"outside")
+        os.chmod(outside, 0o600)
+        before_outside = outside.stat()
+        plan = self._plan(root, 73)
+        file_path.unlink()
+        file_path.write_bytes(b"replacement-bytes")
+        os.chmod(file_path, 0o600)
+        with pytest.raises(OSError):
+            lib.apply_product_repair(plan)
+        assert outside.stat().st_mode == before_outside.st_mode
+        assert file_path.read_bytes() == b"replacement-bytes"
+        assert (file_path.stat().st_mode & 0o777) == 0o600
 
 
 class TestAuditManifest:

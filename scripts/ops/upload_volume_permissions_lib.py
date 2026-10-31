@@ -94,6 +94,12 @@ class AuditRunResult:
 
 
 @dataclass(frozen=True)
+class InodeIdentity:
+    st_dev: int
+    st_ino: int
+
+
+@dataclass(frozen=True)
 class PlannedChange:
     path: str
     change: str
@@ -103,6 +109,35 @@ class PlannedChange:
     after_uid: int
     after_gid: int
     after_mode: int
+    identity: InodeIdentity | None = None
+
+
+@dataclass(frozen=True)
+class PlannedFileChange:
+    name: str
+    identity: InodeIdentity
+    metadata: PlannedChange
+
+
+@dataclass(frozen=True)
+class ProductRepairPlan:
+    upload_root: str
+    product_id: int
+    upload_root_identity: InodeIdentity
+    products_identity: InodeIdentity
+    product_dir_identity: InodeIdentity
+    directory_change: PlannedChange | None
+    file_changes: tuple[PlannedFileChange, ...]
+
+    def has_changes(self) -> bool:
+        return self.directory_change is not None or bool(self.file_changes)
+
+    def display_changes(self) -> list[PlannedChange]:
+        out: list[PlannedChange] = []
+        if self.directory_change is not None:
+            out.append(self.directory_change)
+        out.extend(item.metadata for item in self.file_changes)
+        return out
 
 
 @dataclass(frozen=True)
@@ -119,11 +154,29 @@ def parse_product_id(raw: str) -> int:
 
 
 def resolve_upload_root(root: Path) -> Path:
+    path = root.expanduser().absolute()
     try:
-        resolved = root.resolve()
+        st = path.lstat()
+    except FileNotFoundError:
+        return path
     except OSError as exc:
-        raise ValueError(f"cannot resolve uploads root: {exc}") from exc
-    return resolved
+        raise ValueError(f"cannot access uploads root: {exc}") from exc
+    if stat.S_ISLNK(st.st_mode):
+        raise ValueError(f"upload root path is a symlink: {path}")
+    return path
+
+
+def _inode_identity(st: os.stat_result) -> InodeIdentity:
+    return InodeIdentity(st.st_dev, st.st_ino)
+
+
+def _assert_fd_identity(fd: int, expected: InodeIdentity, label: str) -> None:
+    actual = _inode_identity(os.fstat(fd))
+    if actual != expected:
+        raise OSError(
+            errno.ESTALE,
+            f"{label} filesystem identity changed (dev/ino mismatch)",
+        )
 
 
 def resolve_products_root(upload_root: Path) -> Path:
@@ -321,7 +374,11 @@ def _lstat_path(path: Path) -> os.stat_result | AuditScanError:
 
 def validate_upload_layout(upload_root: Path) -> AuditScanError | None:
     """Fail-closed layout checks before a full products scan."""
-    root = resolve_upload_root(upload_root)
+    try:
+        root = resolve_upload_root(upload_root)
+    except ValueError as exc:
+        return AuditScanError("upload_root_invalid", str(exc), str(upload_root))
+
     root_stat = _lstat_path(root)
     if isinstance(root_stat, AuditScanError):
         if root_stat.code == "path_missing":
@@ -419,7 +476,13 @@ def audit_upload_root(
     runtime_uid: int = RUNTIME_UID,
     runtime_gid: int = RUNTIME_GID,
 ) -> AuditRunResult:
-    root = resolve_upload_root(upload_root)
+    try:
+        root = resolve_upload_root(upload_root)
+    except ValueError as exc:
+        return AuditRunResult(
+            [],
+            AuditScanError("upload_root_invalid", str(exc), str(upload_root)),
+        )
     scan_error: AuditScanError | None = None
     if product_ids is None:
         ids, scan_error = enumerate_product_ids(root)
@@ -519,11 +582,10 @@ def plan_product_dir_repair(
     *,
     runtime_uid: int = RUNTIME_UID,
     runtime_gid: int = RUNTIME_GID,
-) -> tuple[list[PlannedChange], list[SkippedEntry], ProductDirInspection]:
+) -> tuple[ProductRepairPlan | None, list[SkippedEntry], ProductDirInspection]:
     inspection = inspect_product_dir(
         upload_root, product_id, runtime_uid=runtime_uid, runtime_gid=runtime_gid
     )
-    planned: list[PlannedChange] = []
     skipped: list[SkippedEntry] = []
 
     if inspection.status in (
@@ -532,13 +594,17 @@ def plan_product_dir_repair(
         ProductDirStatus.SYMLINK,
         ProductDirStatus.NOT_A_DIRECTORY,
     ):
-        return planned, skipped, inspection
+        return None, skipped, inspection
 
-    path = Path(inspection.path)
     try:
-        st = path.lstat()
+        literal_root = resolve_upload_root(upload_root)
+        products_path = literal_root / PRODUCTS_SUBDIR
+        product_path = product_dir_path(upload_root, product_id)
+        root_st = literal_root.lstat()
+        products_st = products_path.lstat()
+        product_st = product_path.lstat()
     except OSError as exc:
-        return planned, skipped, ProductDirInspection(
+        return None, skipped, ProductDirInspection(
             product_id=inspection.product_id,
             path=inspection.path,
             exists=inspection.exists,
@@ -552,25 +618,41 @@ def plan_product_dir_repair(
             error=str(exc),
         )
 
-    if _needs_metadata_change(st, runtime_uid, runtime_gid, TARGET_DIR_MODE):
-        planned.append(
-            PlannedChange(
-                path=str(path),
-                change="chown_chmod_directory",
-                before_uid=st.st_uid,
-                before_gid=st.st_gid,
-                before_mode=st.st_mode & 0o777,
-                after_uid=runtime_uid,
-                after_gid=runtime_gid,
-                after_mode=TARGET_DIR_MODE,
-            )
+    if stat.S_ISLNK(root_st.st_mode) or stat.S_ISLNK(products_st.st_mode):
+        return None, skipped, ProductDirInspection(
+            product_id=inspection.product_id,
+            path=inspection.path,
+            exists=inspection.exists,
+            dir_uid=inspection.dir_uid,
+            dir_gid=inspection.dir_gid,
+            dir_mode=inspection.dir_mode,
+            runtime_uid=inspection.runtime_uid,
+            runtime_gid=inspection.runtime_gid,
+            runtime_writable=False,
+            status=ProductDirStatus.ERROR,
+            error="symlink in upload layout",
         )
 
+    directory_change: PlannedChange | None = None
+    if _needs_metadata_change(product_st, runtime_uid, runtime_gid, TARGET_DIR_MODE):
+        directory_change = PlannedChange(
+            path=str(product_path),
+            change="chown_chmod_directory",
+            before_uid=product_st.st_uid,
+            before_gid=product_st.st_gid,
+            before_mode=product_st.st_mode & 0o777,
+            after_uid=runtime_uid,
+            after_gid=runtime_gid,
+            after_mode=TARGET_DIR_MODE,
+            identity=_inode_identity(product_st),
+        )
+
+    file_changes: list[PlannedFileChange] = []
     try:
-        entries = list(os.scandir(path))
+        entries = list(os.scandir(product_path))
     except OSError as exc:
-        skipped.append(SkippedEntry(path=str(path), reason=f"scandir_failed:{exc}"))
-        return planned, skipped, inspection
+        skipped.append(SkippedEntry(path=str(product_path), reason=f"scandir_failed:{exc}"))
+        return None, skipped, inspection
 
     for entry in entries:
         entry_path = Path(entry.path)
@@ -595,21 +677,36 @@ def plan_product_dir_repair(
                 SkippedEntry(path=str(entry_path), reason="non_regular_file_skipped")
             )
             continue
-        if _needs_metadata_change(est, runtime_uid, runtime_gid, TARGET_FILE_MODE):
-            planned.append(
-                PlannedChange(
-                    path=str(entry_path),
-                    change="chown_chmod_file",
-                    before_uid=est.st_uid,
-                    before_gid=est.st_gid,
-                    before_mode=est.st_mode & 0o777,
-                    after_uid=runtime_uid,
-                    after_gid=runtime_gid,
-                    after_mode=TARGET_FILE_MODE,
-                )
-            )
+        if not _needs_metadata_change(est, runtime_uid, runtime_gid, TARGET_FILE_MODE):
+            continue
+        metadata = PlannedChange(
+            path=str(entry_path),
+            change="chown_chmod_file",
+            before_uid=est.st_uid,
+            before_gid=est.st_gid,
+            before_mode=est.st_mode & 0o777,
+            after_uid=runtime_uid,
+            after_gid=runtime_gid,
+            after_mode=TARGET_FILE_MODE,
+            identity=_inode_identity(est),
+        )
+        file_changes.append(
+            PlannedFileChange(name=entry.name, identity=_inode_identity(est), metadata=metadata)
+        )
 
-    return planned, skipped, inspection
+    if directory_change is None and not file_changes:
+        return None, skipped, inspection
+
+    plan = ProductRepairPlan(
+        upload_root=str(literal_root),
+        product_id=product_id,
+        upload_root_identity=_inode_identity(root_st),
+        products_identity=_inode_identity(products_st),
+        product_dir_identity=_inode_identity(product_st),
+        directory_change=directory_change,
+        file_changes=tuple(file_changes),
+    )
+    return plan, skipped, inspection
 
 
 def _require_o_nofollow() -> None:
@@ -640,57 +737,73 @@ def _fchown_chmod_metadata(
     os.fchmod(fd, mode)
 
 
-def apply_product_repair(
-    upload_root: Path,
-    product_id: int,
-    planned: list[PlannedChange],
-) -> None:
-    """Apply planned metadata changes using no-follow descriptor operations."""
+def _open_dir_nofollow(name: str, *, dir_fd: int | None = None) -> int:
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    if dir_fd is None:
+        return os.open(name, flags)
+    return os.open(name, flags, dir_fd=dir_fd)
+
+
+def _open_file_nofollow(name: str, *, dir_fd: int) -> int:
+    return os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=dir_fd)
+
+
+def apply_product_repair(plan: ProductRepairPlan) -> None:
+    """Apply planned metadata changes with descriptor-relative, inode-bound updates."""
     _require_o_nofollow()
-    if not planned:
+    if not plan.has_changes():
         return
 
-    product_path = product_dir_path(upload_root, product_id)
-    dir_changes = [c for c in planned if c.change == "chown_chmod_directory"]
-    file_changes = [c for c in planned if c.change == "chown_chmod_file"]
-    if len(dir_changes) > 1:
-        raise ValueError("multiple directory changes in one product repair plan")
-
-    dir_fd = os.open(
-        product_path,
-        os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
-    )
+    root_fd = _open_dir_nofollow(plan.upload_root)
     try:
-        if dir_changes:
-            change = dir_changes[0]
-            _fchown_chmod_metadata(
-                dir_fd,
-                uid=change.after_uid,
-                gid=change.after_gid,
-                mode=change.after_mode,
-                expect_dir=True,
-            )
-        for change in file_changes:
-            name = Path(change.path).name
-            if name in {".", ".."} or "/" in name:
-                raise ValueError(f"unsafe planned file name: {name!r}")
-            file_fd = os.open(
-                name,
-                os.O_RDONLY | os.O_NOFOLLOW,
-                dir_fd=dir_fd,
-            )
+        _assert_fd_identity(root_fd, plan.upload_root_identity, "upload_root")
+        products_fd = _open_dir_nofollow(PRODUCTS_SUBDIR, dir_fd=root_fd)
+        try:
+            _assert_fd_identity(products_fd, plan.products_identity, "products")
+            product_fd = _open_dir_nofollow(str(plan.product_id), dir_fd=products_fd)
             try:
-                _fchown_chmod_metadata(
-                    file_fd,
-                    uid=change.after_uid,
-                    gid=change.after_gid,
-                    mode=change.after_mode,
-                    expect_dir=False,
+                _assert_fd_identity(
+                    product_fd, plan.product_dir_identity, "product_directory"
                 )
+                if plan.directory_change is not None:
+                    _assert_fd_identity(
+                        product_fd,
+                        plan.directory_change.identity or plan.product_dir_identity,
+                        "product_directory",
+                    )
+                    change = plan.directory_change
+                    _fchown_chmod_metadata(
+                        product_fd,
+                        uid=change.after_uid,
+                        gid=change.after_gid,
+                        mode=change.after_mode,
+                        expect_dir=True,
+                    )
+                for file_change in plan.file_changes:
+                    name = file_change.name
+                    if name in {".", ".."} or "/" in name or "\\" in name:
+                        raise ValueError(f"unsafe planned file name: {name!r}")
+                    file_fd = _open_file_nofollow(name, dir_fd=product_fd)
+                    try:
+                        _assert_fd_identity(
+                            file_fd, file_change.identity, f"file:{name}"
+                        )
+                        meta = file_change.metadata
+                        _fchown_chmod_metadata(
+                            file_fd,
+                            uid=meta.after_uid,
+                            gid=meta.after_gid,
+                            mode=meta.after_mode,
+                            expect_dir=False,
+                        )
+                    finally:
+                        os.close(file_fd)
             finally:
-                os.close(file_fd)
+                os.close(product_fd)
+        finally:
+            os.close(products_fd)
     finally:
-        os.close(dir_fd)
+        os.close(root_fd)
 
 
 def apply_planned_change(change: PlannedChange) -> None:
