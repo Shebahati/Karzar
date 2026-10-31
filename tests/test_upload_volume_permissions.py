@@ -556,6 +556,7 @@ class TestAuditManifest:
             lib.stable_audit_json(lib.audit_payload(root, result)),
             encoding="utf-8",
         )
+        audit_data = json.loads(audit_path.read_text(encoding="utf-8"))
         code = repair_main(
             [
                 "--root",
@@ -563,9 +564,9 @@ class TestAuditManifest:
                 "--from-audit-file",
                 str(audit_path),
                 "--runtime-uid",
-                str(os.getuid()),
+                str(audit_data["runtime_uid"]),
                 "--runtime-gid",
-                str(os.getgid()),
+                str(audit_data["runtime_gid"]),
             ]
         )
         assert code == 0
