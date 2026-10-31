@@ -445,13 +445,15 @@ def enumerate_product_ids(upload_root: Path) -> tuple[list[int], AuditScanError 
     try:
         with os.scandir(products) as entries:
             for entry in entries:
+                if not PRODUCT_ID_RE.fullmatch(entry.name):
+                    continue
+                product_id = int(entry.name)
                 if entry.is_symlink():
+                    product_ids.append(product_id)
                     continue
                 if not entry.is_dir(follow_symlinks=False):
                     continue
-                if not PRODUCT_ID_RE.fullmatch(entry.name):
-                    continue
-                product_ids.append(int(entry.name))
+                product_ids.append(product_id)
     except OSError as exc:
         return [], AuditScanError(
             "products_enumerate_failed",

@@ -202,6 +202,31 @@ class TestAuditScanLayout:
         assert result.scan_error is not None
         assert result.scan_error.code == "products_symlink"
 
+    def test_full_audit_reports_numeric_product_symlink(self, tmp_path: Path):
+        root = _upload_root(tmp_path)
+        _product_dir(root, 10)
+        target = tmp_path / "symlink-target"
+        target.mkdir()
+        marker = target / "marker.txt"
+        marker.write_bytes(b"untouched")
+        before_target = target.lstat()
+        before_marker = marker.lstat()
+        link = root / "products" / "12"
+        link.symlink_to(target)
+        result = _audit_result(root)
+        assert result.scan_error is None
+        by_id = {row.product_id: row for row in result.inspections}
+        assert 10 in by_id
+        assert 12 in by_id
+        row = by_id[12]
+        assert row.status == lib.ProductDirStatus.SYMLINK
+        assert row.path == str(link)
+        assert row.error == "product path is a symlink"
+        assert audit_main(["--root", str(root)]) == 1
+        assert target.lstat().st_ino == before_target.st_ino
+        assert marker.lstat().st_ino == before_marker.st_ino
+        assert marker.read_bytes() == b"untouched"
+
     def test_single_product_requires_layout(self, tmp_path: Path):
         root = tmp_path / "uploads"
         root.mkdir()
