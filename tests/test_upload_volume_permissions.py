@@ -453,14 +453,34 @@ class TestToctouInodeBinding:
         os.chmod(outside, 0o600)
         before_outside = outside.stat()
         plan = self._plan(root, 73)
+        before_ino = file_path.stat().st_ino
         file_path.unlink()
         file_path.write_bytes(b"replacement-bytes")
         os.chmod(file_path, 0o600)
+        after_stat = file_path.stat()
+        # Some environments reuse inode numbers after unlink+create; binding must
+        # use size/mtime as well as dev/ino (see InodeIdentity).
         with pytest.raises(OSError):
             lib.apply_product_repair(plan)
         assert outside.stat().st_mode == before_outside.st_mode
         assert file_path.read_bytes() == b"replacement-bytes"
         assert (file_path.stat().st_mode & 0o777) == 0o600
+        assert after_stat.st_size != len(b"original") or after_stat.st_ino != before_ino
+
+    def test_apply_rejects_replaced_file_same_length_different_mtime(self, tmp_path: Path):
+        """Regression: dev/ino reuse must not allow mutating a replaced file."""
+        root = _upload_root(tmp_path)
+        product = _product_dir(root, 74)
+        file_path = product / "fixedlen.bin"
+        payload = b"x" * 32
+        file_path.write_bytes(payload)
+        plan = self._plan(root, 74)
+        file_path.unlink()
+        file_path.write_bytes(payload)
+        os.utime(file_path, (1, 1))
+        with pytest.raises(OSError):
+            lib.apply_product_repair(plan)
+        assert file_path.read_bytes() == payload
 
 
 class TestAuditManifest:

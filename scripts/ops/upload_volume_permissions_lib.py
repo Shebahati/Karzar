@@ -95,8 +95,17 @@ class AuditRunResult:
 
 @dataclass(frozen=True)
 class InodeIdentity:
+    """Bind planned metadata changes to a specific directory entry snapshot.
+
+    dev/ino alone is insufficient: some filesystems reuse inode numbers after
+    unlink+create at the same path. Include size and mtime nanoseconds so a
+    replaced regular file cannot be modified through a stale plan.
+    """
+
     st_dev: int
     st_ino: int
+    st_size: int
+    st_mtime_ns: int
 
 
 @dataclass(frozen=True)
@@ -166,8 +175,15 @@ def resolve_upload_root(root: Path) -> Path:
     return path
 
 
+def _mtime_ns(st: os.stat_result) -> int:
+    ns = getattr(st, "st_mtime_ns", None)
+    if ns is not None:
+        return int(ns)
+    return int(st.st_mtime * 1_000_000_000)
+
+
 def _inode_identity(st: os.stat_result) -> InodeIdentity:
-    return InodeIdentity(st.st_dev, st.st_ino)
+    return InodeIdentity(st.st_dev, st.st_ino, st.st_size, _mtime_ns(st))
 
 
 def _assert_fd_identity(fd: int, expected: InodeIdentity, label: str) -> None:
@@ -175,7 +191,7 @@ def _assert_fd_identity(fd: int, expected: InodeIdentity, label: str) -> None:
     if actual != expected:
         raise OSError(
             errno.ESTALE,
-            f"{label} filesystem identity changed (dev/ino mismatch)",
+            f"{label} filesystem identity changed (metadata fingerprint mismatch)",
         )
 
 
