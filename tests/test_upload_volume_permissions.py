@@ -482,6 +482,24 @@ class TestToctouInodeBinding:
             lib.apply_product_repair(plan)
         assert file_path.read_bytes() == payload
 
+    def test_apply_rejects_replaced_file_with_forged_mtime(self, tmp_path: Path):
+        """Adversarial: same size and forged mtime still fail via ctime fingerprint."""
+        root = _upload_root(tmp_path)
+        product = _product_dir(root, 75)
+        file_path = product / "adversarial.bin"
+        original = b"a" * 48
+        file_path.write_bytes(original)
+        plan = self._plan(root, 75)
+        assert len(plan.file_changes) == 1
+        planned = plan.file_changes[0].identity
+        file_path.unlink()
+        file_path.write_bytes(original)
+        atime_ns = planned.st_mtime_ns
+        os.utime(file_path, ns=(atime_ns, planned.st_mtime_ns))
+        with pytest.raises(OSError):
+            lib.apply_product_repair(plan)
+        assert file_path.read_bytes() == original
+
 
 class TestAuditManifest:
     def test_rejects_root_mismatch(self, tmp_path: Path):

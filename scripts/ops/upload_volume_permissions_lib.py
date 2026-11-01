@@ -98,14 +98,15 @@ class InodeIdentity:
     """Bind planned metadata changes to a specific directory entry snapshot.
 
     dev/ino alone is insufficient: some filesystems reuse inode numbers after
-    unlink+create at the same path. Include size and mtime nanoseconds so a
-    replaced regular file cannot be modified through a stale plan.
+    unlink+create at the same path. Include size, mtime, and ctime nanoseconds
+    so a replaced regular file cannot be modified through a stale plan.
     """
 
     st_dev: int
     st_ino: int
     st_size: int
     st_mtime_ns: int
+    st_ctime_ns: int
 
 
 @dataclass(frozen=True)
@@ -182,8 +183,21 @@ def _mtime_ns(st: os.stat_result) -> int:
     return int(st.st_mtime * 1_000_000_000)
 
 
+def _ctime_ns(st: os.stat_result) -> int:
+    ns = getattr(st, "st_ctime_ns", None)
+    if ns is not None:
+        return int(ns)
+    return int(st.st_ctime * 1_000_000_000)
+
+
 def _inode_identity(st: os.stat_result) -> InodeIdentity:
-    return InodeIdentity(st.st_dev, st.st_ino, st.st_size, _mtime_ns(st))
+    return InodeIdentity(
+        st.st_dev,
+        st.st_ino,
+        st.st_size,
+        _mtime_ns(st),
+        _ctime_ns(st),
+    )
 
 
 def _assert_fd_identity(fd: int, expected: InodeIdentity, label: str) -> None:
@@ -783,29 +797,33 @@ def apply_product_repair(plan: ProductRepairPlan) -> None:
                 _assert_fd_identity(
                     product_fd, plan.product_dir_identity, "product_directory"
                 )
-                if plan.directory_change is not None:
-                    _assert_fd_identity(
-                        product_fd,
-                        plan.directory_change.identity or plan.product_dir_identity,
-                        "product_directory",
-                    )
-                    change = plan.directory_change
-                    _fchown_chmod_metadata(
-                        product_fd,
-                        uid=change.after_uid,
-                        gid=change.after_gid,
-                        mode=change.after_mode,
-                        expect_dir=True,
-                    )
+                opened_files: list[tuple[int, PlannedFileChange]] = []
                 for file_change in plan.file_changes:
                     name = file_change.name
                     if name in {".", ".."} or "/" in name or "\\" in name:
                         raise ValueError(f"unsafe planned file name: {name!r}")
                     file_fd = _open_file_nofollow(name, dir_fd=product_fd)
-                    try:
+                    _assert_fd_identity(
+                        file_fd, file_change.identity, f"file:{name}"
+                    )
+                    opened_files.append((file_fd, file_change))
+                try:
+                    if plan.directory_change is not None:
                         _assert_fd_identity(
-                            file_fd, file_change.identity, f"file:{name}"
+                            product_fd,
+                            plan.directory_change.identity
+                            or plan.product_dir_identity,
+                            "product_directory",
                         )
+                        change = plan.directory_change
+                        _fchown_chmod_metadata(
+                            product_fd,
+                            uid=change.after_uid,
+                            gid=change.after_gid,
+                            mode=change.after_mode,
+                            expect_dir=True,
+                        )
+                    for file_fd, file_change in opened_files:
                         meta = file_change.metadata
                         _fchown_chmod_metadata(
                             file_fd,
@@ -814,7 +832,8 @@ def apply_product_repair(plan: ProductRepairPlan) -> None:
                             mode=meta.after_mode,
                             expect_dir=False,
                         )
-                    finally:
+                finally:
+                    for file_fd, _file_change in opened_files:
                         os.close(file_fd)
             finally:
                 os.close(product_fd)
