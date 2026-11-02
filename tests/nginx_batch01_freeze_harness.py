@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import socket
 import subprocess
@@ -74,8 +75,9 @@ def _free_port() -> int:
 
 
 class IsolatedFreezeHarness:
-    def __init__(self, tmp_path: Path) -> None:
+    def __init__(self, tmp_path: Path, *, symlink_site: bool = False) -> None:
         self.root = tmp_path / "nginx_root"
+        self.symlink_site = symlink_site
         self.backend_port = _free_port()
         self.nginx_port = _free_port()
         self.backend_proc: subprocess.Popen[bytes] | None = None
@@ -105,29 +107,35 @@ class IsolatedFreezeHarness:
         maps_placeholder = etc / "conf.d" / "placeholder.conf"
         maps_placeholder.write_text("# empty\n", encoding="utf-8")
 
-        sites_karzar = sites / "karzar"
-        sites_karzar.write_text(
-            textwrap.dedent(
-                f"""
-                upstream karzar_api {{
-                    server 127.0.0.1:{self.backend_port};
+        site_body = textwrap.dedent(
+            f"""
+            upstream karzar_api {{
+                server 127.0.0.1:{self.backend_port};
+            }}
+            server {{
+                listen {self.nginx_port};
+                server_name api.karzartools.com;
+                access_log logs/access.log;
+                include snippets/karzar-batch01-freeze-if.conf;
+                location / {{
+                    proxy_pass http://karzar_api;
+                    proxy_http_version 1.1;
+                    proxy_set_header Connection "";
                 }}
-                server {{
-                    listen {self.nginx_port};
-                    server_name api.karzartools.com;
-                    access_log logs/access.log;
-                    include snippets/karzar-batch01-freeze-if.conf;
-                    location / {{
-                        proxy_pass http://karzar_api;
-                        proxy_http_version 1.1;
-                        proxy_set_header Connection "";
-                    }}
-                }}
-                """
-            ).strip()
-            + "\n",
-            encoding="utf-8",
-        )
+            }}
+            """
+        ).strip() + "\n"
+
+        if self.symlink_site:
+            available_dir = etc / "sites-available"
+            available_dir.mkdir(parents=True, exist_ok=True)
+            available = available_dir / "karzar"
+            available.write_text(site_body, encoding="utf-8")
+            sites_karzar = sites / "karzar"
+            sites_karzar.symlink_to(os.path.relpath(available, sites))
+        else:
+            sites_karzar = sites / "karzar"
+            sites_karzar.write_text(site_body, encoding="utf-8")
 
         nginx_conf = etc / "nginx.conf"
         nginx_conf.write_text(
@@ -148,7 +156,7 @@ class IsolatedFreezeHarness:
         )
 
         # Inactive snippet/maps until controller activates.
-        lib.atomic_write(
+        lib.atomic_write_regular_file(
             lib.PathLayout(root=self.root).server_snippet(),
             lib.render_server_if_snippet(generation_id="test", active=False),
         )

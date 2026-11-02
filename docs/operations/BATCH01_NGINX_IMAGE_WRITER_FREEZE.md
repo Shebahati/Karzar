@@ -81,14 +81,51 @@ Also converge: PATCH/DELETE image subroutes → 503; `GET /ready` → 200; `GET`
 
 **Not a guarantee:** old keepalive connections may still hit pre-reload workers briefly (reproduced in isolated harness).
 
-## Watchdog
+## Watchdog decision table
 
-Independent process: `scripts/ops/nginx_batch01_freeze_watchdog.py --session-dir … --loop`.
+| Session state | `watchdog_mode` | Controller PID | Deadline | Rollback? |
+|---------------|-----------------|----------------|----------|-----------|
+| `FREEZE_PREPARED` / `FREEZE_ACTIVATING` | `activation` | alive | before activation deadline | **No** — activation in progress |
+| `FREEZE_PREPARED` / `FREEZE_ACTIVATING` | `activation` | dead | any | **Yes** — dead controller during activation |
+| `FREEZE_PREPARED` / `FREEZE_ACTIVATING` | `activation` | alive | after activation deadline | **Yes** — stalled activation |
+| `FREEZE_ACTIVE_VERIFIED` | `lease` | n/a | before `freeze_lease_until_monotonic` | **No** — supervised freeze |
+| `FREEZE_ACTIVE_VERIFIED` | `lease` | n/a | after lease | **Yes** — automatic lease expiry |
+| `ROLLBACK_IN_PROGRESS` | any | any | any | **No** — serialize concurrent rollback |
+| `FREEZE_VERIFICATION_FAILED` / `ROLLBACK_REQUESTED` | any | any | any | **Yes** |
 
-Armed only during failed/in-progress activation. **Disarmed** on `FREEZE_ACTIVE_VERIFIED`.
+Readiness: controller with `--with-watchdog` blocks on `watchdog.ready.json` (PID + liveness) before the first nginx mutation.
+
+Process: `scripts/ops/nginx_batch01_freeze_watchdog.py --session-dir … --loop` (isolated tests) or `--once` (systemd oneshot template).
+
+**Armed stays true** after `FREEZE_ACTIVE_VERIFIED` until deactivate, rollback, or lease expiry (`--max-freeze-seconds`, default 4h). Audit: `lease_audit.jsonl`.
 
 Production install of systemd units is **NOT AUTHORIZED** in development; template:
 `deploy/staging/systemd/karzar-nginx-freeze-watchdog.service.template`.
+
+## Nginx reload (production)
+
+Exactly **one** reload per controller transition: `systemctl reload nginx` only (no duplicate `nginx -s reload`).
+
+Isolated harness uses `nginx -s reload` with `-p`/`-c`. Reload log: `reload.log` per session (`mechanism`, return code).
+
+Reload acceptance ≠ config loaded on all workers ≠ request convergence — verify with HTTP convergence probes.
+
+## Rollback scope
+
+Rollback restores **controller-owned** paths only:
+
+- `/etc/nginx/conf.d/karzar-batch01-freeze.maps.conf`
+- `/etc/nginx/snippets/karzar-batch01-freeze-if.conf`
+
+**Does not** rewrite `/etc/nginx/sites-enabled/karzar` (symlink or file). Baseline snapshot of sites layout is stored for **drift detection** only.
+
+Rollback is serialized via `.rollback.lock`. Failed rollback → `MANUAL_RECOVERY_REQUIRED` + operator runbook below.
+
+### Emergency operator recovery (manual)
+
+1. `status --session-id <ID>` — read `state`, `lease_audit.jsonl`, `rollback_*.log`.
+2. If `MANUAL_RECOVERY_REQUIRED`: fix nginx files from `baseline/*.bak`, run `nginx -t`, single `systemctl reload nginx`, verify anonymous POST → 401 JSON.
+3. Remove stale session only after baseline convergence proven.
 
 ## Previous rehearsal failure (20261102_081842_4075063)
 

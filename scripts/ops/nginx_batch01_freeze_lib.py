@@ -2,37 +2,45 @@
 
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import json
 import os
 import shutil
+import signal
 import subprocess
 import time
 import uuid
 from dataclasses import asdict, dataclass, field
 from enum import Enum
 from pathlib import Path
+from typing import Any
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 FREEZE_MARKER_PREFIX = "karzar-batch01-freeze generation="
 
-# Production paths (overridden in isolated tests via env KARZAR_NGINX_FREEZE_ROOT).
 DEFAULT_PRODUCTION_PATHS = {
     "nginx_binary": "/usr/sbin/nginx",
     "sites_enabled_karzar": "/etc/nginx/sites-enabled/karzar",
     "maps_conf": "/etc/nginx/conf.d/karzar-batch01-freeze.maps.conf",
     "server_snippet": "/etc/nginx/snippets/karzar-batch01-freeze-if.conf",
     "sessions_root": "/var/lib/karzar/nginx-freeze-sessions",
-    "watchdog_unit_prefix": "karzar-nginx-freeze-watchdog",
 }
 
 PRODUCTION_MUTATION_ENV = "KARZAR_ALLOW_PRODUCTION_NGINX_MUTATION"
 ISOLATED_ROOT_ENV = "KARZAR_NGINX_FREEZE_ISOLATED_ROOT"
 
+DEFAULT_MAX_FREEZE_SECONDS = 4 * 3600
+DEFAULT_ACTIVATION_LEASE_SECONDS = 120
+WATCHDOG_READY_FILENAME = "watchdog.ready.json"
+ROLLBACK_LOCK_FILENAME = ".rollback.lock"
+
 MAP_VAR_URI = "karzar_uri_is_product_images"
 MAP_VAR_METHOD = "karzar_method_is_mutating"
 MAP_VAR_FLAG = "karzar_freeze_product_image_writes"
+
+CONTROLLER_OWNED_LABELS = ("maps_conf", "server_snippet")
 
 
 class FreezeState(str, Enum):
@@ -48,9 +56,12 @@ class FreezeState(str, Enum):
     MANUAL_RECOVERY_REQUIRED = "MANUAL_RECOVERY_REQUIRED"
 
 
-class ControllerError(Exception):
-    """Operational failure with exit code hint."""
+class WatchdogMode(str, Enum):
+    ACTIVATION = "activation"
+    LEASE = "lease"
 
+
+class ControllerError(Exception):
     def __init__(self, message: str, *, exit_code: int = 1) -> None:
         super().__init__(message)
         self.exit_code = exit_code
@@ -91,9 +102,15 @@ class PathLayout:
         return Path("/etc/nginx/nginx.conf")
 
     def nginx_prefix(self) -> Path:
-        if self.root:
-            return self.root
-        return Path("/")
+        return self.root if self.root else Path("/")
+
+
+@dataclass
+class ReloadResult:
+    ok: bool
+    mechanism: str
+    output: str
+    returncode: int
 
 
 def layout_from_env() -> PathLayout:
@@ -122,7 +139,6 @@ def assert_production_mutation_allowed() -> None:
 
 
 def render_maps_conf(*, generation_id: str, active: bool) -> str:
-    """HTTP-context maps. When inactive, flag map is always 0."""
     gen_line = generation_id if active else "inactive"
     return f"""# Managed by karzar nginx_batch01_freeze_controller — generation={gen_line}
 map $uri ${MAP_VAR_URI} {{
@@ -164,22 +180,84 @@ def collision_preflight(layout: PathLayout) -> list[str]:
         if MAP_VAR_URI in text and "Managed by karzar nginx_batch01_freeze" not in text:
             issues.append(f"foreign maps content at {maps}")
     sites = layout.sites_karzar()
-    if sites.exists():
+    if sites.exists() and not sites.is_symlink():
         content = sites.read_text(encoding="utf-8", errors="replace")
         if "karzar-batch01-freeze-if.conf" not in content:
             issues.append(
                 "sites-enabled/karzar missing include for karzar-batch01-freeze-if.conf "
                 "(one-time include required in api.karzartools.com:443 server block)"
             )
+    elif sites.is_symlink():
+        try:
+            content = sites.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            issues.append("sites-enabled/karzar symlink target unreadable")
+        else:
+            if "karzar-batch01-freeze-if.conf" not in content:
+                issues.append(
+                    "sites-available target missing include for karzar-batch01-freeze-if.conf"
+                )
     return issues
 
 
-def atomic_write(path: Path, content: str, *, mode: int = 0o644) -> None:
+def capture_path_record(path: Path) -> dict[str, Any]:
+    if not path.exists() and not path.is_symlink():
+        return {"kind": "absent"}
+    if path.is_symlink():
+        return {
+            "kind": "symlink",
+            "target": os.readlink(path),
+            "mode": path.lstat().st_mode & 0o7777,
+        }
+    st = path.lstat()
+    return {
+        "kind": "file",
+        "sha256": sha256_file(path),
+        "mode": st.st_mode & 0o7777,
+    }
+
+
+def verify_path_unchanged(path: Path, record: dict[str, Any]) -> None:
+    current = capture_path_record(path)
+    if current != record:
+        raise ControllerError(
+            f"external drift detected on {path}: expected {record!r} got {current!r}",
+            exit_code=3,
+        )
+
+
+def atomic_write_regular_file(path: Path, content: str, *, mode: int = 0o644) -> None:
+    if path.is_symlink():
+        raise ControllerError(f"refusing to replace symlink with file: {path}")
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + f".tmp.{os.getpid()}")
     tmp.write_text(content, encoding="utf-8")
     os.chmod(tmp, mode)
     os.replace(tmp, path)
+
+
+def restore_path_from_record(path: Path, record: dict[str, Any], backup_file: Path) -> None:
+    kind = record.get("kind")
+    if kind == "absent":
+        if path.exists() or path.is_symlink():
+            path.unlink()
+        return
+    if kind == "symlink":
+        target = str(record["target"])
+        if path.exists() or path.is_symlink():
+            path.unlink()
+        path.symlink_to(target)
+        os.chmod(path, record.get("mode", 0o777), follow_symlinks=False)
+        return
+    if kind == "file":
+        if sha256_file(backup_file) != record.get("sha256"):
+            raise ControllerError(f"backup digest mismatch for {path}")
+        if path.is_symlink() or path.exists():
+            path.unlink()
+        shutil.copy2(backup_file, path)
+        os.chmod(path, record.get("mode", 0o644))
+        return
+    raise ControllerError(f"unknown backup record kind for {path}")
 
 
 def http_probe(
@@ -215,13 +293,17 @@ def verify_freeze_blocked(
     *,
     generation_id: str,
     path: str = "/api/v1/products/4140/images",
+    method: str = "POST",
 ) -> tuple[bool, str]:
     url = f"{api_base.rstrip('/')}{path}"
-    code, body, _headers = http_probe(url, method="POST", body=b"{}")
+    body = b"{}" if method in {"POST", "PUT", "PATCH"} else None
+    code, resp_body, _headers = http_probe(url, method=method, body=body)
     marker = f"{FREEZE_MARKER_PREFIX}{generation_id}".encode()
-    if code == 503 and marker in body:
-        return True, f"frozen code=503 marker_ok path={path}"
-    return False, f"expected 503+marker path={path} code={code} body={body[:160]!r}"
+    if code == 503 and marker in resp_body:
+        return True, f"frozen code=503 marker_ok path={path} method={method}"
+    return False, (
+        f"expected 503+marker path={path} method={method} code={code} body={resp_body[:160]!r}"
+    )
 
 
 def verify_ready(api_base: str) -> tuple[bool, str]:
@@ -249,20 +331,20 @@ def verify_freeze_convergence(
     generation_id: str,
     attempts: int = 8,
     interval_seconds: float = 0.5,
-    paths: list[str] | None = None,
 ) -> ConvergenceResult:
-    paths = paths or [
-        "/api/v1/products/4140/images",
-        "/api/v1/products/4140/images/",
-        "/api/v1/products/4140/images/1/primary",
-        "/api/v1/products/4140/images/reorder",
+    paths_methods = [
+        ("POST", "/api/v1/products/4140/images"),
+        ("POST", "/api/v1/products/4140/images/"),
+        ("PATCH", "/api/v1/products/4140/images/1/primary"),
+        ("DELETE", "/api/v1/products/4140/images/1"),
+        ("PUT", "/api/v1/products/4140/images/1"),
     ]
     failures: list[str] = []
     successes = 0
     for attempt in range(attempts):
-        for path in paths:
+        for method, path in paths_methods:
             ok, detail = verify_freeze_blocked(
-                api_base, generation_id=generation_id, path=path
+                api_base, generation_id=generation_id, path=path, method=method
             )
             if ok:
                 successes += 1
@@ -275,7 +357,11 @@ def verify_freeze_convergence(
             successes += 1
         if attempt + 1 < attempts:
             time.sleep(interval_seconds)
-    return ConvergenceResult(successes=successes, attempts=attempts * len(paths) + attempts, failures=failures)
+    return ConvergenceResult(
+        successes=successes,
+        attempts=attempts * len(paths_methods) + attempts,
+        failures=failures,
+    )
 
 
 def verify_baseline_convergence(
@@ -303,23 +389,53 @@ def verify_baseline_convergence(
 
 
 def nginx_test(layout: PathLayout) -> tuple[bool, str]:
-    nginx = layout.nginx_binary()
-    prefix = layout.nginx_prefix()
-    cmd = [str(nginx), "-t", "-p", str(prefix), "-c", str(layout.nginx_conf())]
+    cmd = [
+        str(layout.nginx_binary()),
+        "-t",
+        "-p",
+        str(layout.nginx_prefix()),
+        "-c",
+        str(layout.nginx_conf()),
+    ]
     proc = subprocess.run(cmd, capture_output=True, text=True)
     output = (proc.stdout or "") + (proc.stderr or "")
     return proc.returncode == 0, output.strip()
 
 
-def nginx_reload(layout: PathLayout) -> tuple[bool, str]:
-    nginx = layout.nginx_binary()
-    prefix = layout.nginx_prefix()
-    cmd = [str(nginx), "-s", "reload", "-p", str(prefix), "-c", str(layout.nginx_conf())]
-    proc = subprocess.run(cmd, capture_output=True, text=True)
+def nginx_reload(layout: PathLayout) -> ReloadResult:
     if layout.root:
-        return proc.returncode == 0, (proc.stdout or "") + (proc.stderr or "")
-    proc = subprocess.run(["systemctl", "reload", "nginx"], capture_output=True, text=True)
-    return proc.returncode == 0, (proc.stdout or "") + (proc.stderr or "")
+        mechanism = "nginx_signal_reload"
+        cmd = [
+            str(layout.nginx_binary()),
+            "-s",
+            "reload",
+            "-p",
+            str(layout.nginx_prefix()),
+            "-c",
+            str(layout.nginx_conf()),
+        ]
+    else:
+        mechanism = "systemctl_reload_nginx"
+        cmd = ["systemctl", "reload", "nginx"]
+    proc = subprocess.run(cmd, capture_output=True, text=True)
+    output = (proc.stdout or "") + (proc.stderr or "")
+    return ReloadResult(
+        ok=proc.returncode == 0,
+        mechanism=mechanism,
+        output=output.strip(),
+        returncode=proc.returncode,
+    )
+
+
+def record_reload(ev: SessionEvidence, result: ReloadResult) -> None:
+    ev.reload_count += 1
+    log_path = ev.session_dir / "reload.log"
+    line = (
+        f"count={ev.reload_count} mechanism={result.mechanism} "
+        f"ok={result.ok} rc={result.returncode}\n"
+    )
+    with log_path.open("a", encoding="utf-8") as handle:
+        handle.write(line)
 
 
 @dataclass
@@ -329,13 +445,30 @@ class SessionEvidence:
     state: FreezeState
     paths: PathLayout
     session_dir: Path
-    files: dict[str, str] = field(default_factory=dict)
+    files: dict[str, dict[str, Any]] = field(default_factory=dict)
     controller_pid: int = field(default_factory=os.getpid)
     armed: bool = False
+    watchdog_mode: WatchdogMode | None = None
     watchdog_pid: int | None = None
+    controller_heartbeat_monotonic: float = field(default_factory=time.monotonic)
+    activation_deadline_monotonic: float = 0.0
+    freeze_lease_until_monotonic: float = 0.0
+    max_freeze_seconds: int = DEFAULT_MAX_FREEZE_SECONDS
+    reload_count: int = 0
 
     def state_path(self) -> Path:
         return self.session_dir / "state.json"
+
+    def lease_audit_path(self) -> Path:
+        return self.session_dir / "lease_audit.jsonl"
+
+    def touch_heartbeat(self) -> None:
+        self.controller_heartbeat_monotonic = time.monotonic()
+
+    def append_lease_audit(self, event: str, **fields: Any) -> None:
+        payload = {"ts": time.time(), "event": event, **fields}
+        with self.lease_audit_path().open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(payload, sort_keys=True) + "\n")
 
     def save(self) -> None:
         payload = {
@@ -345,15 +478,24 @@ class SessionEvidence:
             "files": self.files,
             "controller_pid": self.controller_pid,
             "armed": self.armed,
+            "watchdog_mode": self.watchdog_mode.value if self.watchdog_mode else None,
             "watchdog_pid": self.watchdog_pid,
+            "controller_heartbeat_monotonic": self.controller_heartbeat_monotonic,
+            "activation_deadline_monotonic": self.activation_deadline_monotonic,
+            "freeze_lease_until_monotonic": self.freeze_lease_until_monotonic,
+            "max_freeze_seconds": self.max_freeze_seconds,
+            "reload_count": self.reload_count,
             "updated_at": time.time(),
         }
-        atomic_write(self.state_path(), json.dumps(payload, indent=2, sort_keys=True) + "\n")
+        atomic_write_regular_file(
+            self.state_path(), json.dumps(payload, indent=2, sort_keys=True) + "\n"
+        )
 
     @classmethod
     def load(cls, session_dir: Path, layout: PathLayout) -> SessionEvidence:
         data = json.loads(session_dir.joinpath("state.json").read_text(encoding="utf-8"))
-        ev = cls(
+        mode_raw = data.get("watchdog_mode")
+        return cls(
             session_id=data["session_id"],
             generation_id=data["generation_id"],
             state=FreezeState(data["state"]),
@@ -362,29 +504,61 @@ class SessionEvidence:
             files=data.get("files", {}),
             controller_pid=int(data.get("controller_pid", 0)),
             armed=bool(data.get("armed", False)),
+            watchdog_mode=WatchdogMode(mode_raw) if mode_raw else None,
             watchdog_pid=data.get("watchdog_pid"),
+            controller_heartbeat_monotonic=float(
+                data.get("controller_heartbeat_monotonic", time.monotonic())
+            ),
+            activation_deadline_monotonic=float(data.get("activation_deadline_monotonic", 0)),
+            freeze_lease_until_monotonic=float(data.get("freeze_lease_until_monotonic", 0)),
+            max_freeze_seconds=int(data.get("max_freeze_seconds", DEFAULT_MAX_FREEZE_SECONDS)),
+            reload_count=int(data.get("reload_count", 0)),
         )
-        return ev
 
 
-def create_session_backup(layout: PathLayout, *, session_id: str | None = None) -> SessionEvidence:
+def assert_controller_files_unmodified_since_backup(ev: SessionEvidence) -> None:
+    mapping = {
+        "maps_conf": ev.paths.maps_conf(),
+        "server_snippet": ev.paths.server_snippet(),
+    }
+    for label, path in mapping.items():
+        expected = ev.files.get(label)
+        if expected is None:
+            raise ControllerError(f"missing baseline record for {label}")
+        current = capture_path_record(path)
+        if current != expected:
+            raise ControllerError(
+                f"controller-owned drift before mutation on {label}: "
+                f"expected {expected!r} got {current!r}"
+            )
+
+
+def create_session_backup(
+    layout: PathLayout,
+    *,
+    session_id: str | None = None,
+    max_freeze_seconds: int = DEFAULT_MAX_FREEZE_SECONDS,
+) -> SessionEvidence:
     session_id = session_id or time.strftime("%Y%m%d_%H%M%S_") + uuid.uuid4().hex[:8]
     generation_id = uuid.uuid4().hex[:12]
     session_dir = layout.sessions_root() / session_id
     backup_dir = session_dir / "baseline"
     backup_dir.mkdir(parents=True, exist_ok=True)
-    files: dict[str, str] = {}
-    for label, path in (
-        ("sites_karzar", layout.sites_karzar()),
-        ("maps_conf", layout.maps_conf()),
-        ("server_snippet", layout.server_snippet()),
-    ):
-        if path.exists():
-            dest = backup_dir / f"{label}.bak"
-            shutil.copy2(path, dest)
-            files[label] = sha256_file(dest)
-        else:
-            files[label] = "ABSENT"
+    files: dict[str, dict[str, Any]] = {}
+    mapping = {
+        "maps_conf": layout.maps_conf(),
+        "server_snippet": layout.server_snippet(),
+    }
+    for label, path in mapping.items():
+        record = capture_path_record(path)
+        files[label] = record
+        if record["kind"] == "file":
+            shutil.copy2(path, backup_dir / f"{label}.bak")
+    sites_record = capture_path_record(layout.sites_karzar())
+    (session_dir / "sites_karzar.snapshot.json").write_text(
+        json.dumps(sites_record, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
     ev = SessionEvidence(
         session_id=session_id,
         generation_id=generation_id,
@@ -392,47 +566,66 @@ def create_session_backup(layout: PathLayout, *, session_id: str | None = None) 
         paths=layout,
         session_dir=session_dir,
         files=files,
+        max_freeze_seconds=max_freeze_seconds,
     )
     ev.save()
     return ev
 
 
-def restore_session_backup(ev: SessionEvidence) -> None:
+def assert_sites_layout_unchanged(ev: SessionEvidence) -> None:
+    snap_path = ev.session_dir / "sites_karzar.snapshot.json"
+    if not snap_path.exists():
+        return
+    expected = json.loads(snap_path.read_text(encoding="utf-8"))
+    current = capture_path_record(ev.paths.sites_karzar())
+    if current != expected:
+        raise ControllerError(
+            f"sites-enabled/karzar drift detected: expected {expected!r} got {current!r}",
+            exit_code=3,
+        )
+
+
+def restore_controller_owned_files(ev: SessionEvidence) -> None:
     backup_dir = ev.session_dir / "baseline"
     mapping = {
-        "sites_karzar": ev.paths.sites_karzar(),
         "maps_conf": ev.paths.maps_conf(),
         "server_snippet": ev.paths.server_snippet(),
     }
     for label, target in mapping.items():
-        src = backup_dir / f"{label}.bak"
-        digest_expected = ev.files.get(label)
-        if digest_expected == "ABSENT":
-            if target.exists():
+        record = ev.files.get(label)
+        if record is None:
+            raise ControllerError(f"missing file record for {label}")
+        backup_file = backup_dir / f"{label}.bak"
+        if record["kind"] == "absent":
+            if target.exists() or target.is_symlink():
                 target.unlink()
             continue
-        if not src.exists():
-            raise ControllerError(f"missing backup {src}")
-        if sha256_file(src) != digest_expected:
-            raise ControllerError(f"backup checksum mismatch for {label}")
-        atomic_write(target, src.read_text(encoding="utf-8"))
+        if record["kind"] == "file" and not backup_file.exists():
+            raise ControllerError(f"missing backup file {backup_file}")
+        restore_path_from_record(target, record, backup_file)
 
 
 def activate_freeze_files(ev: SessionEvidence) -> None:
-    atomic_write(
+    for label, path in (
+        ("maps_conf", ev.paths.maps_conf()),
+        ("server_snippet", ev.paths.server_snippet()),
+    ):
+        verify_path_unchanged(path, ev.files[label])
+    atomic_write_regular_file(
         ev.paths.maps_conf(),
         render_maps_conf(generation_id=ev.generation_id, active=True),
     )
-    atomic_write(
+    atomic_write_regular_file(
         ev.paths.server_snippet(),
         render_server_if_snippet(generation_id=ev.generation_id, active=True),
     )
 
 
 def deactivate_freeze_files(ev: SessionEvidence) -> None:
-    if ev.paths.maps_conf().exists():
-        ev.paths.maps_conf().unlink()
-    atomic_write(
+    maps = ev.paths.maps_conf()
+    if maps.exists() or maps.is_symlink():
+        maps.unlink()
+    atomic_write_regular_file(
         ev.paths.server_snippet(),
         render_server_if_snippet(generation_id=ev.generation_id, active=False),
     )
@@ -448,40 +641,117 @@ def pid_alive(pid: int) -> bool:
     return True
 
 
-def run_watchdog_once(session_dir: Path, *, api_base: str | None = None) -> int:
-    layout = layout_from_env()
-    ev = SessionEvidence.load(session_dir, layout)
-    if not ev.armed:
-        return 0
-    controller_dead = not pid_alive(ev.controller_pid)
-    rollback_states = {
-        FreezeState.FREEZE_VERIFICATION_FAILED,
-        FreezeState.ROLLBACK_REQUESTED,
-        FreezeState.FREEZE_ACTIVATING,
-        FreezeState.FREEZE_PREPARED,
-    }
-    needs_rollback = ev.armed and (
-        ev.state in rollback_states
-        or (controller_dead and ev.state != FreezeState.FREEZE_ACTIVE_VERIFIED)
-    )
-    if not needs_rollback:
-        return 0
-    ev.state = FreezeState.ROLLBACK_IN_PROGRESS
-    ev.save()
+def acquire_rollback_lock(session_dir: Path) -> int | None:
+    lock_path = session_dir / ROLLBACK_LOCK_FILENAME
+    fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
     try:
-        restore_session_backup(ev)
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        os.close(fd)
+        return None
+    return fd
+
+
+def release_rollback_lock(fd: int | None) -> None:
+    if fd is None:
+        return
+    fcntl.flock(fd, fcntl.LOCK_UN)
+    os.close(fd)
+
+
+def watchdog_should_rollback(ev: SessionEvidence) -> tuple[bool, str]:
+    if not ev.armed:
+        return False, "disarmed"
+    if ev.state == FreezeState.ROLLBACK_IN_PROGRESS:
+        return False, "rollback_already_in_progress"
+    now = time.monotonic()
+    if ev.state in {FreezeState.FREEZE_VERIFICATION_FAILED, FreezeState.ROLLBACK_REQUESTED}:
+        return True, f"explicit_failure_state={ev.state.value}"
+    if ev.watchdog_mode == WatchdogMode.ACTIVATION and ev.state in {
+        FreezeState.FREEZE_PREPARED,
+        FreezeState.FREEZE_ACTIVATING,
+    }:
+        if pid_alive(ev.controller_pid):
+            if now <= ev.activation_deadline_monotonic:
+                return False, "activation_in_progress"
+            return True, "activation_deadline_exceeded"
+        return True, "controller_dead_during_activation"
+    if ev.watchdog_mode == WatchdogMode.LEASE and ev.state == FreezeState.FREEZE_ACTIVE_VERIFIED:
+        if now >= ev.freeze_lease_until_monotonic:
+            return True, "freeze_lease_expired"
+        return False, "lease_active"
+    if ev.watchdog_mode == WatchdogMode.ACTIVATION and ev.state == FreezeState.FREEZE_ACTIVE_VERIFIED:
+        return False, "activation_complete_pending_disarm"
+    return False, f"no_rollback_for_state={ev.state.value}"
+
+
+def write_watchdog_ready(session_dir: Path, *, pid: int) -> None:
+    payload = {"pid": pid, "ready_monotonic": time.monotonic(), "ready_unix": time.time()}
+    atomic_write_regular_file(
+        session_dir / WATCHDOG_READY_FILENAME,
+        json.dumps(payload, sort_keys=True) + "\n",
+    )
+
+
+def wait_for_watchdog_ready(session_dir: Path, *, expected_pid: int, timeout: float = 5.0) -> None:
+    path = session_dir / WATCHDOG_READY_FILENAME
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if path.exists():
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if int(data.get("pid", -1)) == expected_pid and pid_alive(expected_pid):
+                return
+        time.sleep(0.1)
+    raise ControllerError("watchdog readiness handshake failed", exit_code=4)
+
+
+def stop_watchdog_process(ev: SessionEvidence) -> None:
+    if ev.watchdog_pid and pid_alive(ev.watchdog_pid):
+        try:
+            os.kill(ev.watchdog_pid, signal.SIGTERM)
+        except OSError:
+            pass
+    ready = ev.session_dir / WATCHDOG_READY_FILENAME
+    if ready.exists():
+        ready.unlink()
+
+
+def execute_rollback(
+    ev: SessionEvidence,
+    *,
+    api_base: str | None = None,
+    reason: str = "rollback",
+) -> int:
+    lock_fd = acquire_rollback_lock(ev.session_dir)
+    if lock_fd is None:
+        return 0
+    try:
+        ev = SessionEvidence.load(ev.session_dir, ev.paths)
+        should, _why = watchdog_should_rollback(ev)
+        if ev.state not in {
+            FreezeState.ROLLBACK_REQUESTED,
+            FreezeState.FREEZE_VERIFICATION_FAILED,
+            FreezeState.ROLLBACK_IN_PROGRESS,
+        } and not should and reason != "operator":
+            return 0
+        ev.state = FreezeState.ROLLBACK_IN_PROGRESS
+        ev.append_lease_audit("rollback_start", reason=reason)
+        ev.save()
+        restore_controller_owned_files(ev)
         deactivate_freeze_files(ev)
-        ok, out = nginx_test(layout)
+        ok, out = nginx_test(ev.paths)
         if not ok:
             ev.state = FreezeState.MANUAL_RECOVERY_REQUIRED
             ev.save()
-            (session_dir / "watchdog_nginx_test_failed.log").write_text(out, encoding="utf-8")
+            (ev.session_dir / "rollback_nginx_test_failed.log").write_text(out, encoding="utf-8")
             return 3
-        ok, out = nginx_reload(layout)
-        if not ok:
+        reload = nginx_reload(ev.paths)
+        record_reload(ev, reload)
+        ev.save()
+        if not reload.ok:
             ev.state = FreezeState.MANUAL_RECOVERY_REQUIRED
             ev.save()
-            (session_dir / "watchdog_reload_failed.log").write_text(out, encoding="utf-8")
+            (ev.session_dir / "rollback_reload_failed.log").write_text(reload.output, encoding="utf-8")
             return 4
         time.sleep(0.4)
         if api_base:
@@ -489,17 +759,36 @@ def run_watchdog_once(session_dir: Path, *, api_base: str | None = None) -> int:
             if not conv.passed:
                 ev.state = FreezeState.MANUAL_RECOVERY_REQUIRED
                 ev.save()
-                (session_dir / "watchdog_baseline_verify_failed.json").write_text(
+                (ev.session_dir / "rollback_baseline_verify_failed.json").write_text(
                     json.dumps(asdict(conv), indent=2),
                     encoding="utf-8",
                 )
                 return 5
         ev.state = FreezeState.BASELINE_RESTORED_VERIFIED
         ev.armed = False
+        ev.watchdog_mode = None
+        ev.append_lease_audit("rollback_complete", reason=reason)
         ev.save()
+        stop_watchdog_process(ev)
         return 0
     except ControllerError as exc:
+        ev = SessionEvidence.load(ev.session_dir, ev.paths)
         ev.state = FreezeState.MANUAL_RECOVERY_REQUIRED
         ev.save()
-        (session_dir / "watchdog_error.txt").write_text(str(exc), encoding="utf-8")
+        (ev.session_dir / "rollback_error.txt").write_text(str(exc), encoding="utf-8")
         return 2
+    finally:
+        release_rollback_lock(lock_fd)
+
+
+def run_watchdog_once(session_dir: Path, *, api_base: str | None = None) -> int:
+    layout = layout_from_env()
+    ev = SessionEvidence.load(session_dir, layout)
+    write_watchdog_ready(session_dir, pid=os.getpid())
+    should, why = watchdog_should_rollback(ev)
+    if not should:
+        return 0
+    if ev.state == FreezeState.FREEZE_ACTIVE_VERIFIED and why == "freeze_lease_expired":
+        ev.append_lease_audit("lease_expired", why=why)
+        ev.save()
+    return execute_rollback(ev, api_base=api_base, reason=why)

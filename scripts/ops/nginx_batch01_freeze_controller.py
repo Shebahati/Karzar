@@ -45,17 +45,22 @@ def cmd_status(args: argparse.Namespace) -> int:
         print("state=UNKNOWN session_missing")
         return 1
     ev = lib.SessionEvidence.load(session_dir, layout)
-    print(json.dumps(
-        {
-            "session_id": ev.session_id,
-            "generation_id": ev.generation_id,
-            "state": ev.state.value,
-            "armed": ev.armed,
-            "controller_pid": ev.controller_pid,
-            "watchdog_pid": ev.watchdog_pid,
-        },
-        indent=2,
-    ))
+    print(
+        json.dumps(
+            {
+                "session_id": ev.session_id,
+                "generation_id": ev.generation_id,
+                "state": ev.state.value,
+                "armed": ev.armed,
+                "watchdog_mode": ev.watchdog_mode.value if ev.watchdog_mode else None,
+                "controller_pid": ev.controller_pid,
+                "watchdog_pid": ev.watchdog_pid,
+                "reload_count": ev.reload_count,
+                "freeze_lease_until_monotonic": ev.freeze_lease_until_monotonic,
+            },
+            indent=2,
+        )
+    )
     return 0
 
 
@@ -70,7 +75,7 @@ def _start_watchdog(session_dir: Path, api_base: str | None) -> int:
             str(session_dir),
             "--loop",
             "--interval",
-            "2",
+            "1",
         ]
         + (["--api-base", api_base] if api_base else []),
         env=env,
@@ -94,18 +99,25 @@ def cmd_activate(args: argparse.Namespace) -> int:
         print("\n".join(f"issue={i}" for i in issues))
         return 2
 
-    ev = lib.create_session_backup(layout)
+    ev = lib.create_session_backup(layout, max_freeze_seconds=args.max_freeze_seconds)
     ev.state = lib.FreezeState.FREEZE_PREPARED
     ev.armed = True
+    ev.watchdog_mode = lib.WatchdogMode.ACTIVATION
+    ev.activation_deadline_monotonic = time.monotonic() + lib.DEFAULT_ACTIVATION_LEASE_SECONDS
+    ev.touch_heartbeat()
     ev.save()
 
-    if args.with_watchdog:
-        ev.watchdog_pid = _start_watchdog(ev.session_dir, api_base)
-        ev.save()
-
     try:
+        if args.with_watchdog:
+            ev.watchdog_pid = _start_watchdog(ev.session_dir, api_base)
+            ev.save()
+            lib.wait_for_watchdog_ready(ev.session_dir, expected_pid=ev.watchdog_pid)
+
         ev.state = lib.FreezeState.FREEZE_ACTIVATING
+        ev.touch_heartbeat()
         ev.save()
+        lib.assert_controller_files_unmodified_since_backup(ev)
+        lib.assert_sites_layout_unchanged(ev)
         lib.activate_freeze_files(ev)
         ok, out = lib.nginx_test(layout)
         if not ok:
@@ -113,12 +125,14 @@ def cmd_activate(args: argparse.Namespace) -> int:
             ev.save()
             (ev.session_dir / "nginx_test_failed.log").write_text(out, encoding="utf-8")
             raise lib.ControllerError("nginx -t failed after freeze install")
-        ok, out = lib.nginx_reload(layout)
-        if not ok:
+        reload = lib.nginx_reload(layout)
+        lib.record_reload(ev, reload)
+        ev.save()
+        if not reload.ok:
             ev.state = lib.FreezeState.FREEZE_VERIFICATION_FAILED
             ev.save()
-            (ev.session_dir / "reload_failed.log").write_text(out, encoding="utf-8")
-            raise lib.ControllerError("nginx reload failed")
+            (ev.session_dir / "reload_failed.log").write_text(reload.output, encoding="utf-8")
+            raise lib.ControllerError(f"nginx reload failed: {reload.output}")
         time.sleep(0.4)
 
         conv = lib.verify_freeze_convergence(api_base, generation_id=ev.generation_id)
@@ -140,24 +154,35 @@ def cmd_activate(args: argparse.Namespace) -> int:
             raise lib.ControllerError("freeze verification failed (convergence)")
 
         ev.state = lib.FreezeState.FREEZE_ACTIVE_VERIFIED
-        ev.armed = False
+        ev.armed = True
+        ev.watchdog_mode = lib.WatchdogMode.LEASE
+        ev.freeze_lease_until_monotonic = time.monotonic() + ev.max_freeze_seconds
+        ev.append_lease_audit(
+            "freeze_active",
+            lease_seconds=ev.max_freeze_seconds,
+            until_monotonic=ev.freeze_lease_until_monotonic,
+        )
+        ev.touch_heartbeat()
         ev.save()
         print(f"state={ev.state.value}")
         print(f"session_id={ev.session_id}")
         print(f"generation_id={ev.generation_id}")
+        print(f"reload_count={ev.reload_count}")
         return 0
     except lib.ControllerError as exc:
+        ev = lib.SessionEvidence.load(ev.session_dir, layout)
         ev.state = lib.FreezeState.ROLLBACK_REQUESTED
         ev.save()
-        rc = cmd_rollback(
-            argparse.Namespace(
-                session_id=ev.session_id,
-                isolated_root=args.isolated_root,
-                api_base=api_base,
-            )
-        )
+        rc = lib.execute_rollback(ev, api_base=api_base, reason="operator")
         print(f"rollback_rc={rc} error={exc}", file=sys.stderr)
         return exc.exit_code
+    except Exception as exc:
+        ev = lib.SessionEvidence.load(ev.session_dir, layout)
+        ev.state = lib.FreezeState.ROLLBACK_REQUESTED
+        ev.save()
+        rc = lib.execute_rollback(ev, api_base=api_base, reason=f"unexpected:{type(exc).__name__}")
+        print(f"rollback_rc={rc} unexpected={exc}", file=sys.stderr)
+        return 1
 
 
 def cmd_deactivate(args: argparse.Namespace) -> int:
@@ -167,14 +192,17 @@ def cmd_deactivate(args: argparse.Namespace) -> int:
     api_base = args.api_base
     session_dir = layout.sessions_root() / args.session_id
     ev = lib.SessionEvidence.load(session_dir, layout)
+    ev.append_lease_audit("deactivate_requested")
     lib.deactivate_freeze_files(ev)
     ok, out = lib.nginx_test(layout)
     if not ok:
         print(out)
         return 3
-    ok, out = lib.nginx_reload(layout)
-    if not ok:
-        print(out)
+    reload = lib.nginx_reload(layout)
+    lib.record_reload(ev, reload)
+    ev.save()
+    if not reload.ok:
+        print(reload.output)
         return 4
     time.sleep(0.4)
     if api_base:
@@ -183,9 +211,13 @@ def cmd_deactivate(args: argparse.Namespace) -> int:
             print(json.dumps({"failures": conv.failures, "successes": conv.successes}, indent=2))
             return 5
     ev.armed = False
+    ev.watchdog_mode = None
     ev.state = lib.FreezeState.BASELINE_RESTORED_VERIFIED
+    ev.append_lease_audit("deactivate_complete")
     ev.save()
+    lib.stop_watchdog_process(ev)
     print(f"state={ev.state.value}")
+    print(f"reload_count={ev.reload_count}")
     return 0
 
 
@@ -195,35 +227,9 @@ def cmd_rollback(args: argparse.Namespace) -> int:
     layout = _layout(args)
     session_dir = layout.sessions_root() / args.session_id
     ev = lib.SessionEvidence.load(session_dir, layout)
-    ev.state = lib.FreezeState.ROLLBACK_IN_PROGRESS
+    ev.state = lib.FreezeState.ROLLBACK_REQUESTED
     ev.save()
-    lib.restore_session_backup(ev)
-    lib.deactivate_freeze_files(ev)
-    ok, out = lib.nginx_test(layout)
-    if not ok:
-        ev.state = lib.FreezeState.MANUAL_RECOVERY_REQUIRED
-        ev.save()
-        print(out)
-        return 3
-    ok, out = lib.nginx_reload(layout)
-    if not ok:
-        ev.state = lib.FreezeState.MANUAL_RECOVERY_REQUIRED
-        ev.save()
-        print(out)
-        return 4
-    time.sleep(0.4)
-    if args.api_base:
-        conv = lib.verify_baseline_convergence(args.api_base)
-        if not conv.passed:
-            ev.state = lib.FreezeState.MANUAL_RECOVERY_REQUIRED
-            ev.save()
-            print(json.dumps({"failures": conv.failures}, indent=2))
-            return 5
-    ev.state = lib.FreezeState.BASELINE_RESTORED_VERIFIED
-    ev.armed = False
-    ev.save()
-    print(f"state={ev.state.value}")
-    return 0
+    return lib.execute_rollback(ev, api_base=args.api_base, reason="operator")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -250,6 +256,12 @@ def build_parser() -> argparse.ArgumentParser:
         parents=[common],
     )
     p_act.add_argument("--with-watchdog", action="store_true")
+    p_act.add_argument(
+        "--max-freeze-seconds",
+        type=int,
+        default=lib.DEFAULT_MAX_FREEZE_SECONDS,
+        help="Maximum supervised freeze lifetime (default 4h)",
+    )
     p_act.set_defaults(func=cmd_activate)
 
     p_de = sub.add_parser("deactivate", help="Remove freeze + verify baseline", parents=[common])
