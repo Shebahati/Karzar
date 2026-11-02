@@ -16,7 +16,10 @@ from scripts.ops import nginx_batch01_freeze_lib as lib
 
 def _layout(args: argparse.Namespace) -> lib.PathLayout:
     if args.isolated_root:
-        os.environ[lib.ISOLATED_ROOT_ENV] = str(args.isolated_root)
+        root = lib.validate_isolated_root(args.isolated_root)
+        os.environ[lib.ISOLATED_ROOT_ENV] = str(root)
+    elif os.environ.get(lib.ISOLATED_ROOT_ENV):
+        lib.validate_isolated_root(Path(os.environ[lib.ISOLATED_ROOT_ENV]))
     return lib.layout_from_env()
 
 
@@ -30,12 +33,14 @@ def cmd_preflight(args: argparse.Namespace) -> int:
         print(out_t)
     for issue in issues:
         print(f"issue={issue}")
+    api_ok = True
     if args.api_base:
         ok, detail = lib.verify_ready(args.api_base)
         print(f"ready={'ok' if ok else 'fail'} {detail}")
         ok_b, detail_b = lib.verify_anonymous_post_baseline(args.api_base)
         print(f"anonymous_post_baseline={'ok' if ok_b else 'fail'} {detail_b}")
-    return 0 if ok_t and not issues else 1
+        api_ok = ok and ok_b
+    return 0 if ok_t and not issues and api_ok else 1
 
 
 def cmd_status(args: argparse.Namespace) -> int:
@@ -100,6 +105,7 @@ def cmd_activate(args: argparse.Namespace) -> int:
     api_base = args.api_base
     if not api_base:
         raise SystemExit("--api-base required for activation verification")
+    lib.validate_max_freeze_seconds(args.max_freeze_seconds)
 
     issues = lib.collision_preflight(layout)
     if issues:
@@ -202,33 +208,42 @@ def cmd_deactivate(args: argparse.Namespace) -> int:
     api_base = args.api_base
     session_dir = layout.sessions_root() / args.session_id
     ev = lib.SessionEvidence.load(session_dir, layout)
-    ev.append_lease_audit("deactivate_requested")
-    lib.deactivate_freeze_files(ev)
-    ok, out = lib.nginx_test(layout)
-    if not ok:
-        print(out)
-        return 3
-    reload = lib.nginx_reload(layout)
-    lib.record_reload(ev, reload)
-    ev.save()
-    if not reload.ok:
-        print(reload.output)
-        return 4
-    time.sleep(0.4)
-    if api_base:
-        conv = lib.verify_baseline_convergence(api_base)
-        if not conv.passed:
-            print(json.dumps({"failures": conv.failures, "successes": conv.successes}, indent=2))
-            return 5
-    ev.armed = False
-    ev.watchdog_mode = None
-    ev.state = lib.FreezeState.BASELINE_RESTORED_VERIFIED
-    ev.append_lease_audit("deactivate_complete")
-    ev.save()
-    lib.stop_watchdog_process(ev)
-    print(f"state={ev.state.value}")
-    print(f"reload_count={ev.reload_count}")
-    return 0
+    lock_fd = lib.acquire_rollback_lock(session_dir)
+    if lock_fd is None:
+        print("rollback_lock_busy")
+        return 6
+    try:
+        ev = lib.SessionEvidence.load(session_dir, layout)
+        ev.armed = False
+        ev.append_lease_audit("deactivate_requested")
+        ev.save()
+        lib.deactivate_freeze_files(ev)
+        ok, out = lib.nginx_test(layout)
+        if not ok:
+            print(out)
+            return 3
+        reload = lib.nginx_reload(layout)
+        lib.record_reload(ev, reload)
+        ev.save()
+        if not reload.ok:
+            print(reload.output)
+            return 4
+        time.sleep(0.4)
+        if api_base:
+            conv = lib.verify_baseline_convergence(api_base)
+            if not conv.passed:
+                print(json.dumps({"failures": conv.failures, "successes": conv.successes}, indent=2))
+                return 5
+        ev.watchdog_mode = None
+        ev.state = lib.FreezeState.BASELINE_RESTORED_VERIFIED
+        ev.append_lease_audit("deactivate_complete")
+        ev.save()
+        lib.stop_watchdog_process(ev)
+        print(f"state={ev.state.value}")
+        print(f"reload_count={ev.reload_count}")
+        return 0
+    finally:
+        lib.release_rollback_lock(lock_fd)
 
 
 def cmd_rollback(args: argparse.Namespace) -> int:

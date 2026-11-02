@@ -456,8 +456,161 @@ class TestReliabilityHardening:
             ev.state = lib.FreezeState.ROLLBACK_IN_PROGRESS
             ev.armed = True
             ev.save()
+            lock_fd = lib.acquire_rollback_lock(ev.session_dir)
+            assert lock_fd is not None
+            try:
+                should, why = lib.watchdog_should_rollback(ev)
+                assert not should
+                assert "rollback_active" in why
+            finally:
+                lib.release_rollback_lock(lock_fd)
             should, why = lib.watchdog_should_rollback(ev)
-            assert not should
-            assert "rollback_already_in_progress" in why
+            assert should
+            assert "rollback_abandoned" in why
         finally:
             harness.stop()
+
+
+class TestFinalSafetyGate:
+    def test_abandoned_rollback_recovered_by_watchdog(self, tmp_path: Path) -> None:
+        harness = IsolatedFreezeHarness(tmp_path)
+        harness.start()
+        try:
+            os.environ.update(harness.env())
+            layout = lib.PathLayout(root=harness.root)
+            ev = lib.create_session_backup(layout)
+            lib.activate_freeze_files(ev)
+            harness.reload()
+            ev.state = lib.FreezeState.ROLLBACK_IN_PROGRESS
+            ev.armed = True
+            ev.save()
+            assert lib.rollback_lock_unowned(ev.session_dir)
+            rc = lib.run_watchdog_once(ev.session_dir, api_base=harness.api_base)
+            assert rc == 0
+            reloaded = lib.SessionEvidence.load(ev.session_dir, layout)
+            assert reloaded.state == lib.FreezeState.BASELINE_RESTORED_VERIFIED
+            ok, _ = lib.verify_anonymous_post_baseline(harness.api_base)
+            assert ok
+        finally:
+            harness.stop()
+
+    @pytest.mark.parametrize("abort_phase", ("after_restore", "before_reload"))
+    def test_sigkill_during_rollback_resumes(
+        self, tmp_path: Path, abort_phase: str
+    ) -> None:
+        import subprocess
+        import sys
+
+        harness = IsolatedFreezeHarness(tmp_path)
+        harness.start()
+        try:
+            os.environ.update(harness.env())
+            layout = lib.PathLayout(root=harness.root)
+            ev = lib.create_session_backup(layout)
+            lib.activate_freeze_files(ev)
+            harness.reload()
+            ev.state = lib.FreezeState.ROLLBACK_REQUESTED
+            ev.armed = True
+            ev.save()
+            env = os.environ.copy()
+            env.update(harness.env())
+            env["KARZAR_FREEZE_TEST_ROLLBACK_ABORT"] = abort_phase
+            env["SESSION_DIR"] = str(ev.session_dir)
+            env["API_BASE"] = harness.api_base
+            worker = (
+                "from pathlib import Path\n"
+                "import os\n"
+                "from scripts.ops import nginx_batch01_freeze_lib as lib\n"
+                "layout = lib.layout_from_env()\n"
+                "session = Path(os.environ['SESSION_DIR'])\n"
+                "ev = lib.SessionEvidence.load(session, layout)\n"
+                "lib.execute_rollback(ev, api_base=os.environ['API_BASE'], reason='operator')\n"
+            )
+            proc = subprocess.Popen(
+                [sys.executable, "-c", worker],
+                env=env,
+                cwd=str(Path(__file__).resolve().parents[1]),
+            )
+            proc.wait(timeout=30)
+            assert proc.returncode != 0
+            stuck = lib.SessionEvidence.load(ev.session_dir, layout)
+            assert stuck.state == lib.FreezeState.ROLLBACK_IN_PROGRESS
+            assert lib.rollback_lock_unowned(ev.session_dir)
+            rc = lib.run_watchdog_once(ev.session_dir, api_base=harness.api_base)
+            assert rc == 0
+            final = lib.SessionEvidence.load(ev.session_dir, layout)
+            assert final.state == lib.FreezeState.BASELINE_RESTORED_VERIFIED
+        finally:
+            harness.stop()
+
+    def test_isolated_root_rejects_production_overlap(self, tmp_path: Path) -> None:
+        with pytest.raises(lib.ControllerError, match="refusing isolated root /"):
+            lib.validate_isolated_root(Path("/"))
+        link = tmp_path / "evil"
+        link.symlink_to("/etc/nginx")
+        with pytest.raises(lib.ControllerError, match="contains production path"):
+            lib.validate_isolated_root(link)
+
+    def test_activate_rejects_unauthorized_production_paths(self, tmp_path: Path) -> None:
+        os.environ.pop(lib.ISOLATED_ROOT_ENV, None)
+        os.environ.pop(lib.PRODUCTION_MUTATION_ENV, None)
+        with pytest.raises(lib.ControllerError):
+            lib.assert_production_mutation_allowed()
+        os.environ.pop(lib.ISOLATED_ROOT_ENV, None)
+        with pytest.raises(lib.ControllerError):
+            controller.main(
+                [
+                    "activate",
+                    "--isolated-root",
+                    "/",
+                    "--api-base",
+                    "http://127.0.0.1:1",
+                ]
+            )
+
+    def test_preflight_fails_when_api_checks_fail(self, tmp_path: Path) -> None:
+        harness = IsolatedFreezeHarness(tmp_path)
+        harness.start()
+        try:
+            os.environ.update(harness.env())
+            rc = controller.main(
+                [
+                    "preflight",
+                    "--isolated-root",
+                    str(harness.root),
+                    "--api-base",
+                    "http://127.0.0.1:1",
+                ]
+            )
+            assert rc == 1
+        finally:
+            harness.stop()
+
+    def test_post_reboot_recovery_simulated(self, tmp_path: Path) -> None:
+        """Simulated reboot: no systemd; scan discovers expired armed session."""
+        harness = IsolatedFreezeHarness(tmp_path)
+        harness.start()
+        try:
+            os.environ.update(harness.env())
+            layout = lib.PathLayout(root=harness.root)
+            ev = lib.create_session_backup(layout, max_freeze_seconds=60)
+            lib.activate_freeze_files(ev)
+            harness.reload()
+            ev.state = lib.FreezeState.FREEZE_ACTIVE_VERIFIED
+            ev.armed = True
+            ev.watchdog_mode = lib.WatchdogMode.LEASE
+            ev.freeze_lease_until_unix = time.time() - 1
+            ev.freeze_lease_until_monotonic = time.monotonic() + 3600
+            ev.save()
+            rc = lib.run_post_reboot_recovery(layout, api_base=harness.api_base)
+            assert rc == 0
+            reloaded = lib.SessionEvidence.load(ev.session_dir, layout)
+            assert reloaded.state == lib.FreezeState.BASELINE_RESTORED_VERIFIED
+        finally:
+            harness.stop()
+
+    def test_max_freeze_seconds_validation(self) -> None:
+        with pytest.raises(lib.ControllerError):
+            lib.validate_max_freeze_seconds(0)
+        with pytest.raises(lib.ControllerError):
+            lib.validate_max_freeze_seconds(lib.MAX_FREEZE_SECONDS + 1)

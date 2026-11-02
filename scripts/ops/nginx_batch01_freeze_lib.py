@@ -15,7 +15,7 @@ from dataclasses import asdict, dataclass, field
 from enum import Enum
 from pathlib import Path
 from typing import Any
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 FREEZE_MARKER_PREFIX = "karzar-batch01-freeze generation="
@@ -32,8 +32,10 @@ PRODUCTION_MUTATION_ENV = "KARZAR_ALLOW_PRODUCTION_NGINX_MUTATION"
 ISOLATED_ROOT_ENV = "KARZAR_NGINX_FREEZE_ISOLATED_ROOT"
 
 DEFAULT_MAX_FREEZE_SECONDS = 4 * 3600
+MAX_FREEZE_SECONDS = 24 * 3600
 DEFAULT_ACTIVATION_LEASE_SECONDS = 120
 WATCHDOG_READY_FILENAME = "watchdog.ready.json"
+WATCHDOG_HEARTBEAT_FILENAME = "watchdog.heartbeat.json"
 ROLLBACK_LOCK_FILENAME = ".rollback.lock"
 
 MAP_VAR_URI = "karzar_uri_is_product_images"
@@ -113,13 +115,6 @@ class ReloadResult:
     returncode: int
 
 
-def layout_from_env() -> PathLayout:
-    isolated = os.environ.get(ISOLATED_ROOT_ENV, "").strip()
-    if isolated:
-        return PathLayout(root=Path(isolated))
-    return PathLayout()
-
-
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -128,14 +123,93 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def validate_isolated_root(candidate: Path) -> Path:
+    """Resolve and reject roots that overlap live production nginx state."""
+    try:
+        root = candidate.expanduser().resolve(strict=True)
+    except OSError as exc:
+        raise ControllerError(f"invalid isolated root: {exc}", exit_code=2) from exc
+    if not root.is_dir():
+        raise ControllerError("isolated root must be a directory", exit_code=2)
+    if root == Path("/"):
+        raise ControllerError("refusing isolated root / (overlaps production nginx)", exit_code=2)
+    prod_layout = PathLayout()
+    prod_targets = (
+        prod_layout.maps_conf(),
+        prod_layout.server_snippet(),
+        prod_layout.sites_karzar(),
+        prod_layout.sessions_root(),
+    )
+    for target in prod_targets:
+        try:
+            prod = target.resolve()
+        except OSError:
+            prod = target
+        if root == prod:
+            raise ControllerError(
+                f"isolated root equals production path {prod}",
+                exit_code=2,
+            )
+        try:
+            if prod.is_relative_to(root):
+                raise ControllerError(
+                    f"isolated root {root} contains production path {prod}",
+                    exit_code=2,
+                )
+        except ValueError:
+            pass
+        try:
+            if root.is_relative_to(prod):
+                raise ControllerError(
+                    f"isolated root {root} lies inside production path {prod}",
+                    exit_code=2,
+                )
+        except ValueError:
+            pass
+    test_layout = PathLayout(root=root)
+    for rel in (test_layout.maps_conf(), test_layout.server_snippet(), test_layout.sessions_root()):
+        resolved = rel.resolve()
+        if not resolved.is_relative_to(root):
+            raise ControllerError(
+                f"isolated layout path {resolved} escapes root {root}",
+                exit_code=2,
+            )
+    return root
+
+
+def layout_from_env() -> PathLayout:
+    isolated = os.environ.get(ISOLATED_ROOT_ENV, "").strip()
+    if isolated:
+        root = validate_isolated_root(Path(isolated))
+        return PathLayout(root=root)
+    return PathLayout()
+
+
+def validate_max_freeze_seconds(seconds: int) -> None:
+    if seconds <= 0:
+        raise ControllerError("--max-freeze-seconds must be positive", exit_code=2)
+    if seconds > MAX_FREEZE_SECONDS:
+        raise ControllerError(
+            f"--max-freeze-seconds exceeds cap ({MAX_FREEZE_SECONDS}s)",
+            exit_code=2,
+        )
+
+
 def assert_production_mutation_allowed() -> None:
     if os.environ.get(ISOLATED_ROOT_ENV):
+        validate_isolated_root(Path(os.environ[ISOLATED_ROOT_ENV]))
         return
     if os.environ.get(PRODUCTION_MUTATION_ENV) != "1":
         raise ControllerError(
             f"Refusing production nginx mutation without {PRODUCTION_MUTATION_ENV}=1",
             exit_code=2,
         )
+
+
+def _maybe_test_rollback_abort(phase: str) -> None:
+    """Test-only: SIGKILL at a rollback phase when env matches (subprocess isolation)."""
+    if os.environ.get("KARZAR_FREEZE_TEST_ROLLBACK_ABORT") == phase:
+        os.kill(os.getpid(), signal.SIGKILL)
 
 
 def render_maps_conf(*, generation_id: str, active: bool) -> str:
@@ -277,6 +351,8 @@ def http_probe(
             return resp.status, resp.read(), dict(resp.headers)
     except HTTPError as exc:
         return exc.code, exc.read(), dict(exc.headers)
+    except URLError as exc:
+        return 0, str(exc).encode(), {}
 
 
 def verify_anonymous_post_baseline(api_base: str) -> tuple[bool, str]:
@@ -545,6 +621,7 @@ def create_session_backup(
     session_id: str | None = None,
     max_freeze_seconds: int = DEFAULT_MAX_FREEZE_SECONDS,
 ) -> SessionEvidence:
+    validate_max_freeze_seconds(max_freeze_seconds)
     session_id = session_id or time.strftime("%Y%m%d_%H%M%S_") + uuid.uuid4().hex[:8]
     generation_id = uuid.uuid4().hex[:12]
     session_dir = layout.sessions_root() / session_id
@@ -666,11 +743,32 @@ def release_rollback_lock(fd: int | None) -> None:
     os.close(fd)
 
 
+def rollback_lock_unowned(session_dir: Path) -> bool:
+    """True when no process currently holds the session rollback flock."""
+    lock_path = session_dir / ROLLBACK_LOCK_FILENAME
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        os.close(fd)
+        return False
+    fcntl.flock(fd, fcntl.LOCK_UN)
+    os.close(fd)
+    return True
+
+
+def rollback_lock_held(session_dir: Path) -> bool:
+    return not rollback_lock_unowned(session_dir)
+
+
 def watchdog_should_rollback(ev: SessionEvidence) -> tuple[bool, str]:
-    if not ev.armed:
+    if not ev.armed and ev.state != FreezeState.ROLLBACK_IN_PROGRESS:
         return False, "disarmed"
     if ev.state == FreezeState.ROLLBACK_IN_PROGRESS:
-        return False, "rollback_already_in_progress"
+        if rollback_lock_unowned(ev.session_dir):
+            return True, "rollback_abandoned"
+        return False, "rollback_active"
     now = time.monotonic()
     if ev.state in {FreezeState.FREEZE_VERIFICATION_FAILED, FreezeState.ROLLBACK_REQUESTED}:
         return True, f"explicit_failure_state={ev.state.value}"
@@ -708,13 +806,41 @@ def write_watchdog_ready(session_dir: Path, *, pid: int) -> None:
     )
 
 
+def touch_watchdog_heartbeat(session_dir: Path, *, pid: int) -> None:
+    payload = {
+        "pid": pid,
+        "heartbeat_monotonic": time.monotonic(),
+        "heartbeat_unix": time.time(),
+    }
+    atomic_write_regular_file(
+        session_dir / WATCHDOG_HEARTBEAT_FILENAME,
+        json.dumps(payload, sort_keys=True) + "\n",
+    )
+
+
 def wait_for_watchdog_ready(session_dir: Path, *, expected_pid: int, timeout: float = 5.0) -> None:
-    path = session_dir / WATCHDOG_READY_FILENAME
+    ready_path = session_dir / WATCHDOG_READY_FILENAME
+    heartbeat_path = session_dir / WATCHDOG_HEARTBEAT_FILENAME
     deadline = time.monotonic() + timeout
+    heartbeat_samples: list[float] = []
     while time.monotonic() < deadline:
-        if path.exists():
-            data = json.loads(path.read_text(encoding="utf-8"))
-            if int(data.get("pid", -1)) == expected_pid and pid_alive(expected_pid):
+        if not pid_alive(expected_pid):
+            break
+        if ready_path.exists() and heartbeat_path.exists():
+            ready = json.loads(ready_path.read_text(encoding="utf-8"))
+            if int(ready.get("pid", -1)) != expected_pid:
+                time.sleep(0.1)
+                continue
+            beat = json.loads(heartbeat_path.read_text(encoding="utf-8"))
+            if int(beat.get("pid", -1)) != expected_pid:
+                time.sleep(0.1)
+                continue
+            mono = float(beat.get("heartbeat_monotonic", 0))
+            if heartbeat_samples and heartbeat_samples[-1] != mono:
+                heartbeat_samples.append(mono)
+            elif not heartbeat_samples:
+                heartbeat_samples.append(mono)
+            if len(heartbeat_samples) >= 2:
                 return
         time.sleep(0.1)
     raise ControllerError("watchdog readiness handshake failed", exit_code=4)
@@ -729,6 +855,53 @@ def stop_watchdog_process(ev: SessionEvidence) -> None:
     ready = ev.session_dir / WATCHDOG_READY_FILENAME
     if ready.exists():
         ready.unlink()
+    heartbeat = ev.session_dir / WATCHDOG_HEARTBEAT_FILENAME
+    if heartbeat.exists():
+        heartbeat.unlink()
+
+
+def discover_armed_session_dirs(layout: PathLayout) -> list[Path]:
+    root = layout.sessions_root()
+    if not root.exists():
+        return []
+    sessions: list[Path] = []
+    for session_dir in sorted(root.iterdir()):
+        if not session_dir.is_dir():
+            continue
+        state_path = session_dir / "state.json"
+        if not state_path.exists():
+            continue
+        try:
+            data = json.loads(state_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if data.get("armed") or data.get("state") == FreezeState.ROLLBACK_IN_PROGRESS.value:
+            sessions.append(session_dir)
+    return sessions
+
+
+def run_post_reboot_recovery(
+    layout: PathLayout,
+    *,
+    api_base: str | None = None,
+) -> int:
+    """Evaluate armed / stuck sessions after supervisor restart (no production side effects on import)."""
+    worst = 0
+    for session_dir in discover_armed_session_dirs(layout):
+        try:
+            ev = SessionEvidence.load(session_dir, layout)
+            should, why = watchdog_should_rollback(ev)
+            if not should:
+                continue
+            rc = execute_rollback(ev, api_base=api_base, reason=why)
+            worst = max(worst, rc)
+        except Exception as exc:
+            (session_dir / "recovery_error.txt").write_text(
+                f"{type(exc).__name__}: {exc}\n",
+                encoding="utf-8",
+            )
+            worst = max(worst, 1)
+    return worst
 
 
 def execute_rollback(
@@ -737,29 +910,42 @@ def execute_rollback(
     api_base: str | None = None,
     reason: str = "rollback",
 ) -> int:
+    ev0 = SessionEvidence.load(ev.session_dir, ev.paths)
+    resume_abandoned = (
+        ev0.state == FreezeState.ROLLBACK_IN_PROGRESS
+        and rollback_lock_unowned(ev0.session_dir)
+    )
+    if ev0.state == FreezeState.ROLLBACK_IN_PROGRESS and not resume_abandoned:
+        return 0
     lock_fd = acquire_rollback_lock(ev.session_dir)
     if lock_fd is None:
         return 0
     try:
         ev = SessionEvidence.load(ev.session_dir, ev.paths)
         should, _why = watchdog_should_rollback(ev)
-        if ev.state not in {
+        allowed_states = {
             FreezeState.ROLLBACK_REQUESTED,
             FreezeState.FREEZE_VERIFICATION_FAILED,
             FreezeState.ROLLBACK_IN_PROGRESS,
-        } and not should and reason != "operator":
+        }
+        if ev.state not in allowed_states and not should and reason != "operator":
             return 0
-        ev.state = FreezeState.ROLLBACK_IN_PROGRESS
-        ev.append_lease_audit("rollback_start", reason=reason)
+        if resume_abandoned or ev.state == FreezeState.ROLLBACK_IN_PROGRESS:
+            ev.append_lease_audit("rollback_resume", reason=reason)
+        else:
+            ev.state = FreezeState.ROLLBACK_IN_PROGRESS
+            ev.append_lease_audit("rollback_start", reason=reason, rollback_owner_pid=os.getpid())
         ev.save()
         restore_controller_owned_files(ev)
         deactivate_freeze_files(ev)
+        _maybe_test_rollback_abort("after_restore")
         ok, out = nginx_test(ev.paths)
         if not ok:
             ev.state = FreezeState.MANUAL_RECOVERY_REQUIRED
             ev.save()
             (ev.session_dir / "rollback_nginx_test_failed.log").write_text(out, encoding="utf-8")
             return 3
+        _maybe_test_rollback_abort("before_reload")
         reload = nginx_reload(ev.paths)
         record_reload(ev, reload)
         ev.save()
@@ -792,6 +978,15 @@ def execute_rollback(
         ev.save()
         (ev.session_dir / "rollback_error.txt").write_text(str(exc), encoding="utf-8")
         return 2
+    except Exception as exc:
+        ev = SessionEvidence.load(ev.session_dir, ev.paths)
+        ev.state = FreezeState.MANUAL_RECOVERY_REQUIRED
+        ev.save()
+        (ev.session_dir / "rollback_error.txt").write_text(
+            f"{type(exc).__name__}: {exc}\n",
+            encoding="utf-8",
+        )
+        return 2
     finally:
         release_rollback_lock(lock_fd)
 
@@ -800,10 +995,18 @@ def run_watchdog_once(session_dir: Path, *, api_base: str | None = None) -> int:
     layout = layout_from_env()
     ev = SessionEvidence.load(session_dir, layout)
     write_watchdog_ready(session_dir, pid=os.getpid())
-    should, why = watchdog_should_rollback(ev)
-    if not should:
-        return 0
-    if ev.state == FreezeState.FREEZE_ACTIVE_VERIFIED and why == "freeze_lease_expired":
-        ev.append_lease_audit("lease_expired", why=why)
-        ev.save()
-    return execute_rollback(ev, api_base=api_base, reason=why)
+    touch_watchdog_heartbeat(session_dir, pid=os.getpid())
+    try:
+        should, why = watchdog_should_rollback(ev)
+        if not should:
+            return 0
+        if ev.state == FreezeState.FREEZE_ACTIVE_VERIFIED and why == "freeze_lease_expired":
+            ev.append_lease_audit("lease_expired", why=why)
+            ev.save()
+        return execute_rollback(ev, api_base=api_base, reason=why)
+    except Exception as exc:
+        (session_dir / "watchdog_error.txt").write_text(
+            f"{type(exc).__name__}: {exc}\n",
+            encoding="utf-8",
+        )
+        return 1
