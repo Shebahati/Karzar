@@ -7,6 +7,7 @@ import { CardAddToCartCta } from "@/components/product/card-add-to-cart-cta";
 import { ProductPlaceholder } from "@/components/ui/product-placeholder";
 import { SafeImage } from "@/components/ui/safe-image";
 import { CONTENT_IMAGE_QUALITY, lcpImageProps } from "@/lib/cwv";
+import { productPhotoContainClassName } from "@/lib/product-image-presentation";
 import { resolveProductCardImages } from "@/lib/product-image";
 import { useCanHover } from "@/lib/use-motion-safe";
 import { cn, formatNumber, formatToman } from "@/lib/utils";
@@ -103,7 +104,10 @@ export function ProductCard({
               alt={product.name}
               fill
               sizes="(max-width: 768px) 50vw, 25vw"
-              className="object-cover object-center transition-opacity duration-300 ease-out group-hover:opacity-0"
+              className={cn(
+                productPhotoContainClassName,
+                "transition-opacity duration-300 ease-out group-hover:opacity-0",
+              )}
               fallback={<ProductPlaceholder name={product.name} sku={product.sku} />}
               {...imageProps}
             />
@@ -113,7 +117,10 @@ export function ProductCard({
               aria-hidden
               fill
               sizes="(max-width: 768px) 50vw, 25vw"
-              className="object-cover object-center opacity-0 transition-opacity duration-300 ease-out group-hover:opacity-100"
+              className={cn(
+                productPhotoContainClassName,
+                "opacity-0 transition-opacity duration-300 ease-out group-hover:opacity-100",
+              )}
               loading="lazy"
               quality={CONTENT_IMAGE_QUALITY}
               fallback={null}
@@ -125,7 +132,7 @@ export function ProductCard({
             alt={product.name}
             fill
             sizes="(max-width: 768px) 50vw, 25vw"
-            className="object-cover object-center transition-transform duration-300 ease-out md:group-hover:scale-[1.07]"
+            className={productPhotoContainClassName}
             fallback={<ProductPlaceholder name={product.name} sku={product.sku} />}
             {...imageProps}
           />
