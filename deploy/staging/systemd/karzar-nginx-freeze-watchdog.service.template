@@ -1,0 +1,31 @@
+# NOT AUTHORIZED for automatic install — operator template only.
+# Copy to /etc/systemd/system/ and adjust KARZAR_ROOT after owner approval.
+#
+# Arm before freeze activate:
+#   systemctl enable --now karzar-nginx-freeze-watchdog@SESSION_ID.service
+#
+# Disarm after successful deactivate or verified rollback:
+#   systemctl stop karzar-nginx-freeze-watchdog@SESSION_ID.service
+#
+# Instance name MUST match session_id directory under nginx-freeze-sessions.
+# Boot-recovery re-starts enabled instances after reboot.
+
+[Unit]
+Description=Karzar nginx Batch01 freeze rollback watchdog for %i
+After=network.target nginx.service karzar-nginx-freeze-boot-recovery.service
+PartOf=karzar-nginx-freeze-boot-recovery.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/karzar/Karzar
+Environment=PYTHONPATH=/opt/karzar/Karzar
+Environment=KARZAR_ALLOW_PRODUCTION_NGINX_MUTATION=1
+ExecStart=/usr/bin/python3 scripts/ops/nginx_batch01_freeze_watchdog.py \
+  --session-dir /var/lib/karzar/nginx-freeze-sessions/%i \
+  --api-base https://api.karzartools.com \
+  --loop --interval 2
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
