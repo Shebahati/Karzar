@@ -3,14 +3,12 @@
 from __future__ import annotations
 
 import json
-import os
 import shutil
 import subprocess
 import uuid
 from pathlib import Path
 
 import pytest
-
 from scripts.ops import upload_volume_permissions_lib as lib
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
