@@ -18,6 +18,10 @@ import { ProductPlaceholder } from "@/components/ui/product-placeholder";
 import { SafeImage } from "@/components/ui/safe-image";
 import { lazyImageProps, lcpImageProps } from "@/lib/cwv";
 import { toSafeNextImageSrc } from "@/lib/image-remote-patterns";
+import {
+  productPhotoContainClassName,
+  productPhotoThumbContainClassName,
+} from "@/lib/product-image-presentation";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { cn } from "@/lib/utils";
 import type { ProductImage } from "@/types/product";
@@ -88,8 +92,6 @@ export function ProductGallery({
   const reducedMotion = useReducedMotion();
 
   const [lightbox, setLightbox] = useState(false);
-  const [zoom, setZoom] = useState(false);
-  const [origin, setOrigin] = useState({ x: 50, y: 50 });
   const stageRef = useRef<HTMLDivElement>(null);
   const swipeRef = useRef<{ x: number; y: number; moved: boolean } | null>(
     null,
@@ -100,7 +102,6 @@ export function ProductGallery({
       if (!list.length) return;
       const next = ((index % list.length) + list.length) % list.length;
       setActiveId(list[next]!.id);
-      setZoom(false);
     },
     [list],
   );
@@ -109,13 +110,11 @@ export function ProductGallery({
   const goNext = useCallback(() => goTo(activeIndex + 1), [activeIndex, goTo]);
 
   const openLightbox = useCallback(() => {
-    setZoom(false);
     setLightbox(true);
   }, []);
 
   const closeLightbox = useCallback(() => {
     setLightbox(false);
-    setZoom(false);
   }, []);
 
   useEffect(() => {
@@ -134,15 +133,6 @@ export function ProductGallery({
       window.removeEventListener("keydown", onKey);
     };
   }, [lightbox, closeLightbox, goPrev, goNext]);
-
-  const updateOrigin = (clientX: number, clientY: number) => {
-    if (!stageRef.current) return;
-    const rect = stageRef.current.getBoundingClientRect();
-    setOrigin({
-      x: Math.min(100, Math.max(0, ((clientX - rect.left) / rect.width) * 100)),
-      y: Math.min(100, Math.max(0, ((clientY - rect.top) / rect.height) * 100)),
-    });
-  };
 
   /**
    * First-viewport budget: keep the main stage fully visible under sticky header
@@ -218,27 +208,8 @@ export function ProductGallery({
             "max-lg:ring-0 max-lg:shadow-none",
             "lg:ring-1 lg:ring-steel/[0.07] lg:shadow-[0_16px_36px_-26px_rgba(94,95,94,0.38)]",
             "focus-visible:ring-2 focus-visible:ring-[#D02327]/35",
-            zoom ? "cursor-zoom-out" : "cursor-zoom-in",
+            "cursor-pointer",
           )}
-          onMouseEnter={(e) => {
-            if (
-              !window.matchMedia("(hover: hover) and (pointer: fine)").matches
-            ) {
-              return;
-            }
-            setZoom(true);
-            updateOrigin(e.clientX, e.clientY);
-          }}
-          onMouseMove={(e) => {
-            if (
-              !window.matchMedia("(hover: hover) and (pointer: fine)").matches
-            ) {
-              return;
-            }
-            setZoom(true);
-            updateOrigin(e.clientX, e.clientY);
-          }}
-          onMouseLeave={() => setZoom(false)}
           onClick={(e) => {
             // Desktop click opens lightbox (hover already handles zoom)
             if (
@@ -313,29 +284,16 @@ export function ProductGallery({
               }}
               className="absolute inset-0"
             >
-              <div
-                className="absolute inset-0"
-                style={{
-                  transformOrigin: `${origin.x}% ${origin.y}%`,
-                  transform: zoom ? "scale(1.9)" : "scale(1)",
-                  transition: reducedMotion
-                    ? "none"
-                    : zoom
-                      ? "transform 70ms linear"
-                      : "transform 320ms cubic-bezier(0.22, 1, 0.36, 1)",
-                }}
-              >
-                <SafeImage
-                  src={current.url}
-                  alt={alt}
-                  fill
-                  sizes="(max-width: 1023px) 100vw, (max-width: 1024px) 50vw, 34vw"
-                  className="object-cover object-center select-none"
-                  draggable={false}
-                  fallback={<ProductPlaceholder name={alt} />}
-                  {...lcpImageProps()}
-                />
-              </div>
+              <SafeImage
+                src={current.url}
+                alt={alt}
+                fill
+                sizes="(max-width: 1023px) 100vw, (max-width: 1024px) 50vw, 34vw"
+                className={cn(productPhotoContainClassName, "select-none")}
+                draggable={false}
+                fallback={<ProductPlaceholder name={alt} />}
+                {...lcpImageProps()}
+              />
             </motion.div>
           </AnimatePresence>
 
@@ -420,7 +378,6 @@ export function ProductGallery({
                 aria-label={`تصویر ${i + 1}`}
                 onClick={() => {
                   setActiveId(img.id);
-                  setZoom(false);
                 }}
                 className={cn(
                   "relative h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-muted/35 transition-all duration-300 sm:h-12 sm:w-12",
@@ -435,7 +392,7 @@ export function ProductGallery({
                   alt=""
                   fill
                   sizes="64px"
-                  className="object-cover object-center"
+                  className={productPhotoThumbContainClassName}
                   fallback={null}
                   {...lazyImageProps()}
                 />
@@ -456,7 +413,6 @@ export function ProductGallery({
         onNext={goNext}
         onSelect={(id) => {
           setActiveId(id);
-          setZoom(false);
         }}
       />
     </div>
@@ -1005,7 +961,7 @@ function GalleryLightbox({
               <div
                 ref={frameRef}
                 className={cn(
-                  /* Mobile: keep prior flex fill; desktop: width = height budget so aspect-square stays square (w-full+max-h alone yields a wide rect + object-cover crop). */
+                  /* Mobile: keep prior flex fill; desktop: square stage fits full product via object-contain. */
                   "relative mx-auto aspect-square h-auto w-full max-h-[min(68dvh,760px)] max-w-4xl overflow-hidden rounded-2xl",
                   "lg:w-[min(100%,min(68dvh,760px))] lg:max-w-[min(100%,min(68dvh,760px))]",
                   /* touch-none: contain pinch/pan to this layer; no page zoom */
@@ -1041,7 +997,10 @@ function GalleryLightbox({
                         alt={alt}
                         fill
                         sizes="100vw"
-                        className="pointer-events-none object-cover object-center select-none"
+                        className={cn(
+                          productPhotoContainClassName,
+                          "pointer-events-none select-none",
+                        )}
                         draggable={false}
                         fallback={<ProductPlaceholder name={alt} />}
                         {...lazyImageProps()}
@@ -1075,7 +1034,7 @@ function GalleryLightbox({
                         alt=""
                         fill
                         sizes="64px"
-                        className="object-cover object-center"
+                        className={productPhotoThumbContainClassName}
                         fallback={null}
                         {...lazyImageProps()}
                       />
