@@ -501,6 +501,187 @@ class TestToctouInodeBinding:
         assert file_path.read_bytes() == original
 
 
+class TestApplyFdLifecycle:
+    @staticmethod
+    def _open_fd_count() -> int:
+        return len(list(Path("/proc/self/fd").iterdir()))
+
+    @pytest.mark.skipif(not _can_chown_other(), reason="cannot set legacy ownership")
+    @pytest.mark.skipif(not Path("/proc/self/fd").exists(), reason="/proc/self/fd unavailable")
+    def test_apply_closes_fds_when_file_identity_assert_fails(self, tmp_path: Path):
+        root = _upload_root(tmp_path)
+        product = _product_dir(root, 80)
+        first = product / "a.jpg"
+        second = product / "b.jpg"
+        first.write_bytes(b"aa")
+        second.write_bytes(b"bb")
+        for path in (product, first, second):
+            _chown(path, 1000, 1000)
+            os.chmod(path, 0o775 if path.is_dir() else 0o664)
+        plan, _, _ = lib.plan_product_dir_repair(
+            root,
+            80,
+            runtime_uid=os.getuid(),
+            runtime_gid=os.getgid(),
+        )
+        assert plan is not None
+        second.unlink()
+        second.write_bytes(b"replaced")
+        baseline = self._open_fd_count()
+        with pytest.raises(OSError):
+            lib.apply_product_repair(plan)
+        assert self._open_fd_count() == baseline
+
+    @pytest.mark.skipif(not _can_chown_other(), reason="cannot set legacy ownership")
+    @pytest.mark.skipif(not Path("/proc/self/fd").exists(), reason="/proc/self/fd unavailable")
+    def test_apply_closes_fds_when_later_file_open_fails(self, tmp_path: Path):
+        root = _upload_root(tmp_path)
+        product = _product_dir(root, 81)
+        keep = product / "keep.jpg"
+        gone = product / "gone.jpg"
+        keep.write_bytes(b"x")
+        gone.write_bytes(b"y")
+        for path in (product, keep, gone):
+            _chown(path, 1000, 1000)
+            os.chmod(path, 0o775 if path.is_dir() else 0o664)
+        plan, _, _ = lib.plan_product_dir_repair(
+            root,
+            81,
+            runtime_uid=os.getuid(),
+            runtime_gid=os.getgid(),
+        )
+        assert plan is not None and len(plan.file_changes) == 2
+        gone.unlink()
+        baseline = self._open_fd_count()
+        with pytest.raises(OSError):
+            lib.apply_product_repair(plan)
+        assert self._open_fd_count() == baseline
+
+
+class TestFchownFchmodDiagnostics:
+    @pytest.mark.skipif(not _can_chown_other(), reason="cannot set legacy ownership")
+    def test_fchmod_failure_after_fchown_reports_partial_state(self, tmp_path: Path, monkeypatch):
+        root = _upload_root(tmp_path)
+        product = _product_dir(root, 82)
+        _chown(product, 1000, 1000)
+        os.chmod(product, 0o775)
+        plan, _, _ = lib.plan_product_dir_repair(
+            root,
+            82,
+            runtime_uid=os.getuid(),
+            runtime_gid=os.getgid(),
+        )
+        assert plan is not None
+
+        real_fchmod = os.fchmod
+
+        def _fail_product_dir_fchmod(fd: int, mode: int) -> None:
+            st = os.fstat(fd)
+            if stat.S_ISDIR(st.st_mode):
+                raise OSError(1, "simulated fchmod failure after fchown")
+            real_fchmod(fd, mode)
+
+        monkeypatch.setattr(os, "fchmod", _fail_product_dir_fchmod)
+        with pytest.raises(OSError, match="fchmod to .* failed after fchown succeeded"):
+            lib.apply_product_repair(plan)
+        st = product.stat()
+        assert st.st_uid == os.getuid()
+        assert st.st_gid == os.getgid()
+        assert (st.st_mode & 0o777) == 0o775
+
+
+class TestRepairFailFast:
+    @pytest.mark.skipif(not _can_chown_other(), reason="cannot set legacy ownership")
+    def test_apply_fail_fast_stops_after_first_unavailable(self, tmp_path: Path, capsys):
+        root = _upload_root(tmp_path)
+        _product_dir(root, 90)
+        code = repair_main(
+            [
+                "--root",
+                str(root),
+                "--product-id",
+                "99999",
+                "--product-id",
+                "91",
+                "--apply",
+                "--confirm",
+                lib.REPAIR_CONFIRM_TOKEN,
+                "--runtime-uid",
+                str(os.getuid()),
+                "--runtime-gid",
+                str(os.getgid()),
+            ]
+        )
+        out = capsys.readouterr().out
+        assert code == 1
+        assert "product_id=99999" in out
+        assert "product_id=91" not in out
+
+    @pytest.mark.skipif(not _can_chown_other(), reason="cannot set legacy ownership")
+    def test_apply_fail_fast_emits_marker(self, tmp_path: Path, capsys):
+        root = _upload_root(tmp_path)
+        code = repair_main(
+            [
+                "--root",
+                str(root),
+                "--product-id",
+                "99999",
+                "--apply",
+                "--confirm",
+                lib.REPAIR_CONFIRM_TOKEN,
+            ]
+        )
+        captured = capsys.readouterr()
+        assert code == 1
+        assert "fail_fast=true stopped_after_product_failure=true" in captured.err
+
+    @pytest.mark.skipif(not _can_chown_other(), reason="cannot set legacy ownership")
+    def test_continue_on_error_processes_later_products(self, tmp_path: Path, capsys):
+        root = _upload_root(tmp_path)
+        _product_dir(root, 92)
+        code = repair_main(
+            [
+                "--root",
+                str(root),
+                "--product-id",
+                "99998",
+                "--product-id",
+                "92",
+                "--apply",
+                "--confirm",
+                lib.REPAIR_CONFIRM_TOKEN,
+                "--continue-on-error",
+                "--runtime-uid",
+                str(os.getuid()),
+                "--runtime-gid",
+                str(os.getgid()),
+            ]
+        )
+        out = capsys.readouterr().out
+        assert code == 1
+        assert "product_id=99998" in out
+        assert "product_id=92" in out
+        assert "post_verify_ok product_id=92" in out
+
+    def test_dry_run_does_not_fail_fast_on_unavailable(self, tmp_path: Path, capsys):
+        root = _upload_root(tmp_path)
+        _product_dir(root, 93)
+        code = repair_main(
+            [
+                "--root",
+                str(root),
+                "--product-id",
+                "99997",
+                "--product-id",
+                "93",
+            ]
+        )
+        out = capsys.readouterr().out
+        assert code == 1
+        assert "product_id=99997" in out
+        assert "product_id=93" in out
+
+
 class TestAuditManifest:
     def test_rejects_root_mismatch(self, tmp_path: Path):
         root = _upload_root(tmp_path)
