@@ -272,6 +272,13 @@ documents:
     status: current
     owner_role: R-DOC-ARCH
 
+  - id: BATCH01-NGINX-IMAGE-WRITER-FREEZE
+    path: docs/operations/BATCH01_NGINX_IMAGE_WRITER_FREEZE.md
+    class: REFERENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+
   - id: ZCC-CATEGORY-B-RUNBOOK
     path: docs/operations/ZCC-CATEGORY-B-RUNBOOK.md
     class: REFERENCE
