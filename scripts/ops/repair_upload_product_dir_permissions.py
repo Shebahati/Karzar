@@ -74,6 +74,14 @@ def build_parser() -> argparse.ArgumentParser:
         default=RUNTIME_GID,
         help=f"Target runtime GID (default: {RUNTIME_GID})",
     )
+    parser.add_argument(
+        "--continue-on-error",
+        action="store_true",
+        help=(
+            "With --apply, continue processing later product IDs after a failure. "
+            "Default is fail-fast: stop at the first apply/verify/unavailable error."
+        ),
+    )
     return parser
 
 
@@ -142,6 +150,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     _print_plan_header(root, deduped, args.apply, args)
+    fail_fast = args.apply and not args.continue_on_error
 
     exit_code = 0
     for product_id in deduped:
@@ -162,6 +171,9 @@ def main(argv: list[str] | None = None) -> int:
         ):
             print(f"product_id={product_id} repair_unavailable status={inspection.status.value}")
             exit_code = 1
+            if fail_fast:
+                print("fail_fast=true stopped_after_product_failure=true", file=sys.stderr)
+                break
             continue
         if plan is None or not plan.has_changes():
             print(f"product_id={product_id} already_correct=true")
@@ -180,6 +192,9 @@ def main(argv: list[str] | None = None) -> int:
                     file=sys.stderr,
                 )
                 exit_code = 1
+                if fail_fast:
+                    print("fail_fast=true stopped_after_product_failure=true", file=sys.stderr)
+                    break
                 continue
             ok, reason = verify_product_dir_repair(
                 root,
@@ -193,6 +208,9 @@ def main(argv: list[str] | None = None) -> int:
                     file=sys.stderr,
                 )
                 exit_code = 1
+                if fail_fast:
+                    print("fail_fast=true stopped_after_product_failure=true", file=sys.stderr)
+                    break
             else:
                 print(f"post_verify_ok product_id={product_id}")
 

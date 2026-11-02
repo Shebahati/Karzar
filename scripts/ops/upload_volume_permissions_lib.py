@@ -756,6 +756,7 @@ def _fchown_chmod_metadata(
     gid: int,
     mode: int,
     expect_dir: bool,
+    label: str = "metadata",
 ) -> None:
     st = os.fstat(fd)
     if stat.S_ISLNK(st.st_mode):
@@ -765,8 +766,23 @@ def _fchown_chmod_metadata(
             raise OSError(errno.ENOTDIR, "expected directory file descriptor")
     elif not stat.S_ISREG(st.st_mode):
         raise OSError(errno.EISDIR, "expected regular file file descriptor")
-    os.fchown(fd, uid, gid)
-    os.fchmod(fd, mode)
+    try:
+        os.fchown(fd, uid, gid)
+    except OSError as exc:
+        raise OSError(
+            errno.EIO,
+            f"{label}: fchown to {uid}:{gid} failed: {exc}",
+        ) from exc
+    try:
+        os.fchmod(fd, mode)
+    except OSError as exc:
+        after_chown = os.fstat(fd)
+        raise OSError(
+            errno.EIO,
+            f"{label}: fchmod to {oct(mode)} failed after fchown succeeded "
+            f"(fd now {after_chown.st_uid}:{after_chown.st_gid} "
+            f"mode={oct(after_chown.st_mode & 0o777)}): {exc}",
+        ) from exc
 
 
 def _open_dir_nofollow(name: str, *, dir_fd: int | None = None) -> int:
@@ -798,16 +814,20 @@ def apply_product_repair(plan: ProductRepairPlan) -> None:
                     product_fd, plan.product_dir_identity, "product_directory"
                 )
                 opened_files: list[tuple[int, PlannedFileChange]] = []
-                for file_change in plan.file_changes:
-                    name = file_change.name
-                    if name in {".", ".."} or "/" in name or "\\" in name:
-                        raise ValueError(f"unsafe planned file name: {name!r}")
-                    file_fd = _open_file_nofollow(name, dir_fd=product_fd)
-                    _assert_fd_identity(
-                        file_fd, file_change.identity, f"file:{name}"
-                    )
-                    opened_files.append((file_fd, file_change))
                 try:
+                    for file_change in plan.file_changes:
+                        name = file_change.name
+                        if name in {".", ".."} or "/" in name or "\\" in name:
+                            raise ValueError(f"unsafe planned file name: {name!r}")
+                        file_fd = _open_file_nofollow(name, dir_fd=product_fd)
+                        try:
+                            _assert_fd_identity(
+                                file_fd, file_change.identity, f"file:{name}"
+                            )
+                        except BaseException:
+                            os.close(file_fd)
+                            raise
+                        opened_files.append((file_fd, file_change))
                     if plan.directory_change is not None:
                         _assert_fd_identity(
                             product_fd,
@@ -822,6 +842,7 @@ def apply_product_repair(plan: ProductRepairPlan) -> None:
                             gid=change.after_gid,
                             mode=change.after_mode,
                             expect_dir=True,
+                            label="product_directory",
                         )
                     for file_fd, file_change in opened_files:
                         meta = file_change.metadata
@@ -831,6 +852,7 @@ def apply_product_repair(plan: ProductRepairPlan) -> None:
                             gid=meta.after_gid,
                             mode=meta.after_mode,
                             expect_dir=False,
+                            label=f"file:{file_change.name}",
                         )
                 finally:
                     for file_fd, _file_change in opened_files:
