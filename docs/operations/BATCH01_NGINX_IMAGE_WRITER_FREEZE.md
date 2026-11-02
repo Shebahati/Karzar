@@ -88,8 +88,8 @@ Also converge: PATCH/DELETE image subroutes → 503; `GET /ready` → 200; `GET`
 | `FREEZE_PREPARED` / `FREEZE_ACTIVATING` | `activation` | alive | before activation deadline | **No** — activation in progress |
 | `FREEZE_PREPARED` / `FREEZE_ACTIVATING` | `activation` | dead | any | **Yes** — dead controller during activation |
 | `FREEZE_PREPARED` / `FREEZE_ACTIVATING` | `activation` | alive | after activation deadline | **Yes** — stalled activation |
-| `FREEZE_ACTIVE_VERIFIED` | `lease` | n/a | before `freeze_lease_until_monotonic` | **No** — supervised freeze |
-| `FREEZE_ACTIVE_VERIFIED` | `lease` | n/a | after lease | **Yes** — automatic lease expiry |
+| `FREEZE_ACTIVE_VERIFIED` | `lease` | n/a | before `freeze_lease_until_unix` (and monotonic while same boot) | **No** — supervised freeze |
+| `FREEZE_ACTIVE_VERIFIED` | `lease` | n/a | after lease (`freeze_lease_until_unix`) | **Yes** — automatic lease expiry |
 | `ROLLBACK_IN_PROGRESS` | any | any | any | **No** — serialize concurrent rollback |
 | `FREEZE_VERIFICATION_FAILED` / `ROLLBACK_REQUESTED` | any | any | any | **Yes** |
 
@@ -97,7 +97,7 @@ Readiness: controller with `--with-watchdog` blocks on `watchdog.ready.json` (PI
 
 Process: `scripts/ops/nginx_batch01_freeze_watchdog.py --session-dir … --loop` (isolated tests) or `--once` (systemd oneshot template).
 
-**Armed stays true** after `FREEZE_ACTIVE_VERIFIED` until deactivate, rollback, or lease expiry (`--max-freeze-seconds`, default 4h). Audit: `lease_audit.jsonl`.
+**Armed stays true** after `FREEZE_ACTIVE_VERIFIED` until deactivate, rollback, or lease expiry (`--max-freeze-seconds`, default 4h). Lease deadline is persisted as `freeze_lease_until_unix` (reboot-safe) plus monotonic for same-boot checks. Production **requires** `--with-watchdog`. Audit: `lease_audit.jsonl`.
 
 Production install of systemd units is **NOT AUTHORIZED** in development; template:
 `deploy/staging/systemd/karzar-nginx-freeze-watchdog.service.template`.

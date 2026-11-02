@@ -236,6 +236,7 @@ class TestReliabilityHardening:
             ev.watchdog_mode = lib.WatchdogMode.ACTIVATION
             ev.controller_pid = os.getpid()
             ev.activation_deadline_monotonic = time.monotonic() + 3600
+            ev.activation_deadline_unix = time.time() + 3600
             ev.save()
             rc = lib.run_watchdog_once(ev.session_dir, api_base=harness.api_base)
             assert rc == 0
@@ -256,6 +257,7 @@ class TestReliabilityHardening:
             ev.watchdog_mode = lib.WatchdogMode.ACTIVATION
             ev.controller_pid = 999999
             ev.activation_deadline_monotonic = time.monotonic() - 1
+            ev.activation_deadline_unix = time.time() - 1
             ev.save()
             lib.activate_freeze_files(ev)
             harness.reload()
@@ -409,6 +411,7 @@ class TestReliabilityHardening:
             ev.armed = True
             ev.watchdog_mode = lib.WatchdogMode.LEASE
             ev.freeze_lease_until_monotonic = time.monotonic() - 1
+            ev.freeze_lease_until_unix = time.time() - 1
             ev.save()
             rc = lib.run_watchdog_once(ev.session_dir, api_base=harness.api_base)
             assert rc == 0
@@ -431,11 +434,15 @@ class TestReliabilityHardening:
             ev.state = lib.FreezeState.FREEZE_ACTIVE_VERIFIED
             ev.armed = True
             ev.watchdog_mode = lib.WatchdogMode.LEASE
-            ev.freeze_lease_until_monotonic = time.monotonic() - 1
+            # Simulated reboot: monotonic clock reset; wall-clock lease still expired.
+            ev.freeze_lease_until_monotonic = time.monotonic() + 3600
+            ev.freeze_lease_until_unix = time.time() - 1
             ev.save()
             ev2 = lib.SessionEvidence.load(ev.session_dir, layout)
             rc = lib.run_watchdog_once(ev2.session_dir, api_base=harness.api_base)
             assert rc == 0
+            reloaded = lib.SessionEvidence.load(ev.session_dir, layout)
+            assert reloaded.state == lib.FreezeState.BASELINE_RESTORED_VERIFIED
         finally:
             harness.stop()
 

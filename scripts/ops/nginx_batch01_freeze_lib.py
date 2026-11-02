@@ -452,7 +452,9 @@ class SessionEvidence:
     watchdog_pid: int | None = None
     controller_heartbeat_monotonic: float = field(default_factory=time.monotonic)
     activation_deadline_monotonic: float = 0.0
+    activation_deadline_unix: float = 0.0
     freeze_lease_until_monotonic: float = 0.0
+    freeze_lease_until_unix: float = 0.0
     max_freeze_seconds: int = DEFAULT_MAX_FREEZE_SECONDS
     reload_count: int = 0
 
@@ -482,7 +484,9 @@ class SessionEvidence:
             "watchdog_pid": self.watchdog_pid,
             "controller_heartbeat_monotonic": self.controller_heartbeat_monotonic,
             "activation_deadline_monotonic": self.activation_deadline_monotonic,
+            "activation_deadline_unix": self.activation_deadline_unix,
             "freeze_lease_until_monotonic": self.freeze_lease_until_monotonic,
+            "freeze_lease_until_unix": self.freeze_lease_until_unix,
             "max_freeze_seconds": self.max_freeze_seconds,
             "reload_count": self.reload_count,
             "updated_at": time.time(),
@@ -510,7 +514,9 @@ class SessionEvidence:
                 data.get("controller_heartbeat_monotonic", time.monotonic())
             ),
             activation_deadline_monotonic=float(data.get("activation_deadline_monotonic", 0)),
+            activation_deadline_unix=float(data.get("activation_deadline_unix", 0)),
             freeze_lease_until_monotonic=float(data.get("freeze_lease_until_monotonic", 0)),
+            freeze_lease_until_unix=float(data.get("freeze_lease_until_unix", 0)),
             max_freeze_seconds=int(data.get("max_freeze_seconds", DEFAULT_MAX_FREEZE_SECONDS)),
             reload_count=int(data.get("reload_count", 0)),
         )
@@ -603,6 +609,7 @@ def restore_controller_owned_files(ev: SessionEvidence) -> None:
         if record["kind"] == "file" and not backup_file.exists():
             raise ControllerError(f"missing backup file {backup_file}")
         restore_path_from_record(target, record, backup_file)
+        verify_path_unchanged(target, record)
 
 
 def activate_freeze_files(ev: SessionEvidence) -> None:
@@ -672,11 +679,19 @@ def watchdog_should_rollback(ev: SessionEvidence) -> tuple[bool, str]:
         FreezeState.FREEZE_ACTIVATING,
     }:
         if pid_alive(ev.controller_pid):
-            if now <= ev.activation_deadline_monotonic:
+            within_monotonic = (
+                ev.activation_deadline_monotonic <= 0 or now <= ev.activation_deadline_monotonic
+            )
+            within_unix = (
+                ev.activation_deadline_unix <= 0 or time.time() <= ev.activation_deadline_unix
+            )
+            if within_monotonic and within_unix:
                 return False, "activation_in_progress"
             return True, "activation_deadline_exceeded"
         return True, "controller_dead_during_activation"
     if ev.watchdog_mode == WatchdogMode.LEASE and ev.state == FreezeState.FREEZE_ACTIVE_VERIFIED:
+        if ev.freeze_lease_until_unix and time.time() >= ev.freeze_lease_until_unix:
+            return True, "freeze_lease_expired"
         if now >= ev.freeze_lease_until_monotonic:
             return True, "freeze_lease_expired"
         return False, "lease_active"

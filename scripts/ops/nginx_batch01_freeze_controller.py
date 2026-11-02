@@ -57,6 +57,7 @@ def cmd_status(args: argparse.Namespace) -> int:
                 "watchdog_pid": ev.watchdog_pid,
                 "reload_count": ev.reload_count,
                 "freeze_lease_until_monotonic": ev.freeze_lease_until_monotonic,
+                "freeze_lease_until_unix": ev.freeze_lease_until_unix,
             },
             indent=2,
         )
@@ -89,6 +90,12 @@ def _start_watchdog(session_dir: Path, api_base: str | None) -> int:
 def cmd_activate(args: argparse.Namespace) -> int:
     if not args.isolated_root:
         lib.assert_production_mutation_allowed()
+        if not args.with_watchdog:
+            raise lib.ControllerError(
+                "production activation requires --with-watchdog "
+                "(readiness handshake before nginx mutation)",
+                exit_code=2,
+            )
     layout = _layout(args)
     api_base = args.api_base
     if not api_base:
@@ -104,6 +111,7 @@ def cmd_activate(args: argparse.Namespace) -> int:
     ev.armed = True
     ev.watchdog_mode = lib.WatchdogMode.ACTIVATION
     ev.activation_deadline_monotonic = time.monotonic() + lib.DEFAULT_ACTIVATION_LEASE_SECONDS
+    ev.activation_deadline_unix = time.time() + lib.DEFAULT_ACTIVATION_LEASE_SECONDS
     ev.touch_heartbeat()
     ev.save()
 
@@ -157,10 +165,12 @@ def cmd_activate(args: argparse.Namespace) -> int:
         ev.armed = True
         ev.watchdog_mode = lib.WatchdogMode.LEASE
         ev.freeze_lease_until_monotonic = time.monotonic() + ev.max_freeze_seconds
+        ev.freeze_lease_until_unix = time.time() + ev.max_freeze_seconds
         ev.append_lease_audit(
             "freeze_active",
             lease_seconds=ev.max_freeze_seconds,
             until_monotonic=ev.freeze_lease_until_monotonic,
+            until_unix=ev.freeze_lease_until_unix,
         )
         ev.touch_heartbeat()
         ev.save()
