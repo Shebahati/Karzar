@@ -207,9 +207,6 @@ def cmd_deactivate(args: argparse.Namespace) -> int:
     layout = _layout(args)
     session_dir = layout.sessions_root() / args.session_id
     ev = lib.SessionEvidence.load(session_dir, layout)
-    ev.state = lib.FreezeState.DEACTIVATING
-    ev.armed = True
-    ev.save()
     return lib.execute_deactivation(
         ev,
         api_base=args.api_base,

@@ -4,9 +4,8 @@
 #   systemctl enable karzar-nginx-freeze-boot-recovery.service
 #   systemctl enable karzar-nginx-freeze-watchdog@SESSION_ID.service  # per active freeze
 #
-# Boot recovery is ONE-SHOT: it rolls back expired sessions, resumes abandoned
-# deactivate/rollback work, and starts (or restarts) each still-armed session's
-# karzar-nginx-freeze-watchdog@SESSION_ID.service for continuous lease monitoring.
+# Boot recovery is ONE-SHOT: expired sessions roll back; abandoned deactivate/rollback
+# resumes; unexpired armed sessions get systemctl start on their @SESSION_ID unit.
 
 [Unit]
 Description=Karzar nginx Batch01 freeze post-reboot session recovery
@@ -16,8 +15,10 @@ ConditionPathExists=/var/lib/karzar/nginx-freeze-sessions
 
 [Service]
 Type=oneshot
+WorkingDirectory=/opt/karzar/Karzar
+Environment=PYTHONPATH=/opt/karzar/Karzar
 Environment=KARZAR_ALLOW_PRODUCTION_NGINX_MUTATION=1
-ExecStart=/usr/bin/python3 /opt/karzar/Karzar/scripts/ops/nginx_batch01_freeze_watchdog.py \
+ExecStart=/usr/bin/python3 scripts/ops/nginx_batch01_freeze_watchdog.py \
   --recover-all \
   --api-base https://api.karzartools.com
 RemainAfterExit=yes

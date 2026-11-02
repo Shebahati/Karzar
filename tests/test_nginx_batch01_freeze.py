@@ -653,9 +653,6 @@ class TestDeactivationAndRebootSupervision:
                 "layout = lib.layout_from_env()\n"
                 "session = Path(os.environ['SESSION_DIR'])\n"
                 "ev = lib.SessionEvidence.load(session, layout)\n"
-                "ev.state = lib.FreezeState.DEACTIVATING\n"
-                "ev.armed = True\n"
-                "ev.save()\n"
                 "lib.execute_deactivation(ev, api_base=os.environ['API_BASE'], reason='operator')\n"
             )
             proc = subprocess.Popen(
@@ -734,3 +731,131 @@ class TestDeactivationAndRebootSupervision:
                     pass
         finally:
             harness.stop()
+
+
+class TestSystemdAndLockGate:
+    def test_deactivate_lock_before_deactivating_state(self, tmp_path: Path) -> None:
+        harness = IsolatedFreezeHarness(tmp_path)
+        harness.start()
+        try:
+            os.environ.update(harness.env())
+            layout = lib.PathLayout(root=harness.root)
+            rc = controller.main(
+                [
+                    "activate",
+                    "--isolated-root",
+                    str(harness.root),
+                    "--api-base",
+                    harness.api_base,
+                ]
+            )
+            assert rc == 0
+            session_dir = next(layout.sessions_root().iterdir())
+            ev = lib.SessionEvidence.load(session_dir, layout)
+            assert ev.state == lib.FreezeState.FREEZE_ACTIVE_VERIFIED
+            lock_fd = lib.acquire_rollback_lock(session_dir)
+            assert lock_fd is not None
+            try:
+                rc = controller.main(
+                    [
+                        "deactivate",
+                        "--session-id",
+                        session_dir.name,
+                        "--isolated-root",
+                        str(harness.root),
+                        "--api-base",
+                        harness.api_base,
+                    ]
+                )
+                assert rc == lib.DEACTIVATE_IN_PROGRESS_EXIT
+                mid = lib.SessionEvidence.load(session_dir, layout)
+                assert mid.state == lib.FreezeState.FREEZE_ACTIVE_VERIFIED
+            finally:
+                lib.release_rollback_lock(lock_fd)
+            rc2 = controller.main(
+                [
+                    "deactivate",
+                    "--session-id",
+                    session_dir.name,
+                    "--isolated-root",
+                    str(harness.root),
+                    "--api-base",
+                    harness.api_base,
+                ]
+            )
+            assert rc2 == 0
+            final = lib.SessionEvidence.load(session_dir, layout)
+            assert final.state == lib.FreezeState.BASELINE_RESTORED_VERIFIED
+        finally:
+            harness.stop()
+
+    def test_systemd_start_failure_not_logged_as_reattached(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import subprocess
+
+        session_dir = tmp_path / "20260101_testsess"
+        session_dir.mkdir()
+        monkeypatch.delenv(lib.ISOLATED_ROOT_ENV, raising=False)
+        monkeypatch.delenv("KARZAR_FREEZE_SKIP_SYSTEMCTL", raising=False)
+
+        real_run = subprocess.run
+
+        def fake_run(cmd: list[str], *args: object, **kwargs: object) -> subprocess.CompletedProcess[str]:
+            if len(cmd) >= 2 and cmd[0] == "systemctl" and cmd[1] == "start":
+                return subprocess.CompletedProcess(cmd, 1, "", "Unit failed")
+            return real_run(cmd, *args, **kwargs)
+
+        monkeypatch.setattr(subprocess, "run", fake_run)
+        result = lib.ensure_production_systemd_watchdog("testsess", session_dir)
+        assert not result.ok
+        assert (session_dir / "supervision_systemctl_start.log").exists()
+
+        harness = IsolatedFreezeHarness(tmp_path / "harness")
+        harness.start()
+        try:
+            os.environ.update(harness.env())
+            os.environ.pop("KARZAR_FREEZE_SKIP_SYSTEMCTL", None)
+            layout = lib.PathLayout(root=harness.root)
+            rc = controller.main(
+                [
+                    "activate",
+                    "--isolated-root",
+                    str(harness.root),
+                    "--api-base",
+                    harness.api_base,
+                ]
+            )
+            assert rc == 0
+            session_dir2 = next(layout.sessions_root().iterdir())
+            ev = lib.SessionEvidence.load(session_dir2, layout)
+            ev.paths = lib.PathLayout()
+            rc_reattach = lib.reattach_session_supervision(ev, api_base=harness.api_base)
+            assert rc_reattach == lib.SUPERVISION_REATTACH_FAILED_EXIT
+            audit = (session_dir2 / "lease_audit.jsonl").read_text(encoding="utf-8")
+            assert "supervision_reattach_failed" in audit
+            assert (session_dir2 / "supervision_failed.log").exists()
+        finally:
+            harness.stop()
+
+    def test_systemd_unit_templates_verify_with_systemd_analyze(self, tmp_path: Path) -> None:
+        import subprocess
+
+        if shutil.which("systemd-analyze") is None:
+            pytest.skip("systemd-analyze not available")
+        repo = Path(__file__).resolve().parents[1]
+        templates = (
+            "karzar-nginx-freeze-watchdog.service.template",
+            "karzar-nginx-freeze-boot-recovery.service.template",
+        )
+        for name in templates:
+            raw = (repo / "deploy/staging/systemd" / name).read_text(encoding="utf-8")
+            rendered = raw.replace("/opt/karzar/Karzar", str(repo)).replace("%i", "testsess")
+            unit_path = tmp_path / name.replace(".template", "")
+            unit_path.write_text(rendered, encoding="utf-8")
+            proc = subprocess.run(
+                ["systemd-analyze", "verify", str(unit_path)],
+                capture_output=True,
+                text=True,
+            )
+            assert proc.returncode == 0, proc.stderr or proc.stdout

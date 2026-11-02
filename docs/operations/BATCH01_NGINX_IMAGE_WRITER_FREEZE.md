@@ -103,7 +103,11 @@ Readiness: production `--with-watchdog` blocks until `watchdog.ready.json` match
 **Authoritative production supervisor (required for reboot-safe operation):**
 
 1. Per-session loop: **`karzar-nginx-freeze-watchdog@SESSION_ID.service`** (enabled before activate; instance `%i` = `session_id`).
-2. Post-reboot: **`karzar-nginx-freeze-boot-recovery.service`** runs `--recover-all` once — rolls back **expired** sessions, resumes abandoned `DEACTIVATING` / rollback, and **starts** systemd watchdog units for **unexpired** armed sessions.
+2. Post-reboot: **`karzar-nginx-freeze-boot-recovery.service`** runs `--recover-all` once — rolls back **expired** sessions, resumes abandoned `DEACTIVATING` / rollback, and **starts** systemd watchdog units for **unexpired** armed sessions (requires successful `systemctl start` **and** heartbeat verification — failures log `supervision_reattach_failed`, exit **7**, never fake `supervision_reattached`).
+
+Unit templates use `WorkingDirectory=/opt/karzar/Karzar`, `PYTHONPATH=/opt/karzar/Karzar`, and `scripts/ops/nginx_batch01_freeze_watchdog.py` (validated offline with `systemd-analyze verify` in CI tests when available).
+
+**Deactivation:** operator `deactivate` acquires `.rollback.lock` **before** publishing `DEACTIVATING`; lock contention returns exit **6** (`DEACTIVATE_IN_PROGRESS_EXIT`) without disarming.
 
 The controller’s detached `--with-watchdog` child is **insufficient alone** — it dies on VPS reboot. Isolated tests use detached reattach + `--recover-all` (not live systemd install).
 

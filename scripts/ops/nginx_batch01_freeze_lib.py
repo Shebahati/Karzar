@@ -60,6 +60,19 @@ class FreezeState(str, Enum):
     MANUAL_RECOVERY_REQUIRED = "MANUAL_RECOVERY_REQUIRED"
 
 
+DEACTIVATE_IN_PROGRESS_EXIT = 6
+SUPERVISION_REATTACH_FAILED_EXIT = 7
+
+
+@dataclass
+class SystemdSupervisionResult:
+    ok: bool
+    unit: str
+    returncode: int
+    detail: str
+    main_pid: int | None = None
+
+
 class WatchdogMode(str, Enum):
     ACTIVATION = "activation"
     LEASE = "lease"
@@ -940,18 +953,96 @@ def start_detached_watchdog(session_dir: Path, api_base: str | None) -> int:
     return proc.pid
 
 
-def ensure_production_systemd_watchdog(session_id: str) -> None:
+def ensure_production_systemd_watchdog(
+    session_id: str,
+    session_dir: Path,
+    *,
+    timeout: float = 12.0,
+) -> SystemdSupervisionResult:
     if os.environ.get(ISOLATED_ROOT_ENV):
-        return
+        return SystemdSupervisionResult(
+            ok=False,
+            unit="",
+            returncode=0,
+            detail="skipped_isolated_root",
+        )
     if os.environ.get("KARZAR_FREEZE_SKIP_SYSTEMCTL") == "1":
-        return
+        return SystemdSupervisionResult(
+            ok=False,
+            unit="",
+            returncode=0,
+            detail="skipped_by_env",
+        )
     unit = f"karzar-nginx-freeze-watchdog@{session_id}.service"
-    subprocess.run(
+    start = subprocess.run(
         ["systemctl", "start", unit],
         capture_output=True,
         text=True,
         check=False,
     )
+    if start.returncode != 0:
+        detail = (start.stderr or start.stdout or "").strip() or f"start rc={start.returncode}"
+        (session_dir / "supervision_systemctl_start.log").write_text(
+            f"unit={unit} rc={start.returncode}\n{detail}\n",
+            encoding="utf-8",
+        )
+        return SystemdSupervisionResult(
+            ok=False,
+            unit=unit,
+            returncode=start.returncode,
+            detail=detail,
+        )
+    deadline = time.time() + timeout
+    main_pid: int | None = None
+    while time.time() < deadline:
+        show = subprocess.run(
+            ["systemctl", "show", unit, "-p", "ActiveState", "-p", "MainPID", "--value"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if show.returncode != 0:
+            time.sleep(0.2)
+            continue
+        lines = [line.strip() for line in (show.stdout or "").splitlines() if line.strip()]
+        if len(lines) >= 2:
+            active_state, pid_raw = lines[0], lines[1]
+            if active_state == "active" and pid_raw.isdigit():
+                main_pid = int(pid_raw)
+                if main_pid > 0 and _heartbeat_matches_pid(session_dir, main_pid):
+                    return SystemdSupervisionResult(
+                        ok=True,
+                        unit=unit,
+                        returncode=0,
+                        detail="active_with_heartbeat",
+                        main_pid=main_pid,
+                    )
+        time.sleep(0.2)
+    (session_dir / "supervision_systemctl_start.log").write_text(
+        f"unit={unit} rc=0 but liveness/heartbeat not verified within {timeout}s\n",
+        encoding="utf-8",
+    )
+    return SystemdSupervisionResult(
+        ok=False,
+        unit=unit,
+        returncode=0,
+        detail="heartbeat_not_verified",
+        main_pid=main_pid,
+    )
+
+
+def _heartbeat_matches_pid(session_dir: Path, pid: int) -> bool:
+    hb_path = session_dir / WATCHDOG_HEARTBEAT_FILENAME
+    if not hb_path.exists() or not pid_alive(pid):
+        return False
+    try:
+        data = json.loads(hb_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False
+    if int(data.get("pid", -1)) != pid:
+        return False
+    beat_unix = float(data.get("heartbeat_unix", 0))
+    return beat_unix > 0 and (time.time() - beat_unix) <= 8.0
 
 
 def reattach_session_supervision(ev: SessionEvidence, *, api_base: str | None) -> int:
@@ -961,15 +1052,41 @@ def reattach_session_supervision(ev: SessionEvidence, *, api_base: str | None) -
         stop_watchdog_process(ev)
     if ev.paths.root:
         pid = start_detached_watchdog(ev.session_dir, api_base)
+        try:
+            wait_for_watchdog_ready(ev.session_dir, expected_pid=pid, timeout=8.0)
+        except ControllerError as exc:
+            ev.append_lease_audit("supervision_reattach_failed", mode="detached", error=str(exc))
+            (ev.session_dir / "supervision_failed.log").write_text(
+                f"detached pid={pid} error={exc}\n",
+                encoding="utf-8",
+            )
+            ev.save()
+            return SUPERVISION_REATTACH_FAILED_EXIT
         ev.watchdog_pid = pid
         ev.append_lease_audit("supervision_reattached", watchdog_pid=pid, mode="detached")
         ev.save()
-        return pid
-    ensure_production_systemd_watchdog(ev.session_id)
+        return 0
+    result = ensure_production_systemd_watchdog(ev.session_id, ev.session_dir)
+    if not result.ok:
+        ev.append_lease_audit(
+            "supervision_reattach_failed",
+            mode="systemd",
+            unit=result.unit,
+            detail=result.detail,
+            returncode=result.returncode,
+        )
+        (ev.session_dir / "supervision_failed.log").write_text(
+            f"unit={result.unit} detail={result.detail} rc={result.returncode}\n",
+            encoding="utf-8",
+        )
+        ev.save()
+        return SUPERVISION_REATTACH_FAILED_EXIT
+    ev.watchdog_pid = result.main_pid
     ev.append_lease_audit(
         "supervision_reattached",
         mode="systemd",
-        unit=f"karzar-nginx-freeze-watchdog@{ev.session_id}.service",
+        unit=result.unit,
+        main_pid=result.main_pid,
     )
     ev.save()
     return 0
@@ -1001,7 +1118,8 @@ def run_post_reboot_recovery(
                 and ev.armed
                 and ev.watchdog_mode == WatchdogMode.LEASE
             ):
-                reattach_session_supervision(ev, api_base=api_base)
+                rc = reattach_session_supervision(ev, api_base=api_base)
+                worst = max(worst, rc)
         except Exception as exc:
             (session_dir / "recovery_error.txt").write_text(
                 f"{type(exc).__name__}: {exc}\n",
@@ -1022,10 +1140,10 @@ def execute_deactivation(
         ev0.state == FreezeState.DEACTIVATING and rollback_lock_unowned(ev0.session_dir)
     )
     if ev0.state == FreezeState.DEACTIVATING and not resume_abandoned:
-        return 0
+        return DEACTIVATE_IN_PROGRESS_EXIT
     lock_fd = acquire_rollback_lock(ev.session_dir)
     if lock_fd is None:
-        return 0
+        return DEACTIVATE_IN_PROGRESS_EXIT
     try:
         ev = SessionEvidence.load(ev.session_dir, ev.paths)
         ev.armed = True
