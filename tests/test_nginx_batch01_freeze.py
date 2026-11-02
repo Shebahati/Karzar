@@ -614,3 +614,123 @@ class TestFinalSafetyGate:
             lib.validate_max_freeze_seconds(0)
         with pytest.raises(lib.ControllerError):
             lib.validate_max_freeze_seconds(lib.MAX_FREEZE_SECONDS + 1)
+
+
+class TestDeactivationAndRebootSupervision:
+    @pytest.mark.parametrize("abort_phase", ("after_files", "before_verify"))
+    def test_sigkill_during_deactivate_resumes(
+        self, tmp_path: Path, abort_phase: str
+    ) -> None:
+        import subprocess
+        import sys
+
+        harness = IsolatedFreezeHarness(tmp_path)
+        harness.start()
+        try:
+            os.environ.update(harness.env())
+            layout = lib.PathLayout(root=harness.root)
+            rc = controller.main(
+                [
+                    "activate",
+                    "--isolated-root",
+                    str(harness.root),
+                    "--api-base",
+                    harness.api_base,
+                ]
+            )
+            assert rc == 0
+            session_id = next(layout.sessions_root().iterdir()).name
+            session_dir = layout.sessions_root() / session_id
+            env = os.environ.copy()
+            env.update(harness.env())
+            env["KARZAR_FREEZE_TEST_DEACTIVATE_ABORT"] = abort_phase
+            env["SESSION_DIR"] = str(session_dir)
+            env["API_BASE"] = harness.api_base
+            worker = (
+                "from pathlib import Path\n"
+                "import os\n"
+                "from scripts.ops import nginx_batch01_freeze_lib as lib\n"
+                "layout = lib.layout_from_env()\n"
+                "session = Path(os.environ['SESSION_DIR'])\n"
+                "ev = lib.SessionEvidence.load(session, layout)\n"
+                "ev.state = lib.FreezeState.DEACTIVATING\n"
+                "ev.armed = True\n"
+                "ev.save()\n"
+                "lib.execute_deactivation(ev, api_base=os.environ['API_BASE'], reason='operator')\n"
+            )
+            proc = subprocess.Popen(
+                [sys.executable, "-c", worker],
+                env=env,
+                cwd=str(Path(__file__).resolve().parents[1]),
+            )
+            proc.wait(timeout=30)
+            assert proc.returncode != 0
+            stuck = lib.SessionEvidence.load(session_dir, layout)
+            assert stuck.state == lib.FreezeState.DEACTIVATING
+            assert stuck.armed is True
+            assert lib.rollback_lock_unowned(session_dir)
+            rc = lib.run_watchdog_once(session_dir, api_base=harness.api_base)
+            assert rc == 0
+            final = lib.SessionEvidence.load(session_dir, layout)
+            assert final.state == lib.FreezeState.BASELINE_RESTORED_VERIFIED
+            assert final.armed is False
+            ok, _ = lib.verify_anonymous_post_baseline(harness.api_base)
+            assert ok
+        finally:
+            harness.stop()
+
+    def test_unexpired_freeze_reattached_then_expires_after_simulated_reboot(
+        self, tmp_path: Path
+    ) -> None:
+        """Lease NOT expired at boot scan; supervision reattached; later expiry rolls back."""
+        harness = IsolatedFreezeHarness(tmp_path)
+        harness.start()
+        try:
+            os.environ.update(harness.env())
+            os.environ["KARZAR_FREEZE_SKIP_SYSTEMCTL"] = "1"
+            layout = lib.PathLayout(root=harness.root)
+            rc = controller.main(
+                [
+                    "activate",
+                    "--isolated-root",
+                    str(harness.root),
+                    "--api-base",
+                    harness.api_base,
+                    "--max-freeze-seconds",
+                    "120",
+                ]
+            )
+            assert rc == 0
+            session_dir = next(layout.sessions_root().iterdir())
+            ev = lib.SessionEvidence.load(session_dir, layout)
+            assert ev.state == lib.FreezeState.FREEZE_ACTIVE_VERIFIED
+            ev.freeze_lease_until_unix = time.time() + 6
+            ev.freeze_lease_until_monotonic = time.monotonic() + 6
+            ev.watchdog_pid = None
+            ev.save()
+            rc = lib.run_post_reboot_recovery(layout, api_base=harness.api_base)
+            assert rc == 0
+            mid = lib.SessionEvidence.load(session_dir, layout)
+            assert mid.state == lib.FreezeState.FREEZE_ACTIVE_VERIFIED
+            assert mid.armed is True
+            audit = (session_dir / "lease_audit.jsonl").read_text(encoding="utf-8")
+            assert "supervision_reattached" in audit
+            assert mid.watchdog_pid and lib.pid_alive(mid.watchdog_pid)
+            deadline = time.time() + 12
+            final = mid
+            while time.time() < deadline:
+                final = lib.SessionEvidence.load(session_dir, layout)
+                if final.state == lib.FreezeState.BASELINE_RESTORED_VERIFIED:
+                    break
+                time.sleep(0.5)
+            assert final.state == lib.FreezeState.BASELINE_RESTORED_VERIFIED
+            assert final.armed is False
+            ok, _ = lib.verify_anonymous_post_baseline(harness.api_base)
+            assert ok
+            if mid.watchdog_pid:
+                try:
+                    os.kill(mid.watchdog_pid, 9)
+                except OSError:
+                    pass
+        finally:
+            harness.stop()

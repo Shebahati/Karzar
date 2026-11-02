@@ -92,16 +92,20 @@ Also converge: PATCH/DELETE image subroutes → 503; `GET /ready` → 200; `GET`
 | `FREEZE_ACTIVE_VERIFIED` | `lease` | n/a | after lease (`freeze_lease_until_unix`) | **Yes** — automatic lease expiry |
 | `ROLLBACK_IN_PROGRESS` | any | any | flock held | **No** — active rollback |
 | `ROLLBACK_IN_PROGRESS` | any | any | flock released (owner dead) | **Yes** — resume abandoned rollback |
+| `DEACTIVATING` | any | any | flock held | **No** — active deactivation |
+| `DEACTIVATING` | any | any | flock released (owner dead) | **Yes** — resume deactivation (`armed` stays true until baseline verified) |
 | `FREEZE_VERIFICATION_FAILED` / `ROLLBACK_REQUESTED` | any | any | any | **Yes** |
+
+**Deactivation state machine:** `FREEZE_ACTIVE_VERIFIED` → `DEACTIVATING` (armed **true**) → nginx file removal → `nginx -t` → reload → HTTP baseline convergence → `BASELINE_RESTORED_VERIFIED` (armed **false**). Never disarm before convergence.
 
 Readiness: production `--with-watchdog` blocks until `watchdog.ready.json` matches live PID **and** `watchdog.heartbeat.json` advances twice (monitor loop alive, not spawn-only).
 
 **Authoritative production supervisor (required for reboot-safe operation):**
 
-1. Per-session loop: `karzar-nginx-freeze-watchdog@SESSION_ID.service` (template in repo).
-2. Post-reboot scan: `karzar-nginx-freeze-boot-recovery.service` runs `nginx_batch01_freeze_watchdog.py --recover-all` once after `nginx.service`.
+1. Per-session loop: **`karzar-nginx-freeze-watchdog@SESSION_ID.service`** (enabled before activate; instance `%i` = `session_id`).
+2. Post-reboot: **`karzar-nginx-freeze-boot-recovery.service`** runs `--recover-all` once — rolls back **expired** sessions, resumes abandoned `DEACTIVATING` / rollback, and **starts** systemd watchdog units for **unexpired** armed sessions.
 
-The controller’s detached `--with-watchdog` child is **insufficient alone** — it dies on VPS reboot. Isolated tests use `--recover-all` to simulate boot recovery **without** installing systemd on production.
+The controller’s detached `--with-watchdog` child is **insufficient alone** — it dies on VPS reboot. Isolated tests use detached reattach + `--recover-all` (not live systemd install).
 
 **Isolated mode:** `--isolated-root` must resolve to a disposable directory that does **not** overlap `/etc/nginx` or production session paths (symlinks resolved). Setting env `KARZAR_NGINX_FREEZE_ISOLATED_ROOT=/` is rejected.
 

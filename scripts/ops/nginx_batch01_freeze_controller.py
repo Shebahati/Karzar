@@ -205,45 +205,16 @@ def cmd_deactivate(args: argparse.Namespace) -> int:
     if not args.isolated_root:
         lib.assert_production_mutation_allowed()
     layout = _layout(args)
-    api_base = args.api_base
     session_dir = layout.sessions_root() / args.session_id
     ev = lib.SessionEvidence.load(session_dir, layout)
-    lock_fd = lib.acquire_rollback_lock(session_dir)
-    if lock_fd is None:
-        print("rollback_lock_busy")
-        return 6
-    try:
-        ev = lib.SessionEvidence.load(session_dir, layout)
-        ev.armed = False
-        ev.append_lease_audit("deactivate_requested")
-        ev.save()
-        lib.deactivate_freeze_files(ev)
-        ok, out = lib.nginx_test(layout)
-        if not ok:
-            print(out)
-            return 3
-        reload = lib.nginx_reload(layout)
-        lib.record_reload(ev, reload)
-        ev.save()
-        if not reload.ok:
-            print(reload.output)
-            return 4
-        time.sleep(0.4)
-        if api_base:
-            conv = lib.verify_baseline_convergence(api_base)
-            if not conv.passed:
-                print(json.dumps({"failures": conv.failures, "successes": conv.successes}, indent=2))
-                return 5
-        ev.watchdog_mode = None
-        ev.state = lib.FreezeState.BASELINE_RESTORED_VERIFIED
-        ev.append_lease_audit("deactivate_complete")
-        ev.save()
-        lib.stop_watchdog_process(ev)
-        print(f"state={ev.state.value}")
-        print(f"reload_count={ev.reload_count}")
-        return 0
-    finally:
-        lib.release_rollback_lock(lock_fd)
+    ev.state = lib.FreezeState.DEACTIVATING
+    ev.armed = True
+    ev.save()
+    return lib.execute_deactivation(
+        ev,
+        api_base=args.api_base,
+        reason="operator",
+    )
 
 
 def cmd_rollback(args: argparse.Namespace) -> int:

@@ -9,6 +9,7 @@ import os
 import shutil
 import signal
 import subprocess
+import sys
 import time
 import uuid
 from dataclasses import asdict, dataclass, field
@@ -54,6 +55,7 @@ class FreezeState(str, Enum):
     FREEZE_VERIFICATION_FAILED = "FREEZE_VERIFICATION_FAILED"
     ROLLBACK_REQUESTED = "ROLLBACK_REQUESTED"
     ROLLBACK_IN_PROGRESS = "ROLLBACK_IN_PROGRESS"
+    DEACTIVATING = "DEACTIVATING"
     BASELINE_RESTORED_VERIFIED = "BASELINE_RESTORED_VERIFIED"
     MANUAL_RECOVERY_REQUIRED = "MANUAL_RECOVERY_REQUIRED"
 
@@ -209,6 +211,12 @@ def assert_production_mutation_allowed() -> None:
 def _maybe_test_rollback_abort(phase: str) -> None:
     """Test-only: SIGKILL at a rollback phase when env matches (subprocess isolation)."""
     if os.environ.get("KARZAR_FREEZE_TEST_ROLLBACK_ABORT") == phase:
+        os.kill(os.getpid(), signal.SIGKILL)
+
+
+def _maybe_test_deactivate_abort(phase: str) -> None:
+    """Test-only: SIGKILL during deactivation when env matches (subprocess isolation)."""
+    if os.environ.get("KARZAR_FREEZE_TEST_DEACTIVATE_ABORT") == phase:
         os.kill(os.getpid(), signal.SIGKILL)
 
 
@@ -763,8 +771,15 @@ def rollback_lock_held(session_dir: Path) -> bool:
 
 
 def watchdog_should_rollback(ev: SessionEvidence) -> tuple[bool, str]:
-    if not ev.armed and ev.state != FreezeState.ROLLBACK_IN_PROGRESS:
+    if not ev.armed and ev.state not in {
+        FreezeState.ROLLBACK_IN_PROGRESS,
+        FreezeState.DEACTIVATING,
+    }:
         return False, "disarmed"
+    if ev.state == FreezeState.DEACTIVATING:
+        if rollback_lock_unowned(ev.session_dir):
+            return True, "deactivate_abandoned"
+        return False, "deactivate_active"
     if ev.state == FreezeState.ROLLBACK_IN_PROGRESS:
         if rollback_lock_unowned(ev.session_dir):
             return True, "rollback_abandoned"
@@ -875,9 +890,89 @@ def discover_armed_session_dirs(layout: PathLayout) -> list[Path]:
             data = json.loads(state_path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             continue
-        if data.get("armed") or data.get("state") == FreezeState.ROLLBACK_IN_PROGRESS.value:
+        if data.get("armed") or data.get("state") in {
+            FreezeState.ROLLBACK_IN_PROGRESS.value,
+            FreezeState.DEACTIVATING.value,
+        }:
             sessions.append(session_dir)
     return sessions
+
+
+def watchdog_supervision_healthy(
+    ev: SessionEvidence,
+    *,
+    max_heartbeat_age_seconds: float = 6.0,
+) -> bool:
+    if not ev.watchdog_pid or not pid_alive(ev.watchdog_pid):
+        return False
+    hb_path = ev.session_dir / WATCHDOG_HEARTBEAT_FILENAME
+    if not hb_path.exists():
+        return False
+    try:
+        data = json.loads(hb_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False
+    if int(data.get("pid", -1)) != ev.watchdog_pid:
+        return False
+    beat_unix = float(data.get("heartbeat_unix", 0))
+    return beat_unix > 0 and (time.time() - beat_unix) <= max_heartbeat_age_seconds
+
+
+def start_detached_watchdog(session_dir: Path, api_base: str | None) -> int:
+    script = Path(__file__).resolve().parent / "nginx_batch01_freeze_watchdog.py"
+    env = os.environ.copy()
+    proc = subprocess.Popen(
+        [
+            sys.executable,
+            str(script),
+            "--session-dir",
+            str(session_dir),
+            "--loop",
+            "--interval",
+            "1",
+        ]
+        + (["--api-base", api_base] if api_base else []),
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    return proc.pid
+
+
+def ensure_production_systemd_watchdog(session_id: str) -> None:
+    if os.environ.get(ISOLATED_ROOT_ENV):
+        return
+    if os.environ.get("KARZAR_FREEZE_SKIP_SYSTEMCTL") == "1":
+        return
+    unit = f"karzar-nginx-freeze-watchdog@{session_id}.service"
+    subprocess.run(
+        ["systemctl", "start", unit],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def reattach_session_supervision(ev: SessionEvidence, *, api_base: str | None) -> int:
+    if watchdog_supervision_healthy(ev):
+        return 0
+    if ev.watchdog_pid and pid_alive(ev.watchdog_pid):
+        stop_watchdog_process(ev)
+    if ev.paths.root:
+        pid = start_detached_watchdog(ev.session_dir, api_base)
+        ev.watchdog_pid = pid
+        ev.append_lease_audit("supervision_reattached", watchdog_pid=pid, mode="detached")
+        ev.save()
+        return pid
+    ensure_production_systemd_watchdog(ev.session_id)
+    ev.append_lease_audit(
+        "supervision_reattached",
+        mode="systemd",
+        unit=f"karzar-nginx-freeze-watchdog@{ev.session_id}.service",
+    )
+    ev.save()
+    return 0
 
 
 def run_post_reboot_recovery(
@@ -885,16 +980,28 @@ def run_post_reboot_recovery(
     *,
     api_base: str | None = None,
 ) -> int:
-    """Evaluate armed / stuck sessions after supervisor restart (no production side effects on import)."""
+    """Evaluate armed / stuck sessions; roll back expired; reattach lease supervision."""
     worst = 0
     for session_dir in discover_armed_session_dirs(layout):
         try:
             ev = SessionEvidence.load(session_dir, layout)
             should, why = watchdog_should_rollback(ev)
-            if not should:
+            if should:
+                if ev.state == FreezeState.DEACTIVATING or why == "deactivate_abandoned":
+                    rc = execute_deactivation(ev, api_base=api_base, reason=why)
+                else:
+                    if ev.state == FreezeState.FREEZE_ACTIVE_VERIFIED and why == "freeze_lease_expired":
+                        ev.append_lease_audit("lease_expired", why=why)
+                        ev.save()
+                    rc = execute_rollback(ev, api_base=api_base, reason=why)
+                worst = max(worst, rc)
                 continue
-            rc = execute_rollback(ev, api_base=api_base, reason=why)
-            worst = max(worst, rc)
+            if (
+                ev.state == FreezeState.FREEZE_ACTIVE_VERIFIED
+                and ev.armed
+                and ev.watchdog_mode == WatchdogMode.LEASE
+            ):
+                reattach_session_supervision(ev, api_base=api_base)
         except Exception as exc:
             (session_dir / "recovery_error.txt").write_text(
                 f"{type(exc).__name__}: {exc}\n",
@@ -902,6 +1009,89 @@ def run_post_reboot_recovery(
             )
             worst = max(worst, 1)
     return worst
+
+
+def execute_deactivation(
+    ev: SessionEvidence,
+    *,
+    api_base: str | None = None,
+    reason: str = "deactivate",
+) -> int:
+    ev0 = SessionEvidence.load(ev.session_dir, ev.paths)
+    resume_abandoned = (
+        ev0.state == FreezeState.DEACTIVATING and rollback_lock_unowned(ev0.session_dir)
+    )
+    if ev0.state == FreezeState.DEACTIVATING and not resume_abandoned:
+        return 0
+    lock_fd = acquire_rollback_lock(ev.session_dir)
+    if lock_fd is None:
+        return 0
+    try:
+        ev = SessionEvidence.load(ev.session_dir, ev.paths)
+        ev.armed = True
+        if ev.state != FreezeState.DEACTIVATING:
+            ev.state = FreezeState.DEACTIVATING
+            ev.append_lease_audit("deactivate_start", reason=reason)
+        elif resume_abandoned:
+            ev.append_lease_audit("deactivate_resume", reason=reason)
+        ev.save()
+        deactivate_freeze_files(ev)
+        _maybe_test_deactivate_abort("after_files")
+        ok, out = nginx_test(ev.paths)
+        if not ok:
+            ev.state = FreezeState.MANUAL_RECOVERY_REQUIRED
+            ev.armed = True
+            ev.save()
+            (ev.session_dir / "deactivate_nginx_test_failed.log").write_text(out, encoding="utf-8")
+            return 3
+        reload = nginx_reload(ev.paths)
+        record_reload(ev, reload)
+        ev.save()
+        if not reload.ok:
+            ev.state = FreezeState.MANUAL_RECOVERY_REQUIRED
+            ev.armed = True
+            ev.save()
+            (ev.session_dir / "deactivate_reload_failed.log").write_text(reload.output, encoding="utf-8")
+            return 4
+        _maybe_test_deactivate_abort("before_verify")
+        time.sleep(0.4)
+        if api_base:
+            conv = verify_baseline_convergence(api_base, attempts=10, interval_seconds=0.3)
+            if not conv.passed:
+                ev.state = FreezeState.MANUAL_RECOVERY_REQUIRED
+                ev.armed = True
+                ev.save()
+                (ev.session_dir / "deactivate_baseline_verify_failed.json").write_text(
+                    json.dumps(asdict(conv), indent=2),
+                    encoding="utf-8",
+                )
+                return 5
+        ev.state = FreezeState.BASELINE_RESTORED_VERIFIED
+        ev.armed = False
+        ev.watchdog_mode = None
+        ev.append_lease_audit("deactivate_complete", reason=reason)
+        ev.save()
+        stop_watchdog_process(ev)
+        return 0
+    except ControllerError as exc:
+        ev = SessionEvidence.load(ev.session_dir, ev.paths)
+        ev.state = FreezeState.MANUAL_RECOVERY_REQUIRED
+        ev.armed = True
+        ev.save()
+        (ev.session_dir / "deactivate_error.txt").write_text(str(exc), encoding="utf-8")
+        return 2
+    except Exception as exc:
+        ev = SessionEvidence.load(ev.session_dir, ev.paths)
+        ev.state = FreezeState.MANUAL_RECOVERY_REQUIRED
+        ev.armed = True
+        ev.save()
+        (ev.session_dir / "deactivate_error.txt").write_text(
+            f"{type(exc).__name__}: {exc}\n",
+            encoding="utf-8",
+        )
+        return 2
+    finally:
+        release_rollback_lock(lock_fd)
 
 
 def execute_rollback(
@@ -1000,6 +1190,8 @@ def run_watchdog_once(session_dir: Path, *, api_base: str | None = None) -> int:
         should, why = watchdog_should_rollback(ev)
         if not should:
             return 0
+        if ev.state == FreezeState.DEACTIVATING or why == "deactivate_abandoned":
+            return execute_deactivation(ev, api_base=api_base, reason=why)
         if ev.state == FreezeState.FREEZE_ACTIVE_VERIFIED and why == "freeze_lease_expired":
             ev.append_lease_audit("lease_expired", why=why)
             ev.save()

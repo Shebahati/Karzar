@@ -1,15 +1,17 @@
 # NOT AUTHORIZED for automatic install — operator template only.
-# Enables post-reboot evaluation of armed / stuck freeze sessions.
 #
-# After owner approval:
+# Boot sequence (after owner approval):
 #   systemctl enable karzar-nginx-freeze-boot-recovery.service
+#   systemctl enable karzar-nginx-freeze-watchdog@SESSION_ID.service  # per active freeze
 #
-# Pair with per-session watchdog instances:
-#   karzar-nginx-freeze-watchdog@SESSION_ID.service
+# Boot recovery is ONE-SHOT: it rolls back expired sessions, resumes abandoned
+# deactivate/rollback work, and starts (or restarts) each still-armed session's
+# karzar-nginx-freeze-watchdog@SESSION_ID.service for continuous lease monitoring.
 
 [Unit]
 Description=Karzar nginx Batch01 freeze post-reboot session recovery
 After=network.target nginx.service
+Before=karzar-nginx-freeze-watchdog@.service
 ConditionPathExists=/var/lib/karzar/nginx-freeze-sessions
 
 [Service]

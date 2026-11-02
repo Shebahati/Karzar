@@ -4,12 +4,16 @@
 # Arm before freeze activate:
 #   systemctl start karzar-nginx-freeze-watchdog@SESSION_ID.service
 #
-# Disarm after successful deactivate or verified active freeze:
+# Disarm after successful deactivate (controller stops unit) or verified rollback:
 #   systemctl stop karzar-nginx-freeze-watchdog@SESSION_ID.service
+#
+# Instance name MUST match session_id directory under nginx-freeze-sessions.
+# Enable before production activate; boot-recovery re-starts enabled instances.
 
 [Unit]
 Description=Karzar nginx Batch01 freeze rollback watchdog for %i
-After=network.target nginx.service
+After=network.target nginx.service karzar-nginx-freeze-boot-recovery.service
+PartOf=karzar-nginx-freeze-boot-recovery.service
 
 [Service]
 Type=simple
