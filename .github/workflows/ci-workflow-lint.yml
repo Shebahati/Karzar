@@ -29,4 +29,5 @@ jobs:
             .github/workflows/frontend-ci.yml \
             .github/workflows/ci-full-regression.yml \
             .github/workflows/ci-workflow-lint.yml \
-            .github/workflows/collaborator-scope-gate.yml
+            .github/workflows/collaborator-scope-gate.yml \
+            .github/workflows/deploy-storefront-only.yml

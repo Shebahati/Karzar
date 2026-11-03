@@ -1,0 +1,86 @@
+"""Static safety tests for the Storefront-only production deployment workflow."""
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+WF = ROOT / ".github/workflows/deploy-storefront-only.yml"
+DEPLOY_SH = ROOT / "deploy/staging/scripts/deploy-storefront-only.sh"
+BUILD_SH = ROOT / "deploy/staging/scripts/build-storefront-production-image.sh"
+DOCKERFILE = ROOT / "deploy/staging/frontend/Dockerfile.storefront"
+
+
+def _read(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+def test_workflow_is_manual_dispatch_only_on_main():
+    text = _read(WF)
+    assert "workflow_dispatch:" in text
+    assert "pull_request:" not in text
+    assert "push:" not in text.split("on:")[1].split("jobs:")[0]
+    assert "refs/heads/main" in text
+    assert "Shebahati/Karzar" in text
+
+
+def test_workflow_requires_expected_sha_and_deploy_confirmation():
+    text = _read(WF)
+    assert "expected_sha" in text
+    assert "expected_sha must equal the workflow run revision" in text
+    assert "deploy-storefront-only" in text
+    assert "validate-only" in text
+
+
+def test_workflow_uses_production_environment_and_shared_concurrency():
+    text = _read(WF)
+    assert "group: deploy-live" in text
+    assert "cancel-in-progress: false" in text
+    assert "environment: production" in text
+    assert text.index("environment: production") > text.index("if: github.event.inputs.mode == 'deploy'")
+
+
+def test_workflow_checks_deploy_freeze_twice():
+    text = _read(WF)
+    assert text.count("KARZAR_DEPLOY_FREEZE") >= 2
+
+
+def test_workflow_builds_shop_only_and_keeps_checkout_flag_disabled():
+    text = _read(WF)
+    assert "build-storefront-production-image.sh" in text
+    assert "deploy-backend.sh" not in text
+    assert "deploy-frontend.sh" not in text
+    assert "NEXT_PUBLIC_CHECKOUT_SEND_ACQUISITION: \"false\"" in text
+    assert "karzar_shop" in text or "deploy-storefront-only.sh" in text
+
+
+def test_deploy_script_does_not_replace_admin_or_backend():
+    text = _read(DEPLOY_SH)
+    for forbidden in (
+        "deploy-backend.sh",
+        "deploy-frontend.sh",
+        "deploy-frontend-build-local.sh",
+        "docker rm -f karzar_admin",
+        "docker rm -f lathe_api",
+        "docker compose",
+    ):
+        assert forbidden not in text
+    assert "validate-only" in text
+    assert "ROLLBACK_" in text
+    assert "MANUAL_RECOVERY_REQUIRED" in text
+
+
+def test_build_script_sets_checkout_acquisition_false_by_default():
+    text = _read(BUILD_SH)
+    assert "NEXT_PUBLIC_CHECKOUT_SEND_ACQUISITION" in text
+    assert "${NEXT_PUBLIC_CHECKOUT_SEND_ACQUISITION:-false}" in text
+
+
+def test_dockerfile_declares_checkout_build_arg():
+    text = _read(DOCKERFILE)
+    assert "NEXT_PUBLIC_CHECKOUT_SEND_ACQUISITION" in text
+
+
+def test_production_and_staging_share_deploy_live_concurrency():
+    prod = _read(ROOT / ".github/workflows/deploy-production.yml")
+    staging = _read(ROOT / ".github/workflows/deploy-staging.yml")
+    assert "group: deploy-live" in prod
+    assert "group: deploy-live" in staging

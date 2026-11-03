@@ -1,0 +1,240 @@
+name: Deploy Storefront Only
+
+# Manual Storefront-only production rollout for karzar_shop (127.0.0.1:3000).
+# Does NOT rebuild/sync Backend, Admin, Postgres, Redis, or Nginx.
+# Never auto-runs on push/PR/tag.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: validate-only runs build + VPS preflight without replacing karzar_shop; deploy switches production after gates
+        required: true
+        type: choice
+        options:
+          - validate-only
+          - deploy
+      expected_sha:
+        description: Full 40-character commit SHA on main (must match the workflow run revision)
+        required: true
+        type: string
+      confirmation:
+        description: Type deploy-storefront-only to confirm deploy mode (ignored for validate-only)
+        required: false
+        type: string
+        default: ""
+
+concurrency:
+  group: deploy-live
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  NEXT_PUBLIC_API_BASE_URL: https://api.karzartools.com/api/v1
+  NEXT_PUBLIC_SITE_URL: https://www.karzartools.com
+  NEXT_PUBLIC_SEO_INDEXABLE: "true"
+  NEXT_PUBLIC_GA_MEASUREMENT_ID: G-NT8ZT3G6HC
+  NEXT_PUBLIC_USE_MOCK: "false"
+  NEXT_PUBLIC_CHECKOUT_SEND_ACQUISITION: "false"
+  CHECKOUT_HOTFIX_SHA: dce2eb8c289a8e7fa8cf0174592377e14780cd5a
+
+jobs:
+  gate:
+    name: Input and freeze gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enforce repository, branch, inputs, and deployment freeze
+        env:
+          REPO: ${{ github.repository }}
+          REF: ${{ github.ref }}
+          MODE: ${{ github.event.inputs.mode }}
+          EXPECTED_SHA: ${{ github.event.inputs.expected_sha }}
+          CONFIRMATION: ${{ github.event.inputs.confirmation }}
+          DISPATCH_SHA: ${{ github.sha }}
+          DEPLOY_FREEZE: ${{ vars.KARZAR_DEPLOY_FREEZE }}
+        run: |
+          set -euo pipefail
+          if [[ "$REPO" != "Shebahati/Karzar" ]]; then
+            echo "::error::Wrong repository: $REPO"
+            exit 1
+          fi
+          if [[ "$REF" != "refs/heads/main" ]]; then
+            echo "::error::Run this workflow only from main (got $REF)."
+            exit 1
+          fi
+          if [[ ! "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::expected_sha must be a full lowercase git SHA."
+            exit 1
+          fi
+          if [[ "$EXPECTED_SHA" != "$DISPATCH_SHA" ]]; then
+            echo "::error::expected_sha must equal the workflow run revision ($DISPATCH_SHA)."
+            exit 1
+          fi
+          if [[ "$MODE" != "validate-only" && "$MODE" != "deploy" ]]; then
+            echo "::error::Invalid mode: $MODE"
+            exit 1
+          fi
+          if [[ "$MODE" == "deploy" && "$CONFIRMATION" != "deploy-storefront-only" ]]; then
+            echo "::error::Deploy mode requires confirmation text deploy-storefront-only."
+            exit 1
+          fi
+          if [[ "${DEPLOY_FREEZE:-}" == "true" ]]; then
+            echo "::error::Deployments frozen (KARZAR_DEPLOY_FREEZE=true)."
+            exit 1
+          fi
+
+  build:
+    name: Build and package Storefront image
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout release revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.expected_sha }}
+          fetch-depth: 0
+
+      - name: Verify commit is on main and includes checkout hotfix
+        env:
+          EXPECTED_SHA: ${{ github.event.inputs.expected_sha }}
+          CHECKOUT_HOTFIX_SHA: ${{ env.CHECKOUT_HOTFIX_SHA }}
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git cat-file -e "${EXPECTED_SHA}^{commit}"
+          if ! git merge-base --is-ancestor "$EXPECTED_SHA" origin/main; then
+            echo "::error::${EXPECTED_SHA} is not on origin/main"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$CHECKOUT_HOTFIX_SHA" "$EXPECTED_SHA"; then
+            echo "::error::Release must include checkout hotfix ${CHECKOUT_HOTFIX_SHA}"
+            exit 1
+          fi
+
+      - name: Storefront checkout + image presentation tests
+        working-directory: frontend/Storefront
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          npx vitest run \
+            src/lib/attribution/__tests__/checkout-payload.test.ts \
+            src/lib/__tests__/product-image-presentation.test.ts \
+            src/components/product/__tests__/product-card-image-presentation.test.tsx
+
+      - name: Build immutable shop image
+        env:
+          GITHUB_SHA: ${{ github.event.inputs.expected_sha }}
+          IMAGE_SOURCE: https://github.com/${{ github.repository }}
+        run: |
+          set -euo pipefail
+          chmod +x deploy/staging/scripts/*.sh
+          bash deploy/staging/scripts/build-storefront-production-image.sh
+
+      - name: Package docker save artifact
+        env:
+          GITHUB_SHA: ${{ github.event.inputs.expected_sha }}
+          OUT_DIR: ${{ runner.temp }}/storefront-only
+        run: |
+          set -euo pipefail
+          export KARZAR_SKIP_DOCKER_BUILD=1
+          bash deploy/staging/scripts/package-storefront-production-image.sh
+
+      - name: Upload Storefront-only image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: storefront-only-${{ github.event.inputs.expected_sha }}
+          path: |
+            ${{ runner.temp }}/storefront-only/storefront-only-image.tar
+            ${{ runner.temp }}/storefront-only/storefront-only-image.sha256
+            ${{ runner.temp }}/storefront-only/STOREFRONT_ONLY_HANDOFF_COMPLETE
+          retention-days: 3
+          if-no-files-found: error
+
+  vps-validate:
+    name: VPS validate (no production swap)
+    needs: build
+    runs-on: [self-hosted, karzar-vps]
+    timeout-minutes: 45
+    steps:
+      - name: Checkout workflow scripts at release SHA
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.expected_sha }}
+          path: workflow-src
+
+      - name: Re-check deployment freeze
+        env:
+          DEPLOY_FREEZE: ${{ vars.KARZAR_DEPLOY_FREEZE }}
+        run: |
+          set -euo pipefail
+          if [[ "${DEPLOY_FREEZE:-}" == "true" ]]; then
+            echo "::error::Deployments frozen on VPS gate."
+            exit 1
+          fi
+
+      - name: Download packaged image
+        uses: actions/download-artifact@v4
+        with:
+          name: storefront-only-${{ github.event.inputs.expected_sha }}
+          path: ${{ runner.temp }}/storefront-only-artifact
+
+      - name: Validate-only preflight and candidate smoke
+        env:
+          GITHUB_SHA: ${{ github.event.inputs.expected_sha }}
+          EXPECTED_SHA: ${{ github.event.inputs.expected_sha }}
+          MODE: validate-only
+          ARTIFACT_DIR: ${{ runner.temp }}/storefront-only-artifact
+        run: |
+          set -euo pipefail
+          chmod +x workflow-src/deploy/staging/scripts/*.sh
+          export PATH="${GITHUB_WORKSPACE}/workflow-src/deploy/staging/scripts:${PATH}"
+          bash workflow-src/deploy/staging/scripts/deploy-storefront-only.sh
+
+  vps-deploy:
+    name: VPS deploy karzar_shop
+    needs: vps-validate
+    if: github.event.inputs.mode == 'deploy'
+    runs-on: [self-hosted, karzar-vps]
+    environment: production
+    timeout-minutes: 30
+    steps:
+      - name: Checkout workflow scripts at release SHA
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.expected_sha }}
+          path: workflow-src
+
+      - name: Final freeze and confirmation gate
+        env:
+          DEPLOY_FREEZE: ${{ vars.KARZAR_DEPLOY_FREEZE }}
+          CONFIRMATION: ${{ github.event.inputs.confirmation }}
+        run: |
+          set -euo pipefail
+          if [[ "${DEPLOY_FREEZE:-}" == "true" ]]; then
+            echo "::error::Deployments frozen before production swap."
+            exit 1
+          fi
+          if [[ "$CONFIRMATION" != "deploy-storefront-only" ]]; then
+            echo "::error::Missing deploy confirmation."
+            exit 1
+          fi
+
+      - name: Download packaged image
+        uses: actions/download-artifact@v4
+        with:
+          name: storefront-only-${{ github.event.inputs.expected_sha }}
+          path: ${{ runner.temp }}/storefront-only-artifact
+
+      - name: Deploy Storefront container only
+        env:
+          GITHUB_SHA: ${{ github.event.inputs.expected_sha }}
+          EXPECTED_SHA: ${{ github.event.inputs.expected_sha }}
+          MODE: deploy
+          ARTIFACT_DIR: ${{ runner.temp }}/storefront-only-artifact
+        run: |
+          set -euo pipefail
+          chmod +x workflow-src/deploy/staging/scripts/*.sh
+          bash workflow-src/deploy/staging/scripts/deploy-storefront-only.sh

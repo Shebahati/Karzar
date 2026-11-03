@@ -25,6 +25,7 @@ def test_deploy_workflows_restore_backup_script_modes_and_have_freeze_gate():
     for workflow in (
         ".github/workflows/deploy-staging.yml",
         ".github/workflows/deploy-production.yml",
+        ".github/workflows/deploy-storefront-only.yml",
     ):
         text = _read(workflow)
         assert "KARZAR_DEPLOY_FREEZE" in text
