@@ -296,16 +296,31 @@ def _authorized_gate_env(stub_bin: Path, current_file: Path, **overrides: str) -
     return env
 
 
+def _bind_fake_cluster(
+    fake_asyncpg,
+    env: dict[str, str],
+    *,
+    sid: str | None = None,
+    dbname: str | None = None,
+    connect_error: Exception | None = None,
+):
+    return fake_asyncpg(
+        sid=sid if sid is not None else env["KARZAR_EXPECTED_PRODUCTION_SID"],
+        dbname=dbname if dbname is not None else env["POSTGRES_DB"],
+        connect_error=connect_error,
+    )
+
+
 def test_authorized_upgrade_succeeds_and_runs_migration(
     stub_alembic_bin,
     tmp_path,
     fake_asyncpg,
     upgrade_spy,
 ):
-    fake_asyncpg()
     current = tmp_path / "current.txt"
     current.write_text(f"{EXPECTED_HEAD} (head)\n", encoding="utf-8")
     env = _authorized_gate_env(stub_alembic_bin, current)
+    _bind_fake_cluster(fake_asyncpg, env)
     run_migration_gate(
         mode="authorized-upgrade",
         expected_head=EXPECTED_HEAD,
@@ -322,7 +337,6 @@ def test_authorized_upgrade_postgres_db_mismatch_never_runs_migration(
     fake_asyncpg,
     upgrade_spy,
 ):
-    fake_asyncpg()
     current = tmp_path / "current.txt"
     current.write_text(f"{EXPECTED_HEAD} (head)\n", encoding="utf-8")
     env = _authorized_gate_env(stub_alembic_bin, current)
@@ -344,7 +358,6 @@ def test_authorized_upgrade_missing_expected_postgres_db_never_runs_migration(
     fake_asyncpg,
     upgrade_spy,
 ):
-    fake_asyncpg()
     current = tmp_path / "current.txt"
     current.write_text(f"{EXPECTED_HEAD} (head)\n", encoding="utf-8")
     env = _authorized_gate_env(stub_alembic_bin, current)
@@ -365,7 +378,6 @@ def test_authorized_upgrade_missing_postgres_db_never_runs_migration(
     fake_asyncpg,
     upgrade_spy,
 ):
-    fake_asyncpg()
     current = tmp_path / "current.txt"
     current.write_text(f"{EXPECTED_HEAD} (head)\n", encoding="utf-8")
     env = _authorized_gate_env(stub_alembic_bin, current)
@@ -386,7 +398,6 @@ def test_authorized_upgrade_expected_sid_equals_forbidden_never_runs_migration(
     fake_asyncpg,
     upgrade_spy,
 ):
-    fake_asyncpg()
     current = tmp_path / "current.txt"
     current.write_text(f"{EXPECTED_HEAD} (head)\n", encoding="utf-8")
     env = _authorized_gate_env(stub_alembic_bin, current)
@@ -408,10 +419,10 @@ def test_authorized_upgrade_sid_mismatch_never_runs_migration(
     fake_asyncpg,
     upgrade_spy,
 ):
-    fake_asyncpg(sid="not-the-expected-cluster")
     current = tmp_path / "current.txt"
     current.write_text(f"{EXPECTED_HEAD} (head)\n", encoding="utf-8")
     env = _authorized_gate_env(stub_alembic_bin, current)
+    _bind_fake_cluster(fake_asyncpg, env, sid="not-the-expected-cluster")
     with pytest.raises(RevisionInspectError, match="cluster_system_identifier_mismatch"):
         run_migration_gate(
             mode="authorized-upgrade",
@@ -428,10 +439,10 @@ def test_authorized_upgrade_connection_failure_never_runs_migration(
     fake_asyncpg,
     upgrade_spy,
 ):
-    fake_asyncpg(connect_error=OSError("connection refused"))
     current = tmp_path / "current.txt"
     current.write_text(f"{EXPECTED_HEAD} (head)\n", encoding="utf-8")
     env = _authorized_gate_env(stub_alembic_bin, current)
+    _bind_fake_cluster(fake_asyncpg, env, connect_error=OSError("connection refused"))
     with pytest.raises(RevisionInspectError, match="database_connection_failed"):
         run_migration_gate(
             mode="authorized-upgrade",
@@ -448,7 +459,6 @@ def test_authorized_upgrade_forbidden_sid_never_runs_migration(
     fake_asyncpg,
     upgrade_spy,
 ):
-    fake_asyncpg(sid="7664189378775347234")
     current = tmp_path / "current.txt"
     current.write_text(f"{EXPECTED_HEAD} (head)\n", encoding="utf-8")
     env = _authorized_gate_env(
@@ -456,6 +466,7 @@ def test_authorized_upgrade_forbidden_sid_never_runs_migration(
         current,
         KARZAR_FORBIDDEN_PRODUCTION_SID="7664189378775347234",
     )
+    _bind_fake_cluster(fake_asyncpg, env, sid="7664189378775347234")
     with pytest.raises(RevisionInspectError, match="connected_to_forbidden_production_cluster"):
         run_migration_gate(
             mode="authorized-upgrade",
