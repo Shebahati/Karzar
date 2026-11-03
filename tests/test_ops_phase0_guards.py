@@ -22,6 +22,10 @@ def test_backup_cron_survives_github_artifact_mode_normalization():
 
 
 def test_deploy_workflows_restore_backup_script_modes_and_have_freeze_gate():
+    backup_chmod = (
+        "chmod +x scripts/backup_db.sh scripts/backup_uploads.sh "
+        "scripts/backup_offsite_sync.sh"
+    )
     for workflow in (
         ".github/workflows/deploy-staging.yml",
         ".github/workflows/deploy-production.yml",
@@ -31,10 +35,14 @@ def test_deploy_workflows_restore_backup_script_modes_and_have_freeze_gate():
         assert "Deployment freeze gate" in text
         assert 'refs/heads/main' in text
         assert "needs: deploy-freeze" in text
-        assert (
-            "chmod +x scripts/backup_db.sh scripts/backup_uploads.sh "
-            "scripts/backup_offsite_sync.sh"
-        ) in text
+        assert backup_chmod in text
+
+    storefront_only = _read(".github/workflows/deploy-storefront-only.yml")
+    assert "KARZAR_DEPLOY_FREEZE" in storefront_only
+    assert "Deployment freeze gate" in storefront_only
+    assert 'refs/heads/main' in storefront_only
+    assert "needs: deploy-freeze" in storefront_only
+    assert backup_chmod not in storefront_only
 
 
 def test_deploy_staging_does_not_publish_cms_as_a_side_effect():

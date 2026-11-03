@@ -1,0 +1,29 @@
+{
+  "config": {
+    "env": [
+      "NODE_ENV=production"
+    ],
+    "labels": {
+      "org.opencontainers.image.revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  },
+  "container_name": "karzar_shop",
+  "host_config": {
+    "binds": [],
+    "network_mode": "bridge",
+    "port_bindings": {
+      "3000/tcp": [
+        {
+          "HostIp": "127.0.0.1",
+          "HostPort": "3000"
+        }
+      ]
+    },
+    "restart_policy": {
+      "MaximumRetryCount": 0,
+      "Name": "unless-stopped"
+    }
+  },
+  "image_id": "sha256:previmage0000000000000000000000000000000000000000000000000001",
+  "image_ref": "karzar-shop:sha-old"
+}
