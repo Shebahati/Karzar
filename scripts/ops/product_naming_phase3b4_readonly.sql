@@ -143,6 +143,10 @@ WITH sample AS (
   WHERE p.deleted_at IS NULL
     AND p.is_active IS TRUE AND p.is_available IS TRUE
     AND p.base_price IS NOT NULL
+    -- Protect the 47 historically applied Phase 2F names from casual replay.
+    -- Exact ID set from audit/product-naming-phase2f-real-apply/RECOVERY_TARGETS.csv
+    -- (current live drift still must be verified independently).
+    AND p.id NOT IN (1800, 1828, 1833, 1878, 1879, 1880, 1883, 1892, 1901, 1902, 1904, 1905, 1906, 1907, 2028, 2032, 2034, 2101, 2102, 3575, 3578, 3580, 3581, 3583, 3614, 3615, 3616, 3619, 3621, 3622, 3678, 3680, 3720, 3721, 3756, 3757, 3814, 3825, 3826, 3827, 3841, 4036, 4046, 4076, 4082, 4084, 4112)
 )
 SELECT id, sku, name, manufacturer_code, brand,
        product_type_code, pt_status, active_definition_id,
