@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -119,8 +119,7 @@ def test_verify_database_cluster_identity_requires_expected_sid():
         verify_database_cluster_identity(env={"POSTGRES_DB": "karzar_staging"})
 
 
-@patch("asyncpg.connect")
-def test_verify_database_cluster_identity_matches(mock_connect):
+def test_verify_database_cluster_identity_matches(monkeypatch):
     conn = MagicMock()
 
     async def _fetchval(query: str):
@@ -138,7 +137,9 @@ def test_verify_database_cluster_identity_matches(mock_connect):
     async def _connect(**kwargs):
         return conn
 
-    mock_connect.side_effect = _connect
+    fake_asyncpg = MagicMock()
+    fake_asyncpg.connect = _connect
+    monkeypatch.setitem(__import__("sys").modules, "asyncpg", fake_asyncpg)
 
     verify_database_cluster_identity(
         env={
