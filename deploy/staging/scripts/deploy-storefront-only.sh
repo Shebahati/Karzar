@@ -155,6 +155,12 @@ if ! switch_live_shop; then
   exit 4
 fi
 
+if ! karzar_assert_running_shop_revision "$GITHUB_SHA"; then
+  rollback_shop "revision_mismatch_after_switch" || { echo "MANUAL_RECOVERY_REQUIRED"; exit 4; }
+  echo "DEPLOY_RECOVERED_AFTER_ROLLBACK"
+  exit 3
+fi
+
 if ! karzar_run_shop_readiness "$KARZAR_SHOP_CONTAINER" "$KARZAR_LIVE_SHOP_BASE" shop_live; then
   rollback_shop "readiness_failed" || { echo "MANUAL_RECOVERY_REQUIRED"; exit 4; }
   echo "DEPLOY_RECOVERED_AFTER_ROLLBACK"
@@ -168,5 +174,10 @@ if ! karzar_run_shop_smoke live "$KARZAR_LIVE_SHOP_BASE"; then
 fi
 
 karzar_assert_unrelated_containers_unchanged "${STATE_DIR}/unrelated-containers.before"
+
+if ! karzar_assert_running_shop_revision "$GITHUB_SHA"; then
+  echo "VERIFY=FAIL post-deploy shop revision mismatch" >&2
+  exit 1
+fi
 
 echo "STOREFRONT_ONLY_DEPLOY_OK sha=${GITHUB_SHA} image=${SHOP_TAG} previous=${prev_image}"

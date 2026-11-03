@@ -50,6 +50,39 @@ def test_deploy_new_argv_preserves_ports_and_env_with_new_image():
     assert "127.0.0.1:3000:3000" in line
     assert "NODE_ENV=production" in line
     assert line.endswith("karzar-shop:sha-new")
+    assert "org.opencontainers.image.revision" not in line
+
+
+def test_restore_argv_preserves_previous_oci_revision_label():
+    proc = subprocess.run(
+        ["python3", str(SPEC_PY), "print-run", str(RUN_SPEC)],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    line = proc.stdout.strip()
+    assert (
+        "org.opencontainers.image.revision=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        in line
+    )
+    assert "sha256:previmage" in line
+
+
+def test_deploy_new_argv_differs_from_restore_on_oci_labels():
+    deploy = subprocess.run(
+        ["python3", str(SPEC_PY), "print-run-with-image", str(RUN_SPEC), "karzar-shop:sha-new"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    restore = subprocess.run(
+        ["python3", str(SPEC_PY), "print-run", str(RUN_SPEC)],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    assert "org.opencontainers.image.revision" in restore
+    assert "org.opencontainers.image.revision" not in deploy
 
 
 def test_write_secure_sets_restrictive_permissions(tmp_path):

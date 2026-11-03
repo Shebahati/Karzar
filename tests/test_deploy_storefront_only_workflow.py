@@ -104,6 +104,7 @@ def test_deploy_script_uses_spec_based_live_switch_and_handoff_verification():
     assert "karzar_assert_storefront_only_handoff_marker" in text
     assert "karzar_storefront_copy_artifact_from_dir" in text
     assert 'docker run -d --name "$KARZAR_SHOP_CONTAINER" --restart unless-stopped' not in text
+    assert "karzar_assert_running_shop_revision" in text
 
 
 def test_lib_checkout_verifier_uses_node_module_stdin():

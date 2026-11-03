@@ -93,8 +93,13 @@ run_line="$(python3 "${SCRIPT_DIR}/storefront_shop_container_spec.py" print-run-
 echo "$run_line" | grep -q '127.0.0.1:3000:3000' || fail "deploy-new must preserve production port binding"
 echo "$run_line" | grep -q 'unless-stopped' || fail "deploy-new must preserve restart policy"
 echo "$run_line" | grep -q 'karzar-shop:sha-new' || fail "deploy-new must use requested image"
-echo "$run_line" | grep -q 'sha256:previmage' && fail "deploy-new must not use rollback image id"
-pass "deploy-new preserves runtime spec with new image"
+echo "$run_line" | grep -q 'org.opencontainers.image.revision' && fail "deploy-new must not copy stale OCI revision labels"
+pass "deploy-new preserves runtime spec without stale OCI labels"
+
+restore_line="$(python3 "${SCRIPT_DIR}/storefront_shop_container_spec.py" print-run "${SCRIPT_DIR}/test-fixtures/run-spec.json")"
+echo "$restore_line" | grep -q 'org.opencontainers.image.revision=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' \
+  || fail "rollback restore must preserve previous OCI revision label"
+pass "rollback restore keeps previous OCI revision label"
 
 grep -q -- '--input-type=module' "${SCRIPT_DIR}/storefront-only-deploy-lib.sh" || fail "checkout verifier must use node --input-type=module"
 pass "checkout verifier uses node module stdin invocation"

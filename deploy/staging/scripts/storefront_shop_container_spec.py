@@ -74,7 +74,27 @@ def _port_args(port_bindings: dict[str, Any]) -> list[str]:
     return args
 
 
-def build_run_argv(spec: dict[str, Any], image: str | None = None) -> list[str]:
+OCI_IMAGE_LABEL_PREFIX = "org.opencontainers.image."
+
+
+def _label_args(
+    labels: dict[str, Any] | None, *, include_oci_image_labels: bool
+) -> list[str]:
+    args: list[str] = []
+    for key, val in (labels or {}).items():
+        if key.startswith(OCI_IMAGE_LABEL_PREFIX):
+            if not include_oci_image_labels:
+                continue
+        args.extend(["--label", f"{key}={val}"])
+    return args
+
+
+def build_run_argv(
+    spec: dict[str, Any],
+    image: str | None = None,
+    *,
+    include_oci_image_labels: bool = True,
+) -> list[str]:
     name = spec["container_name"]
     img = image or spec["image_id"]
     hc = spec.get("host_config") or {}
@@ -91,9 +111,7 @@ def build_run_argv(spec: dict[str, Any], image: str | None = None) -> list[str]:
         argv.extend(["-v", bind])
     for env in cfg.get("env") or []:
         argv.extend(["-e", env])
-    for key, val in (cfg.get("labels") or {}).items():
-        if key.startswith("org.opencontainers.image."):
-            argv.extend(["--label", f"{key}={val}"])
+    argv.extend(_label_args(cfg.get("labels"), include_oci_image_labels=include_oci_image_labels))
     argv.append(img)
     return argv
 
@@ -128,7 +146,7 @@ def deploy_new(spec_path: Path, new_image: str) -> None:
     validate_deploy_spec(spec_path)
     name = spec["container_name"]
     subprocess.run(["docker", "rm", "-f", name], check=False, capture_output=True)
-    argv = build_run_argv(spec, image=new_image)
+    argv = build_run_argv(spec, image=new_image, include_oci_image_labels=False)
     proc = subprocess.run(argv, check=False, capture_output=True, text=True)
     if proc.returncode != 0:
         raise RuntimeError(proc.stderr.strip() or "docker run deploy-new failed")
@@ -175,7 +193,13 @@ def main() -> int:
     if cmd == "print-run-with-image":
         spec = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
         image = sys.argv[3] if len(sys.argv) > 3 else None
-        print(" ".join(build_run_argv(spec, image=image)))
+        print(
+            " ".join(
+                build_run_argv(
+                    spec, image=image, include_oci_image_labels=False
+                )
+            )
+        )
         return 0
     if cmd == "verify":
         verify_prerequisites(Path(sys.argv[2]))

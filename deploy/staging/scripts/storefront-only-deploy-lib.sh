@@ -91,6 +91,21 @@ karzar_running_shop_revision() {
   karzar_docker_image_revision "$image"
 }
 
+karzar_assert_running_shop_revision() {
+  local expected_sha="$1"
+  local running
+  running="$(karzar_running_shop_revision)"
+  if [[ -z "$running" || "$running" == "<no value>" ]]; then
+    echo "VERIFY=FAIL missing running shop ${KARZAR_OCI_REVISION_LABEL}" >&2
+    return 1
+  fi
+  if [[ "$running" != "$expected_sha" ]]; then
+    echo "VERIFY=FAIL running shop revision=${running} expected=${expected_sha}" >&2
+    return 1
+  fi
+  return 0
+}
+
 karzar_refuse_storefront_downgrade() {
   local expected_sha="$1"
   local running
