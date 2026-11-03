@@ -89,25 +89,44 @@ SHOP_BASE="http://127.0.0.1:3000" API_READY_URL="https://api.karzartools.com/rea
 grep -q '127.0.0.1:3000' "$LOG" || fail "live smoke must use 3000"
 pass "smoke live URL"
 
-run_line="$(python3 "${SCRIPT_DIR}/storefront_shop_container_spec.py" print-run "${SCRIPT_DIR}/test-fixtures/run-spec.json")"
-echo "$run_line" | grep -q '127.0.0.1:3000:3000' || fail "restore must preserve production port binding"
-echo "$run_line" | grep -q 'unless-stopped' || fail "restore must preserve restart policy"
-echo "$run_line" | grep -q 'sha256:previmage' || fail "restore must use captured image id"
-pass "rollback run argv from captured spec"
+run_line="$(python3 "${SCRIPT_DIR}/storefront_shop_container_spec.py" print-run-with-image "${SCRIPT_DIR}/test-fixtures/run-spec.json" "karzar-shop:sha-new")"
+echo "$run_line" | grep -q '127.0.0.1:3000:3000' || fail "deploy-new must preserve production port binding"
+echo "$run_line" | grep -q 'unless-stopped' || fail "deploy-new must preserve restart policy"
+echo "$run_line" | grep -q 'karzar-shop:sha-new' || fail "deploy-new must use requested image"
+echo "$run_line" | grep -q 'sha256:previmage' && fail "deploy-new must not use rollback image id"
+pass "deploy-new preserves runtime spec with new image"
 
-grep -Fq 'entrypoint node' "${SCRIPT_DIR}/storefront-only-deploy-lib.sh" || fail "checkout verifier must use node entrypoint"
-grep -q 'verify-storefront-checkout-in-image.mjs' "${SCRIPT_DIR}/storefront-only-deploy-lib.sh" || fail "checkout verifier script missing"
-pass "checkout verifier uses node script path"
+grep -q -- '--input-type=module' "${SCRIPT_DIR}/storefront-only-deploy-lib.sh" || fail "checkout verifier must use node --input-type=module"
+pass "checkout verifier uses node module stdin invocation"
 
-grep -q 'KARZAR_CANDIDATE_SHOP_BASE' "${SCRIPT_DIR}/deploy-storefront-only.sh" || fail "deploy must name candidate base"
-grep -q 'KARZAR_LIVE_SHOP_BASE' "${SCRIPT_DIR}/deploy-storefront-only.sh" || fail "deploy must name live base"
-grep -q 'karzar_ensure_git_mirror_for_sha' "${SCRIPT_DIR}/deploy-storefront-only.sh" || fail "deploy must refresh git mirror"
-grep -q 'karzar_storefront_restore_run_spec' "${SCRIPT_DIR}/deploy-storefront-only.sh" || fail "deploy must restore via run spec"
-grep -q 'ensure-git-mirror.sh' "${ROOT}/.github/workflows/deploy-storefront-only.yml" || fail "workflow must call ensure-git-mirror"
-pass "deploy + workflow mirror and URL constants"
+grep -q 'karzar_run_candidate_smoke' "${SCRIPT_DIR}/deploy-storefront-only.sh" || fail "deploy must use karzar_run_candidate_smoke"
+grep -q 'karzar_storefront_switch_live_from_spec' "${SCRIPT_DIR}/deploy-storefront-only.sh" || fail "deploy must switch live via captured spec"
+grep -q 'karzar_assert_storefront_only_handoff_marker' "${SCRIPT_DIR}/deploy-storefront-only.sh" || fail "deploy must verify handoff marker consistency"
+grep -q 'karzar_storefront_copy_artifact_from_dir' "${SCRIPT_DIR}/deploy-storefront-only.sh" || fail "deploy must fail on artifact copy errors"
+pass "deploy script safety hooks present"
 
 mirror_default="$(karzar_git_mirror_path)"
 [[ "$mirror_default" == *"/opt/karzar/mirror/Karzar.git" ]] || fail "mirror default path must match ensure-git-mirror"
 pass "git mirror path aligned"
+
+HAND_TMP="$(mktemp -d)"
+echo test > "${HAND_TMP}/storefront-only-image.tar"
+good_digest="$(sha256sum "${HAND_TMP}/storefront-only-image.tar" | awk '{print $1}')"
+printf '%s  storefront-only-image.tar\n' "$good_digest" > "${HAND_TMP}/storefront-only-image.sha256"
+karzar_write_storefront_only_handoff_marker "$HAND_TMP" "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" "deadbeef" "karzar-shop:sha-bad" "package"
+if karzar_assert_storefront_only_handoff_marker "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" "$good_digest" "$HAND_TMP" 2>/dev/null; then
+  fail "stale handoff marker must be rejected"
+fi
+pass "stale handoff marker rejected"
+
+STATE_PERM="$(mktemp -d)"
+chmod 0755 "$STATE_PERM"
+python3 "${SCRIPT_DIR}/storefront_shop_container_spec.py" capture karzar_shop "${STATE_PERM}/run-spec.json" "${STATE_PERM}/rollback-karzar_shop.json" 2>/dev/null && \
+  fail "capture without docker must fail" || true
+# Permissions via direct helper test in pytest; check secure state dir here.
+karzar_storefront_secure_state_dir "${STATE_PERM}/nested"
+perm="$(stat -c '%a' "${STATE_PERM}/nested")"
+[[ "$perm" == "700" ]] || fail "state dir must be mode 0700"
+pass "secure state directory permissions"
 
 pass "all storefront-only behavior tests"

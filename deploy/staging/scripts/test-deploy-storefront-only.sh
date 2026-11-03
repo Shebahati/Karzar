@@ -58,6 +58,8 @@ grep -q 'MANUAL_RECOVERY_REQUIRED' "$DEPLOY_SH" || fail "deploy script must surf
 pass "rollback markers present"
 
 bash "${SCRIPT_DIR}/test-storefront-only-deploy-behavior.sh" || fail "behavior tests failed"
+bash "${SCRIPT_DIR}/test-candidate-readiness-errexit.sh" || fail "candidate readiness regression failed"
+bash "${SCRIPT_DIR}/test-verify-checkout-in-image-docker.sh" || fail "docker checkout verifier failed"
 pass "executable behavior tests"
 
 pass "all storefront-only selftests"

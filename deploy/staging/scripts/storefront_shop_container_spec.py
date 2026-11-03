@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -18,6 +19,16 @@ def _load_inspect(path: Path) -> dict[str, Any]:
     return data
 
 
+def _write_secure(path: Path, content: str, mode: int = 0o600) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.parent.exists():
+        os.chmod(path.parent, 0o700)
+    tmp = path.with_name(path.name + f".tmp.{os.getpid()}")
+    tmp.write_text(content, encoding="utf-8")
+    os.chmod(tmp, mode)
+    tmp.replace(path)
+
+
 def capture(container: str, out_spec: Path, out_full: Path | None = None) -> None:
     proc = subprocess.run(
         ["docker", "inspect", container],
@@ -29,7 +40,7 @@ def capture(container: str, out_spec: Path, out_full: Path | None = None) -> Non
         raise RuntimeError(f"docker inspect failed for {container}")
     raw = proc.stdout
     if out_full is not None:
-        out_full.write_text(raw, encoding="utf-8")
+        _write_secure(out_full, raw)
     row = json.loads(raw)[0]
     spec = {
         "container_name": container,
@@ -46,7 +57,7 @@ def capture(container: str, out_spec: Path, out_full: Path | None = None) -> Non
             "labels": row.get("Config", {}).get("Labels") or {},
         },
     }
-    out_spec.write_text(json.dumps(spec, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    _write_secure(out_spec, json.dumps(spec, indent=2, sort_keys=True) + "\n")
 
 
 def _port_args(port_bindings: dict[str, Any]) -> list[str]:
@@ -87,6 +98,42 @@ def build_run_argv(spec: dict[str, Any], image: str | None = None) -> list[str]:
     return argv
 
 
+def validate_deploy_spec(spec_path: Path) -> None:
+    spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    name = spec.get("container_name") or ""
+    if name != "karzar_shop":
+        raise RuntimeError(f"unsupported production container name: {name}")
+    hc = spec.get("host_config") or {}
+    network_mode = hc.get("network_mode") or "default"
+    if network_mode == "host" or network_mode.startswith("container:"):
+        raise RuntimeError(f"unsupported network_mode for deploy: {network_mode}")
+    port_bindings = hc.get("port_bindings") or {}
+    prod = port_bindings.get("3000/tcp") or []
+    if len(prod) != 1:
+        raise RuntimeError("production shop must expose exactly one 3000/tcp binding")
+    host_ip = prod[0].get("HostIp") or ""
+    host_port = prod[0].get("HostPort") or ""
+    if host_ip != "127.0.0.1" or host_port != "3000":
+        raise RuntimeError("production shop must bind 127.0.0.1:3000:3000")
+    for bind in hc.get("binds") or []:
+        if bind.startswith("/var/lib/postgresql") or ":postgres" in bind:
+            raise RuntimeError("ambiguous bind references database path")
+    restart = (hc.get("restart_policy") or {}).get("Name") or "no"
+    if restart not in ("unless-stopped", "always", "on-failure", "no"):
+        raise RuntimeError(f"unsupported restart policy: {restart}")
+
+
+def deploy_new(spec_path: Path, new_image: str) -> None:
+    spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    validate_deploy_spec(spec_path)
+    name = spec["container_name"]
+    subprocess.run(["docker", "rm", "-f", name], check=False, capture_output=True)
+    argv = build_run_argv(spec, image=new_image)
+    proc = subprocess.run(argv, check=False, capture_output=True, text=True)
+    if proc.returncode != 0:
+        raise RuntimeError(proc.stderr.strip() or "docker run deploy-new failed")
+
+
 def verify_prerequisites(spec_path: Path) -> None:
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
     image_id = spec.get("image_id") or ""
@@ -118,6 +165,17 @@ def main() -> int:
     cmd = sys.argv[1]
     if cmd == "capture":
         capture(sys.argv[2], Path(sys.argv[3]), Path(sys.argv[4]) if len(sys.argv) > 4 else None)
+        return 0
+    if cmd == "validate-deploy":
+        validate_deploy_spec(Path(sys.argv[2]))
+        return 0
+    if cmd == "deploy-new":
+        deploy_new(Path(sys.argv[2]), sys.argv[3])
+        return 0
+    if cmd == "print-run-with-image":
+        spec = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
+        image = sys.argv[3] if len(sys.argv) > 3 else None
+        print(" ".join(build_run_argv(spec, image=image)))
         return 0
     if cmd == "verify":
         verify_prerequisites(Path(sys.argv[2]))

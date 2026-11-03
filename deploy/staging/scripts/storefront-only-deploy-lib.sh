@@ -173,16 +173,139 @@ karzar_verify_checkout_acquisition_disabled_in_image() {
     echo "VERIFY=FAIL missing ${verifier}" >&2
     return 1
   }
-  docker run --rm -i --entrypoint node "$image_ref" /dev/stdin \
-    < "$verifier" 2>&1 | grep -q 'VERIFY=OK checkout_acquisition_disabled_in_image' || {
+  local out rc
+  set +e
+  out="$(
+    docker run --rm -i --entrypoint node "$image_ref" --input-type=module - \
+      < "$verifier" 2>&1
+  )"
+  rc=$?
+  set -e
+  if [[ "$rc" != "0" ]]; then
+    echo "VERIFY=FAIL checkout verifier exited ${rc} for ${image_ref}" >&2
+    return 1
+  fi
+  if ! grep -q 'VERIFY=OK checkout_acquisition_disabled_in_image' <<<"$out"; then
     echo "VERIFY=FAIL checkout acquisition bake verification failed for ${image_ref}" >&2
     return 1
+  fi
+}
+
+karzar_storefront_secure_state_dir() {
+  local state_dir="${1:?state dir required}"
+  mkdir -p "$state_dir"
+  chmod 0700 "$state_dir"
+}
+
+karzar_storefront_copy_artifact_from_dir() {
+  local src="${1:?artifact dir required}"
+  local dest="${2:?handoff dir required}"
+  local f
+  for f in "$KARZAR_STOREFRONT_ONLY_BUNDLE" "$KARZAR_STOREFRONT_ONLY_CHECKSUM" "$KARZAR_STOREFRONT_ONLY_MARKER"; do
+    [[ -f "${src}/${f}" ]] || {
+      echo "VERIFY=FAIL missing artifact file ${f} under ${src}" >&2
+      return 1
+    }
+    cp -f "${src}/${f}" "${dest}/${f}" || {
+      echo "VERIFY=FAIL artifact copy failed for ${f}" >&2
+      return 1
+    }
+  done
+}
+
+karzar_assert_storefront_only_handoff_marker() {
+  local expected_sha="$1"
+  local bundle_digest="$2"
+  local handoff_dir="$3"
+  local marker="${handoff_dir}/${KARZAR_STOREFRONT_ONLY_MARKER}"
+  karzar_read_storefront_only_handoff_marker "$marker" || {
+    echo "VERIFY=FAIL unreadable handoff marker" >&2
+    return 1
   }
+  local expected_tag
+  expected_tag="$(karzar_storefront_only_shop_tag "$expected_sha")"
+  if [[ "$KARZAR_SF_HANDOFF_SHA" != "$expected_sha" ]]; then
+    echo "VERIFY=FAIL handoff marker sha stale or mismatched" >&2
+    return 1
+  fi
+  if [[ "$KARZAR_SF_HANDOFF_BUNDLE_SHA" != "$bundle_digest" ]]; then
+    echo "VERIFY=FAIL handoff marker bundle digest stale or mismatched" >&2
+    return 1
+  fi
+  if [[ "$KARZAR_SF_HANDOFF_SHOP" != "$expected_tag" ]]; then
+    echo "VERIFY=FAIL handoff marker shop_image stale or mismatched" >&2
+    return 1
+  fi
+}
+
+karzar_reject_foreign_candidate_container() {
+  if ! docker inspect "$KARZAR_SHOP_CANDIDATE_NAME" >/dev/null 2>&1; then
+    return 0
+  fi
+  local owner
+  owner="$(
+    docker inspect "$KARZAR_SHOP_CANDIDATE_NAME" \
+      --format '{{ index .Config.Labels "karzar.storefront_only.candidate_owner" }}' 2>/dev/null || true
+  )"
+  if [[ -z "$owner" ]]; then
+    echo "VERIFY=FAIL pre-existing ${KARZAR_SHOP_CANDIDATE_NAME} without storefront-only ownership label" >&2
+    return 1
+  fi
+  if [[ -n "${KARZAR_CANDIDATE_RUN_ID:-}" && "$owner" != "$KARZAR_CANDIDATE_RUN_ID" ]]; then
+    echo "VERIFY=FAIL ${KARZAR_SHOP_CANDIDATE_NAME} owned by another run" >&2
+    return 1
+  fi
+}
+
+karzar_cleanup_own_candidate_container() {
+  if ! docker inspect "$KARZAR_SHOP_CANDIDATE_NAME" >/dev/null 2>&1; then
+    return 0
+  fi
+  if ! karzar_reject_foreign_candidate_container; then
+    return 1
+  fi
+  docker rm -f "$KARZAR_SHOP_CANDIDATE_NAME" 2>/dev/null || true
+}
+
+karzar_run_candidate_smoke() {
+  local shop_tag="${1:?shop tag required}"
+  export KARZAR_CANDIDATE_RUN_ID="${KARZAR_CANDIDATE_RUN_ID:-${GITHUB_SHA:-local}-${RANDOM}-$$}"
+  trap karzar_cleanup_own_candidate_container EXIT
+  karzar_reject_foreign_candidate_container || return 1
+  karzar_cleanup_own_candidate_container || return 1
+  if ! docker run -d --name "$KARZAR_SHOP_CANDIDATE_NAME" \
+    --label "karzar.storefront_only.candidate_owner=${KARZAR_CANDIDATE_RUN_ID}" \
+    -p "$KARZAR_SHOP_CANDIDATE_PUBLISH" \
+    "$shop_tag"; then
+    echo "VERIFY=FAIL candidate container start" >&2
+    return 1
+  fi
+  if ! karzar_run_shop_readiness "$KARZAR_SHOP_CANDIDATE_NAME" "$KARZAR_CANDIDATE_SHOP_BASE" shop_candidate; then
+    echo "VERIFY=FAIL candidate readiness" >&2
+    return 1
+  fi
+  if ! karzar_run_shop_smoke candidate "$KARZAR_CANDIDATE_SHOP_BASE"; then
+    echo "VERIFY=FAIL candidate smoke" >&2
+    return 1
+  fi
+  trap - EXIT
+  karzar_cleanup_own_candidate_container || return 1
+  return 0
+}
+
+karzar_storefront_switch_live_from_spec() {
+  local state_dir="$1"
+  local new_image="$2"
+  karzar_storefront_verify_rollback_prerequisites "$state_dir" || return 1
+  python3 "${SCRIPT_DIR}/storefront_shop_container_spec.py" validate-deploy "${state_dir}/run-spec.json" || return 1
+  docker rm -f "$KARZAR_SHOP_CONTAINER" 2>/dev/null || true
+  python3 "${SCRIPT_DIR}/storefront_shop_container_spec.py" deploy-new "${state_dir}/run-spec.json" "$new_image"
 }
 
 karzar_storefront_capture_run_spec() {
   local container="$1"
   local state_dir="$2"
+  karzar_storefront_secure_state_dir "$state_dir"
   python3 "${SCRIPT_DIR}/storefront_shop_container_spec.py" capture \
     "$container" "${state_dir}/run-spec.json" "${state_dir}/rollback-karzar_shop.json"
 }
@@ -209,8 +332,9 @@ karzar_run_shop_readiness() {
   local container="$1"
   local shop_base="$2"
   local label="$3"
+  local wait_script="${KARZAR_WAIT_HTTP_SCRIPT:-${SCRIPT_DIR}/wait-staging-http.sh}"
   WAIT_DOCKER_CONTAINER="$container" \
-    bash "${SCRIPT_DIR}/wait-staging-http.sh" "$label" "${shop_base}/" 200
+    bash "$wait_script" "$label" "${shop_base}/" 200
 }
 
 karzar_run_shop_smoke() {
@@ -223,22 +347,23 @@ karzar_run_shop_smoke() {
     bash "${SCRIPT_DIR}/smoke-storefront-only-deploy.sh" "$phase"
 }
 
-karzar_cleanup_own_candidate_container() {
-  docker rm -f "$KARZAR_SHOP_CANDIDATE_NAME" 2>/dev/null || true
-}
-
 karzar_write_storefront_only_handoff_marker() {
   local dir="$1"
   local sha="$2"
   local bundle_sha="$3"
   local shop_tag="$4"
   local mode="$5"
-  cat > "${dir}/${KARZAR_STOREFRONT_ONLY_MARKER}" <<EOF
+  local marker="${dir}/${KARZAR_STOREFRONT_ONLY_MARKER}"
+  local tmp="${marker}.tmp.$$"
+  umask 077
+  cat > "$tmp" <<EOF
 sha=${sha}
 bundle_sha256=${bundle_sha}
 shop_image=${shop_tag}
 mode=${mode}
 EOF
+  chmod 0600 "$tmp"
+  mv -f "$tmp" "$marker"
 }
 
 karzar_read_storefront_only_handoff_marker() {

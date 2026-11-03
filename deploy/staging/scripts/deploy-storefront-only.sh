@@ -34,26 +34,20 @@ karzar_refuse_storefront_downgrade "$GITHUB_SHA"
 HANDOFF_DIR="$(karzar_storefront_only_incoming_dir "$GITHUB_SHA")"
 mkdir -p "$HANDOFF_DIR"
 STATE_DIR="${HANDOFF_DIR}/state"
-mkdir -p "$STATE_DIR"
+karzar_storefront_secure_state_dir "$STATE_DIR"
 
 if [[ -n "${ARTIFACT_DIR:-}" ]]; then
-  cp -f "${ARTIFACT_DIR}/${KARZAR_STOREFRONT_ONLY_BUNDLE}" "$HANDOFF_DIR/" 2>/dev/null || true
-  cp -f "${ARTIFACT_DIR}/${KARZAR_STOREFRONT_ONLY_CHECKSUM}" "$HANDOFF_DIR/" 2>/dev/null || true
-  cp -f "${ARTIFACT_DIR}/${KARZAR_STOREFRONT_ONLY_MARKER}" "$HANDOFF_DIR/" 2>/dev/null || true
+  karzar_storefront_copy_artifact_from_dir "$ARTIFACT_DIR" "$HANDOFF_DIR" || exit 1
 fi
 
 bundle_digest="$(karzar_verify_storefront_only_bundle_digest "$HANDOFF_DIR")"
 marker="${HANDOFF_DIR}/${KARZAR_STOREFRONT_ONLY_MARKER}"
-karzar_read_storefront_only_handoff_marker "$marker" || {
-  echo "VERIFY=FAIL handoff marker" >&2
+karzar_assert_storefront_only_handoff_marker "$GITHUB_SHA" "$bundle_digest" "$HANDOFF_DIR" || {
+  echo "VERIFY=FAIL handoff marker consistency" >&2
   exit 1
 }
-if [[ "$KARZAR_SF_HANDOFF_SHA" != "$GITHUB_SHA" ]]; then
-  echo "VERIFY=FAIL marker sha mismatch" >&2
-  exit 1
-fi
 
-SHOP_TAG="${KARZAR_SF_HANDOFF_SHOP:-$(karzar_storefront_only_shop_tag "$GITHUB_SHA")}"
+SHOP_TAG="${KARZAR_SF_HANDOFF_SHOP}"
 
 if [[ "${KARZAR_SKIP_DOCKER_LOAD:-}" != "1" ]]; then
   docker load -i "${HANDOFF_DIR}/${KARZAR_STOREFRONT_ONLY_BUNDLE}"
@@ -83,39 +77,22 @@ else
   prev_id="none"
 fi
 
-cat > "${STATE_DIR}/rollback.env" <<EOF
+cat > "${STATE_DIR}/rollback.env.tmp.$$" <<EOF
 HAS_PREVIOUS=${HAS_PREVIOUS}
 PREVIOUS_SHOP_IMAGE=${prev_image}
 PREVIOUS_SHOP_IMAGE_ID=${prev_id}
 REQUESTED_SHOP_IMAGE=${SHOP_TAG}
 REQUESTED_SHA=${GITHUB_SHA}
 EOF
+chmod 0600 "${STATE_DIR}/rollback.env.tmp.$$"
+mv -f "${STATE_DIR}/rollback.env.tmp.$$" "${STATE_DIR}/rollback.env"
 
 echo "DIAG previous_shop_image=${prev_image}"
 echo "DIAG previous_shop_image_id=${prev_id}"
 echo "DIAG requested_shop_image=${SHOP_TAG}"
 
-karzar_cleanup_own_candidate_container() {
-  docker rm -f "$KARZAR_SHOP_CANDIDATE_NAME" 2>/dev/null || true
-}
-
-run_candidate_smoke() {
-  trap karzar_cleanup_own_candidate_container EXIT
-  karzar_cleanup_own_candidate_container
-  if ! docker run -d --name "$KARZAR_SHOP_CANDIDATE_NAME" \
-    -p "$KARZAR_SHOP_CANDIDATE_PUBLISH" \
-    "$SHOP_TAG"; then
-    echo "VERIFY=FAIL candidate container start" >&2
-    return 1
-  fi
-  karzar_run_shop_readiness "$KARZAR_SHOP_CANDIDATE_NAME" "$KARZAR_CANDIDATE_SHOP_BASE" shop_candidate
-  karzar_run_shop_smoke candidate "$KARZAR_CANDIDATE_SHOP_BASE"
-  trap - EXIT
-  karzar_cleanup_own_candidate_container
-}
-
-if ! run_candidate_smoke; then
-  karzar_cleanup_own_candidate_container
+if ! karzar_run_candidate_smoke "$SHOP_TAG"; then
+  karzar_cleanup_own_candidate_container || true
   exit 1
 fi
 
@@ -158,15 +135,11 @@ rollback_shop() {
 }
 
 switch_live_shop() {
-  if [[ "${HAS_PREVIOUS:-0}" == "1" ]]; then
-    karzar_storefront_verify_rollback_prerequisites "$STATE_DIR" || {
-      echo "DEPLOY_BLOCKED rollback prerequisites failed before live switch" >&2
-      exit 5
-    }
+  if [[ "${HAS_PREVIOUS:-0}" != "1" ]]; then
+    echo "DEPLOY_BLOCKED no existing production karzar_shop for safe replacement" >&2
+    exit 5
   fi
-  docker rm -f "$KARZAR_SHOP_CONTAINER" 2>/dev/null || true
-  if ! docker run -d --name "$KARZAR_SHOP_CONTAINER" --restart unless-stopped \
-    -p "$KARZAR_SHOP_PUBLISH" "$SHOP_TAG"; then
+  if ! karzar_storefront_switch_live_from_spec "$STATE_DIR" "$SHOP_TAG"; then
     return 1
   fi
   return 0

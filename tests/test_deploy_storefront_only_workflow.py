@@ -97,3 +97,24 @@ def test_workflow_ensures_git_mirror_on_vps():
     text = _read(WF)
     assert text.count("ensure-git-mirror.sh") >= 2
 
+
+def test_deploy_script_uses_spec_based_live_switch_and_handoff_verification():
+    text = _read(DEPLOY_SH)
+    assert "karzar_storefront_switch_live_from_spec" in text
+    assert "karzar_assert_storefront_only_handoff_marker" in text
+    assert "karzar_storefront_copy_artifact_from_dir" in text
+    assert 'docker run -d --name "$KARZAR_SHOP_CONTAINER" --restart unless-stopped' not in text
+
+
+def test_lib_checkout_verifier_uses_node_module_stdin():
+    lib = _read(ROOT / "deploy/staging/scripts/storefront-only-deploy-lib.sh")
+    assert "--input-type=module" in lib
+    assert "/dev/stdin" not in lib.split("karzar_verify_checkout_acquisition_disabled_in_image")[1].split("}")[0]
+
+
+def test_workflow_artifact_upload_excludes_vps_state():
+    text = _read(WF)
+    upload_block = text.split("upload-artifact@v4")[1].split("jobs:")[0] if "upload-artifact@v4" in text else text
+    assert "rollback-karzar_shop.json" not in upload_block
+    assert "run-spec.json" not in upload_block
+
