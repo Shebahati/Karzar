@@ -272,6 +272,13 @@ documents:
     status: current
     owner_role: R-DOC-ARCH
 
+  - id: DEPLOY-STOREFRONT-ONLY
+    path: docs/operations/DEPLOY_STOREFRONT_ONLY_FA.md
+    class: REFERENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+
   - id: BATCH01-NGINX-IMAGE-WRITER-FREEZE
     path: docs/operations/BATCH01_NGINX_IMAGE_WRITER_FREEZE.md
     class: REFERENCE
