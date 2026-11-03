@@ -2778,3 +2778,14 @@ documents:
     notes: >
       PR563 security test env isolation (KARZAR_DATA_PLANE) and Hero E2E
       strip locator fix; post-8bdc0e84 CI blockers.
+
+  - id: TAXONOMY-OILS-156-READONLY-PILOT-20261103
+    path: audit/taxonomy-oils-156-readonly-pilot-2026-11-03/README.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    branch: audit/taxonomy-oils-156-readonly-pilot-20261103
+    notes: >
+      Operator-run live read-only 27-protected-oil identity and taxonomy recount
+      pilot (#583). No production write, category reassignment or APPLY authorized.
