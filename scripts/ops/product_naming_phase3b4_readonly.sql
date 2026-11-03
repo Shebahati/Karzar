@@ -19,6 +19,8 @@ SELECT (
 \else
   \echo 'STOP: LIVE identity gate failed. No catalog query is authorized.'
   ROLLBACK;
+  -- ON_ERROR_STOP makes this a non-zero psql exit, not a misleading success.
+  SELECT 1/0 AS fail_closed_identity_gate;
   \quit
 \endif
 
