@@ -289,8 +289,9 @@ def _authorized_gate_env(stub_bin: Path, current_file: Path, **overrides: str) -
     env.setdefault("POSTGRES_PASSWORD", "p")
     env.setdefault("POSTGRES_SERVER", "db")
     env.setdefault("POSTGRES_PORT", "5432")
-    env.setdefault("POSTGRES_DB", "karzar_staging")
-    env.setdefault("KARZAR_EXPECTED_POSTGRES_DB", "karzar_staging")
+    if not env.get("POSTGRES_DB", "").strip():
+        env["POSTGRES_DB"] = "karzar_staging"
+    env.setdefault("KARZAR_EXPECTED_POSTGRES_DB", env["POSTGRES_DB"])
     env.setdefault("KARZAR_EXPECTED_PRODUCTION_SID", "7703896985343488034")
     return env
 
@@ -312,7 +313,7 @@ def test_authorized_upgrade_succeeds_and_runs_migration(
         env=env,
     )
     assert len(upgrade_spy) == 1
-    assert upgrade_spy[0]["env"]["POSTGRES_DB"] == "karzar_staging"
+    assert upgrade_spy[0]["env"]["POSTGRES_DB"] == env["POSTGRES_DB"]
 
 
 def test_authorized_upgrade_postgres_db_mismatch_never_runs_migration(
