@@ -8,7 +8,6 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
-
 from scripts.ops import karzar_alembic_revision_inspect as inspect_mod
 from scripts.ops.karzar_alembic_revision_inspect import (
     RevisionInspectError,
