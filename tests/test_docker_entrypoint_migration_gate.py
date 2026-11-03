@@ -26,6 +26,16 @@ D2E3 = "d2e3f4a5b6c7"
 _UNSET = object()
 
 
+@pytest.fixture(autouse=True)
+def _noop_cluster_verify_for_gate_tests(monkeypatch):
+    """Authorized-upgrade tests stub Alembic only; skip live Postgres attestation."""
+    monkeypatch.setattr(
+        inspect_mod,
+        "verify_database_cluster_identity",
+        lambda *, env: None,
+    )
+
+
 def test_parse_alembic_current_accepts_alphanumeric_g9h0_head():
     stdout = f"{G9H0} (head)\n"
     assert parse_alembic_current_output(stdout) == (G9H0,)
