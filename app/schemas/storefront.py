@@ -4,7 +4,7 @@ import re
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from app.schemas.auth import PHONE_PATTERN
 from app.services.order_attribution import AcquisitionCheckoutSnapshot
@@ -180,6 +180,16 @@ class CheckoutRequest(BaseModel):
     # Server resolves provider/service/payment from this code only.
     shipping_method_code: str | None = Field(None, max_length=64)
     acquisition: AcquisitionCheckoutSnapshot | None = None
+
+    @field_validator("acquisition", mode="before")
+    @classmethod
+    def _coerce_acquisition(cls, value: object) -> object | None:
+        if value is None:
+            return None
+        try:
+            return AcquisitionCheckoutSnapshot.model_validate(value)
+        except ValidationError:
+            return None
 
 
 class CheckoutResponse(BaseModel):

@@ -16,6 +16,7 @@ import { useMe } from "@/features/auth/queries";
 import { useCartStore } from "@/store/cart-store";
 import { isLoggedIn } from "@/lib/api-client";
 import { ApiError } from "@/lib/api-client";
+import { checkoutSubmitErrorMessage } from "@/lib/checkout-submit-error";
 import { ERROR_CODES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { savePendingInquiry } from "@/lib/inquiry-pending";
@@ -24,7 +25,7 @@ import {
   savePendingPaymentPreservingOwner,
 } from "@/lib/pending-payment";
 import type { CheckoutPayload } from "@/types/checkout";
-import { getAttributionCheckoutSnapshot } from "@/lib/attribution/storage";
+import { buildCheckoutAcquisitionField } from "@/lib/attribution/checkout-payload";
 
 type Step = "auth" | "details";
 
@@ -153,7 +154,7 @@ export function CheckoutView() {
       shipping_quote_token: result.shipping_quote_token ?? null,
       shipping_method_code: result.shipping_method_code ?? null,
       company_name: result.company_name ?? null,
-      acquisition: getAttributionCheckoutSnapshot(),
+      ...buildCheckoutAcquisitionField(),
     };
 
     submit.mutate(payload, {
@@ -231,10 +232,7 @@ export function CheckoutView() {
           setStep("auth");
           return;
         }
-        const message =
-          err instanceof ApiError && err.message
-            ? err.message
-            : "ثبت با خطا مواجه شد. لطفاً دوباره تلاش کنید.";
+        const message = checkoutSubmitErrorMessage(err);
         setCheckoutError(message);
       },
     });
