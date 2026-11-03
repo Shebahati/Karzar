@@ -57,4 +57,7 @@ grep -q 'ROLLBACK_' "$DEPLOY_SH" || fail "deploy script must implement rollback 
 grep -q 'MANUAL_RECOVERY_REQUIRED' "$DEPLOY_SH" || fail "deploy script must surface manual recovery"
 pass "rollback markers present"
 
+bash "${SCRIPT_DIR}/test-storefront-only-deploy-behavior.sh" || fail "behavior tests failed"
+pass "executable behavior tests"
+
 pass "all storefront-only selftests"

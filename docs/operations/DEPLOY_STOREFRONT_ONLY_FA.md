@@ -93,25 +93,44 @@ Smoke شامل: خانه فروشگاه، `/catalog`, API `/ready`, Admin `/logi
 
 همچنین ممنوع: `deploy-production.yml`, `deploy-backend.sh`, `deploy-frontend.sh`, تغییر Nginx، `/opt/karzar/Karzar` sync، آپلودها، دیتابیس.
 
-## مثال: اولین release پس از PR #575 (پس‌زمینه سفید + checkout #574)
+## مثال: اولین استقرار پس از merge شدن PR #576 (workflow + اصلاحات ایمنی)
 
-| مورد | مقدار |
-|------|--------|
-| merge PR #575 | `e7f27e029dee3680dd86edddbe8f83b7a19c4835` |
-| merge PR #574 (checkout hotfix) | `70ed0bdc0702aa58026a5dcf28d221404cbcd2b2` (ancestor الزامی) |
+Workflow فقط SHAای را می‌پذیرد که **همان commit اجرای Actions** باشد (`expected_sha == github.sha`).
+
+پس از merge شدن PR #576 روی `main`:
+
+1. آخرین commit روی `main` را بگیرید:
+
+```bash
+git fetch origin
+git rev-parse origin/main
+```
+
+2. در GitHub Actions شاخه **`main`** را انتخاب کنید (Run workflow روی tip فعلی `main`).
+
+3. **`expected_sha`** را برابر همان SHA چاپ‌شده بگذارید — نه یک merge قدیمی‌تر مثل `e7f27e02…` مگر اینکه هنوز HEAD باشد.
+
+Release معتبر باید شامل hotfix checkout PR #574 (`dce2eb8c…` ancestor) **و** تغییرات PR #575 (پس‌زمینه سفید) **و** خود workflow PR #576 باشد؛ merge commit جدید `main` همه را دارد.
 
 **گام ۱ — validate-only**
 
 - mode: `validate-only`
-- expected_sha: `e7f27e029dee3680dd86edddbe8f83b7a19c4835`
+- expected_sha: `<خروجی git rev-parse origin/main پس از merge PR #576>`
 
-**گام ۲ — deploy** (پس از تأیید Owner و CI سبز validate)
+**گام ۲ — deploy**
 
 - mode: `deploy`
-- expected_sha: `e7f27e029dee3680dd86edddbe8f83b7a19c4835`
+- expected_sha: همان SHA بالا
 - confirmation: `deploy-storefront-only`
 
 Build-args ثابت: `NEXT_PUBLIC_USE_MOCK=false`, API/SITE/GA4 production, **`NEXT_PUBLIC_CHECKOUT_SEND_ACQUISITION=false`**.
+
+### مرجع تاریخی (قبل از PR #576)
+
+| merge PR #575 | `e7f27e029dee3680dd86edddbe8f83b7a19c4835` |
+| merge PR #574 | `70ed0bdc0702aa58026a5dcf28d221404cbcd2b2` |
+
+این SHAها فقط وقتی معتبرند که **HEAD فعلی `main`** باشند؛ پس از mergeهای بعدی باید SHA جدید استفاده شود.
 
 ---
 

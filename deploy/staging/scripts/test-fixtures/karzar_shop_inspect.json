@@ -1,0 +1,21 @@
+[
+  {
+    "Id": "cid-karzar-shop-prev",
+    "Image": "sha256:previmage0000000000000000000000000000000000000000000000000001",
+    "Config": {
+      "Image": "karzar-shop:sha-old",
+      "Env": ["NODE_ENV=production"],
+      "Labels": {
+        "org.opencontainers.image.revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    "HostConfig": {
+      "PortBindings": {
+        "3000/tcp": [{"HostIp": "127.0.0.1", "HostPort": "3000"}]
+      },
+      "RestartPolicy": {"Name": "unless-stopped", "MaximumRetryCount": 0},
+      "Binds": [],
+      "NetworkMode": "bridge"
+    }
+  }
+]

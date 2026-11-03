@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Read-only smoke checks for Storefront-only deploy (candidate or live karzar_shop).
-# Usage: SHOP_BASE=... bash smoke-storefront-only-deploy.sh candidate|live
+# Usage: SHOP_BASE=... API_READY_URL=... bash smoke-storefront-only-deploy.sh candidate|live
 set -euo pipefail
 
-PHASE="${1:-live}"
-SHOP_BASE="${SHOP_BASE:-http://127.0.0.1:3000}"
-API_BASE="${API_BASE:-https://api.karzartools.com/api/v1}"
+PHASE="${1:?phase required (candidate|live)}"
+SHOP_BASE="${SHOP_BASE:?SHOP_BASE required}"
+API_READY_URL="${API_READY_URL:-https://api.karzartools.com/ready}"
 ADMIN_BASE="${ADMIN_BASE:-http://127.0.0.1:3001}"
 PUBLIC_SITE="${PUBLIC_SITE:-https://www.karzartools.com}"
 
@@ -21,7 +21,7 @@ check() {
     if [[ "$code" == "$e" ]]; then ok=1; break; fi
   done
   if [[ "$ok" -eq 1 ]]; then
-    echo "OK  ${PHASE} ${name} (${code})"
+    echo "OK  ${PHASE} ${name} (${code}) ${url}"
   else
     echo "FAIL ${PHASE} ${name} (got ${code}) ${url}" >&2
     fail=1
@@ -30,7 +30,7 @@ check() {
 
 check "shop_home" "${SHOP_BASE}/"
 check "shop_catalog" "${SHOP_BASE}/catalog"
-check "api_ready" "${API_BASE}/ready"
+check "api_ready" "${API_READY_URL}"
 check "admin_login" "${ADMIN_BASE}/login"
 
 html="$(mktemp)"
@@ -51,8 +51,9 @@ assert_checkout_bundle() {
   local chunk_url code body
   chunk_url="$(curl -sS "${SHOP_BASE}/" | grep -oE '/_next/static/chunks/[^" ]+\.js' | head -1 || true)"
   if [[ -z "$chunk_url" ]]; then
-    echo "WARN ${PHASE} checkout_bundle_skip (no chunk url)"
-    return 0
+    echo "FAIL ${PHASE} checkout_bundle_missing_chunk_url" >&2
+    fail=1
+    return
   fi
   body="$(mktemp)"
   code="$(curl -sS -o "$body" -w '%{http_code}' "${SHOP_BASE}${chunk_url}" || echo 000)"
@@ -88,4 +89,4 @@ fi
 if [[ "$fail" -ne 0 ]]; then
   exit 1
 fi
-echo "SMOKE_STOREFRONT_ONLY_OK phase=${PHASE}"
+echo "SMOKE_STOREFRONT_ONLY_OK phase=${PHASE} shop_base=${SHOP_BASE} api_ready=${API_READY_URL}"

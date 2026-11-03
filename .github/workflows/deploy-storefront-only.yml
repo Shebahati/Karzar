@@ -181,6 +181,14 @@ jobs:
           name: storefront-only-${{ github.event.inputs.expected_sha }}
           path: ${{ runner.temp }}/storefront-only-artifact
 
+      - name: Ensure VPS git mirror contains release SHA
+        env:
+          GITHUB_SHA: ${{ github.event.inputs.expected_sha }}
+        run: |
+          set -euo pipefail
+          chmod +x workflow-src/deploy/staging/scripts/*.sh
+          bash workflow-src/deploy/staging/scripts/ensure-git-mirror.sh "$GITHUB_SHA"
+
       - name: Validate-only preflight and candidate smoke
         env:
           GITHUB_SHA: ${{ github.event.inputs.expected_sha }}
@@ -227,6 +235,14 @@ jobs:
         with:
           name: storefront-only-${{ github.event.inputs.expected_sha }}
           path: ${{ runner.temp }}/storefront-only-artifact
+
+      - name: Ensure VPS git mirror contains release SHA
+        env:
+          GITHUB_SHA: ${{ github.event.inputs.expected_sha }}
+        run: |
+          set -euo pipefail
+          chmod +x workflow-src/deploy/staging/scripts/*.sh
+          bash workflow-src/deploy/staging/scripts/ensure-git-mirror.sh "$GITHUB_SHA"
 
       - name: Deploy Storefront container only
         env:

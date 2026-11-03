@@ -84,3 +84,16 @@ def test_production_and_staging_share_deploy_live_concurrency():
     staging = _read(ROOT / ".github/workflows/deploy-staging.yml")
     assert "group: deploy-live" in prod
     assert "group: deploy-live" in staging
+
+
+def test_smoke_script_uses_api_ready_root_not_api_v1_prefix():
+    smoke = _read(ROOT / "deploy/staging/scripts/smoke-storefront-only-deploy.sh")
+    assert "API_READY_URL" in smoke
+    assert 'check "api_ready" "${API_READY_URL}"' in smoke
+    assert "${API_BASE}/ready" not in smoke
+
+
+def test_workflow_ensures_git_mirror_on_vps():
+    text = _read(WF)
+    assert text.count("ensure-git-mirror.sh") >= 2
+
