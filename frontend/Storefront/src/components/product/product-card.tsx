@@ -7,7 +7,7 @@ import { CardAddToCartCta } from "@/components/product/card-add-to-cart-cta";
 import { ProductPlaceholder } from "@/components/ui/product-placeholder";
 import { SafeImage } from "@/components/ui/safe-image";
 import { CONTENT_IMAGE_QUALITY, lcpImageProps } from "@/lib/cwv";
-import { productPhotoContainClassName } from "@/lib/product-image-presentation";
+import { productPhotoContainClassName, productPhotoMediaSurfaceClassName } from "@/lib/product-image-presentation";
 import { resolveProductCardImages } from "@/lib/product-image";
 import { useCanHover } from "@/lib/use-motion-safe";
 import { cn, formatNumber, formatToman } from "@/lib/utils";
@@ -92,7 +92,7 @@ export function ProductCard({
       <div
         className={cn(
           "relative aspect-square overflow-hidden",
-          isDeal ? "bg-white" : "bg-[#E9E8E7]",
+          productPhotoMediaSurfaceClassName,
         )}
       >
         {images.length === 0 ? (
@@ -307,7 +307,7 @@ export function ProductCardSkeleton({
         isDeal && "rounded-[1.15rem] bg-white shadow-[0_6px_18px_-10px_rgba(94,95,94,0.35)]",
       )}
     >
-      <div className={cn("aspect-square shimmer", isDeal ? "bg-[#F3F3F3]" : "bg-[#E9E8E7]")} />
+      <div className={cn("aspect-square shimmer", productPhotoMediaSurfaceClassName)} />
       <div className={cn("space-y-2.5", isDeal ? "px-3 py-3" : "px-3.5 py-3 sm:px-4 sm:pb-4")}>
         {!isDeal ? (
           <div className="flex items-center justify-between">

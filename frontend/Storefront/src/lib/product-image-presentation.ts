@@ -10,3 +10,6 @@ export const productPhotoContainClassName =
 /** Gallery strip thumbnails — slight inset so long tools remain readable. */
 export const productPhotoThumbContainClassName =
   "object-contain object-center p-[12%] sm:p-[10%]";
+
+/** Uniform white field behind contained product photos (cards, PDP stage). */
+export const productPhotoMediaSurfaceClassName = "bg-white";
