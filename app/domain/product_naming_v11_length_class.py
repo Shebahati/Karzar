@@ -81,7 +81,8 @@ def preview_caliper_length_class_title(row: LengthClassPreviewInput) -> LengthCl
     ):
         problems.append("LENGTH_CLASS_EVIDENCE_MISSING")
     elif (
-        _valid_positive_integer(row.range_max_mm)
+        row.length_class_cm is not None
+        and _valid_positive_integer(row.range_max_mm)
         and row.length_class_cm * 10 != row.range_max_mm
     ):
         problems.append("LENGTH_CLASS_RANGE_CONFLICT")
