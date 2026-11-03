@@ -2004,6 +2004,17 @@ documents:
     notes: >
       Published-Fact gate for 44 Wave 3B reassignment candidates.
 
+  - id: PRODUCT-NAMING-V1-PHASE-3B5-LENGTH-CLASS-OWNER-DECISION
+    path: docs/architecture/specs/product-naming-v1/PHASE-3B5-CALIPER-LENGTH-CLASS-OWNER-DECISION.md
+    class: PROPOSED
+    rank: 6
+    status: proposed
+    owner_role: R-DOC-ARCH
+    branch: feat/product-naming-v11-buyer-length-preview-20261103
+    notes: >
+      Owner prefers 30-centimeter adjective in Persian caliper titles;
+      isolated v1.1 proposal and pure review-only preview. Never APPLY.
+
   - id: PRODUCT-STATUS-AUDIT-20260924
     path: audit/product-status-2026-09-24/README.md
     class: EVIDENCE
