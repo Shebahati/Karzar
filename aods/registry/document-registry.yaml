@@ -2004,6 +2004,17 @@ documents:
     notes: >
       Published-Fact gate for 44 Wave 3B reassignment candidates.
 
+  - id: PRODUCT-NAMING-V1-PHASE-3B4-RECLASSIFICATION-DESIGN
+    path: docs/architecture/specs/product-naming-v1/PHASE-3B4-PUBLISHED-FACT-RECLASSIFICATION.md
+    class: PROPOSED
+    rank: 6
+    status: proposed
+    owner_role: R-DOC-ARCH
+    branch: docs/product-naming-phase3b4-preflight-20261103
+    notes: >
+      Proposed published-Fact reclassification safety contract for frozen
+      44 Wave 3B IDs. Read-only census only; no Product or Fact APPLY.
+
   - id: PRODUCT-STATUS-AUDIT-20260924
     path: audit/product-status-2026-09-24/README.md
     class: EVIDENCE
