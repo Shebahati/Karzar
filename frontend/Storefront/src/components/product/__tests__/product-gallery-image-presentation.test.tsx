@@ -2,7 +2,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProductGallery } from "@/components/product/product-gallery";
-import { productPhotoContainClassName } from "@/lib/product-image-presentation";
+import { productPhotoContainClassName, productPhotoMediaSurfaceClassName } from "@/lib/product-image-presentation";
 
 vi.mock("@/lib/image-remote-patterns", () => ({
   toSafeNextImageSrc: (url: string) => url,
@@ -91,6 +91,8 @@ describe("ProductGallery image presentation", () => {
 
     const stage = container.querySelector('[role="button"]');
     expect(stage).not.toBeNull();
+    expect(stage!.className).toContain(productPhotoMediaSurfaceClassName);
+    expect(stage!.className).not.toContain("muted/40");
 
     const img = container.querySelector('[data-testid="gallery-image"]');
     expect(img!.className).toContain("object-contain");

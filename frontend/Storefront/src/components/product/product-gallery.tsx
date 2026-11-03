@@ -20,6 +20,7 @@ import { lazyImageProps, lcpImageProps } from "@/lib/cwv";
 import { toSafeNextImageSrc } from "@/lib/image-remote-patterns";
 import {
   productPhotoContainClassName,
+  productPhotoMediaSurfaceClassName,
   productPhotoThumbContainClassName,
 } from "@/lib/product-image-presentation";
 import { useFocusTrap } from "@/lib/use-focus-trap";
@@ -151,7 +152,8 @@ export function ProductGallery({
     return (
       <div
         className={cn(
-          "relative mx-auto w-full min-w-0 max-w-full overflow-hidden bg-[#E9E8E7]",
+          "relative mx-auto w-full min-w-0 max-w-full overflow-hidden",
+          productPhotoMediaSurfaceClassName,
           /* Mobile: true square, capped under ~½ viewport (no tall void) */
           "max-lg:aspect-square max-lg:max-h-[min(100vw,48svh)] max-lg:rounded-none",
           "lg:aspect-square lg:w-[min(100%,var(--pdp-gallery-budget))] lg:max-h-[var(--pdp-gallery-budget)] lg:rounded-2xl",
@@ -204,7 +206,8 @@ export function ProductGallery({
             /* Mobile square ≤ ~½ viewport — sticky element height stays content-sized */
             "max-lg:aspect-square max-lg:max-h-[min(100vw,48svh)] max-lg:rounded-none",
             "lg:aspect-square lg:max-h-[var(--pdp-gallery-budget)] lg:rounded-2xl",
-            "bg-gradient-to-b from-muted/40 to-muted/20 outline-none",
+            productPhotoMediaSurfaceClassName,
+            "outline-none",
             "max-lg:ring-0 max-lg:shadow-none",
             "lg:ring-1 lg:ring-steel/[0.07] lg:shadow-[0_16px_36px_-26px_rgba(94,95,94,0.38)]",
             "focus-visible:ring-2 focus-visible:ring-[#D02327]/35",

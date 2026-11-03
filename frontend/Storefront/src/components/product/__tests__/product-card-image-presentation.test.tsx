@@ -2,7 +2,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { act, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ProductCard } from "@/components/product/product-card";
-import { productPhotoContainClassName } from "@/lib/product-image-presentation";
+import { productPhotoContainClassName, productPhotoMediaSurfaceClassName } from "@/lib/product-image-presentation";
 import type { ProductSummary } from "@/types/product";
 
 vi.mock("@/components/ui/safe-image", () => ({
@@ -72,5 +72,21 @@ describe("ProductCard image presentation", () => {
     expect(img!.className).not.toContain("object-cover");
     expect(img!.className).not.toContain("scale-[1.07]");
     expect(img!.className).toContain(productPhotoContainClassName.split(" ")[0]);
+  });
+
+  it("uses a uniform white media surface for default and deal variants", () => {
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+
+    for (const variant of ["default", "deal"] as const) {
+      act(() => {
+        root!.render(<ProductCard product={product} variant={variant} />);
+      });
+      const media = container.querySelector(".aspect-square.overflow-hidden");
+      expect(media).not.toBeNull();
+      expect(media!.className).toContain(productPhotoMediaSurfaceClassName);
+      expect(media!.className).not.toContain("#E9E8E7");
+    }
   });
 });
