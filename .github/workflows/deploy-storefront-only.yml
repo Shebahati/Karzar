@@ -42,7 +42,7 @@ env:
 
 jobs:
   gate:
-    name: Input and freeze gate
+    name: Deployment freeze gate
     runs-on: ubuntu-latest
     steps:
       - name: Enforce repository, branch, inputs, and deployment freeze
