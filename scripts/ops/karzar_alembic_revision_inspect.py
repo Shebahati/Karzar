@@ -58,13 +58,29 @@ def parse_alembic_current_output(stdout: str) -> tuple[str, ...]:
     return tuple(found)
 
 
+def _require_authorized_upgrade_database_binding(env: dict[str, str]) -> tuple[str, str]:
+    """Require explicit Alembic DB env and exact binding before cluster attestation."""
+    postgres_db = env.get("POSTGRES_DB", "").strip()
+    expected_db = env.get("KARZAR_EXPECTED_POSTGRES_DB", "").strip()
+    if not postgres_db:
+        raise RevisionInspectError("missing_POSTGRES_DB")
+    if not expected_db:
+        raise RevisionInspectError("missing_KARZAR_EXPECTED_POSTGRES_DB")
+    if postgres_db != expected_db:
+        raise RevisionInspectError(
+            "postgres_db_identity_mismatch:"
+            f"POSTGRES_DB={postgres_db}:KARZAR_EXPECTED_POSTGRES_DB={expected_db}",
+        )
+    return postgres_db, expected_db
+
+
 def _postgres_connection_params(env: dict[str, str]) -> dict[str, str | int]:
+    postgres_db, _expected_db = _require_authorized_upgrade_database_binding(env)
     user = env.get("POSTGRES_USER", "").strip()
     password = env.get("POSTGRES_PASSWORD", "")
-    dbname = env.get("KARZAR_EXPECTED_POSTGRES_DB", env.get("POSTGRES_DB", "")).strip()
     host = env.get("POSTGRES_SERVER", "db").strip()
     port = env.get("POSTGRES_PORT", "5432").strip()
-    if not user or not password or not dbname:
+    if not user or not password:
         raise RevisionInspectError("missing_postgres_connection_env")
     try:
         port_int = int(port)
@@ -75,18 +91,16 @@ def _postgres_connection_params(env: dict[str, str]) -> dict[str, str | int]:
         "port": port_int,
         "user": user,
         "password": password,
-        "dbname": dbname,
+        "dbname": postgres_db,
     }
 
 
 def verify_database_cluster_identity(*, env: dict[str, str]) -> None:
     """Fail-closed cluster attestation before any migration write."""
     expected_sid = env.get("KARZAR_EXPECTED_PRODUCTION_SID", "").strip()
-    expected_db = env.get("KARZAR_EXPECTED_POSTGRES_DB", env.get("POSTGRES_DB", "")).strip()
     if not expected_sid:
         raise RevisionInspectError("missing_KARZAR_EXPECTED_PRODUCTION_SID")
-    if not expected_db:
-        raise RevisionInspectError("missing_KARZAR_EXPECTED_POSTGRES_DB")
+    postgres_db, expected_db = _require_authorized_upgrade_database_binding(env)
     forbidden_sid = env.get("KARZAR_FORBIDDEN_PRODUCTION_SID", "").strip()
     if forbidden_sid and expected_sid == forbidden_sid:
         raise RevisionInspectError("expected_sid_matches_forbidden_production_cluster")
@@ -115,14 +129,19 @@ def verify_database_cluster_identity(*, env: dict[str, str]) -> None:
         finally:
             await conn.close()
 
-    sid, dbname = asyncio.run(_read_cluster())
+    try:
+        sid, dbname = asyncio.run(_read_cluster())
+    except RevisionInspectError:
+        raise
+    except Exception as exc:
+        raise RevisionInspectError(f"database_connection_failed:{exc}") from exc
 
+    if forbidden_sid and sid == forbidden_sid:
+        raise RevisionInspectError("connected_to_forbidden_production_cluster")
     if sid != expected_sid:
         raise RevisionInspectError(
             f"cluster_system_identifier_mismatch:got={sid}:expected={expected_sid}",
         )
-    if forbidden_sid and sid == forbidden_sid:
-        raise RevisionInspectError("connected_to_forbidden_production_cluster")
     if dbname != expected_db:
         raise RevisionInspectError(
             f"database_name_mismatch:got={dbname}:expected={expected_db}",

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -116,31 +117,93 @@ def test_normal_mode_fails_on_schema_mismatch(stub_alembic_bin, tmp_path):
 
 def test_verify_database_cluster_identity_requires_expected_sid():
     with pytest.raises(RevisionInspectError, match="missing_KARZAR_EXPECTED_PRODUCTION_SID"):
-        verify_database_cluster_identity(env={"POSTGRES_DB": "karzar_staging"})
+        verify_database_cluster_identity(
+            env={
+                "POSTGRES_DB": "karzar_staging",
+                "KARZAR_EXPECTED_POSTGRES_DB": "karzar_staging",
+            },
+        )
 
 
-def test_verify_database_cluster_identity_matches(monkeypatch):
-    conn = MagicMock()
+def test_verify_database_cluster_identity_requires_expected_postgres_db():
+    with pytest.raises(RevisionInspectError, match="missing_KARZAR_EXPECTED_POSTGRES_DB"):
+        verify_database_cluster_identity(
+            env={
+                "POSTGRES_USER": "u",
+                "POSTGRES_PASSWORD": "p",
+                "POSTGRES_DB": "karzar_staging",
+                "KARZAR_EXPECTED_PRODUCTION_SID": "7703896985343488034",
+            },
+        )
 
-    async def _fetchval(query: str):
-        if "system_identifier" in query:
-            return "7703896985343488034"
-        return "karzar_staging"
 
-    conn.fetchval = _fetchval
+def test_verify_database_cluster_identity_requires_postgres_db():
+    with pytest.raises(RevisionInspectError, match="missing_POSTGRES_DB"):
+        verify_database_cluster_identity(
+            env={
+                "POSTGRES_USER": "u",
+                "POSTGRES_PASSWORD": "p",
+                "KARZAR_EXPECTED_POSTGRES_DB": "karzar_staging",
+                "KARZAR_EXPECTED_PRODUCTION_SID": "7703896985343488034",
+            },
+        )
 
-    async def _close():
-        return None
 
-    conn.close = _close
+def test_verify_database_cluster_identity_rejects_postgres_db_mismatch():
+    with pytest.raises(RevisionInspectError, match="postgres_db_identity_mismatch"):
+        verify_database_cluster_identity(
+            env={
+                "POSTGRES_USER": "u",
+                "POSTGRES_PASSWORD": "p",
+                "POSTGRES_DB": "karzar_staging",
+                "KARZAR_EXPECTED_POSTGRES_DB": "other_db",
+                "KARZAR_EXPECTED_PRODUCTION_SID": "7703896985343488034",
+            },
+        )
 
-    async def _connect(**kwargs):
-        return conn
 
-    fake_asyncpg = MagicMock()
-    fake_asyncpg.connect = _connect
-    monkeypatch.setitem(__import__("sys").modules, "asyncpg", fake_asyncpg)
+@pytest.fixture
+def fake_asyncpg(monkeypatch):
+    """Install fake asyncpg; optional connect_error, sid, dbname, connect_kwargs capture."""
 
+    state: dict = {"connect_kwargs": []}
+
+    def install(
+        *,
+        sid: str = "7703896985343488034",
+        dbname: str = "karzar_staging",
+        connect_error: Exception | None = None,
+    ) -> dict:
+        conn = MagicMock()
+
+        async def _fetchval(query: str):
+            if "system_identifier" in query:
+                return sid
+            return dbname
+
+        conn.fetchval = _fetchval
+
+        async def _close():
+            return None
+
+        conn.close = _close
+
+        async def _connect(**kwargs):
+            state["connect_kwargs"].append(kwargs)
+            if connect_error is not None:
+                raise connect_error
+            return conn
+
+        fake = MagicMock()
+        fake.connect = _connect
+        monkeypatch.setitem(sys.modules, "asyncpg", fake)
+        return state
+
+    return install
+
+
+def test_verify_database_cluster_identity_matches(monkeypatch, fake_asyncpg):
+    capture = fake_asyncpg()
     verify_database_cluster_identity(
         env={
             "POSTGRES_USER": "u",
@@ -152,3 +215,252 @@ def test_verify_database_cluster_identity_matches(monkeypatch):
             "KARZAR_EXPECTED_POSTGRES_DB": "karzar_staging",
         },
     )
+    assert capture["connect_kwargs"][-1]["database"] == "karzar_staging"
+    assert capture["connect_kwargs"][-1]["host"] == "db"
+
+
+def test_verify_database_cluster_identity_sid_mismatch(fake_asyncpg):
+    fake_asyncpg(sid="wrong-sid")
+    with pytest.raises(RevisionInspectError, match="cluster_system_identifier_mismatch"):
+        verify_database_cluster_identity(
+            env=_cluster_env(),
+        )
+
+
+def test_verify_database_cluster_identity_forbidden_production_sid(fake_asyncpg):
+    fake_asyncpg(sid="7664189378775347234")
+    with pytest.raises(RevisionInspectError, match="connected_to_forbidden_production_cluster"):
+        verify_database_cluster_identity(
+            env={
+                **_cluster_env(),
+                "KARZAR_FORBIDDEN_PRODUCTION_SID": "7664189378775347234",
+            },
+        )
+
+
+def test_verify_database_cluster_identity_expected_sid_equals_forbidden():
+    with pytest.raises(RevisionInspectError, match="expected_sid_matches_forbidden_production_cluster"):
+        verify_database_cluster_identity(
+            env={
+                **_cluster_env(),
+                "KARZAR_EXPECTED_PRODUCTION_SID": "7664189378775347234",
+                "KARZAR_FORBIDDEN_PRODUCTION_SID": "7664189378775347234",
+            },
+        )
+
+
+def test_verify_database_cluster_identity_connection_failure(fake_asyncpg):
+    fake_asyncpg(connect_error=OSError("connection refused"))
+    with pytest.raises(RevisionInspectError, match="database_connection_failed"):
+        verify_database_cluster_identity(env=_cluster_env())
+
+
+def _cluster_env() -> dict[str, str]:
+    return {
+        "POSTGRES_USER": "u",
+        "POSTGRES_PASSWORD": "p",
+        "POSTGRES_SERVER": "db",
+        "POSTGRES_PORT": "5432",
+        "POSTGRES_DB": "karzar_staging",
+        "KARZAR_EXPECTED_POSTGRES_DB": "karzar_staging",
+        "KARZAR_EXPECTED_PRODUCTION_SID": "7703896985343488034",
+    }
+
+
+@pytest.fixture
+def upgrade_spy(monkeypatch):
+    calls: list[dict] = []
+
+    def _run(*, env=None):
+        calls.append({"env": dict(env or {})})
+
+    monkeypatch.setattr(inspect_mod, "run_alembic_upgrade_head", _run)
+    return calls
+
+
+def _authorized_gate_env(stub_bin: Path, current_file: Path, **overrides: str) -> dict[str, str]:
+    env = _gate_env(
+        stub_bin,
+        current_file,
+        KARZAR_MIGRATION_MODE="authorized-upgrade",
+        RUN_MIGRATIONS="1",
+        **overrides,
+    )
+    env.setdefault("POSTGRES_USER", "u")
+    env.setdefault("POSTGRES_PASSWORD", "p")
+    env.setdefault("POSTGRES_SERVER", "db")
+    env.setdefault("POSTGRES_PORT", "5432")
+    env.setdefault("POSTGRES_DB", "karzar_staging")
+    env.setdefault("KARZAR_EXPECTED_POSTGRES_DB", "karzar_staging")
+    env.setdefault("KARZAR_EXPECTED_PRODUCTION_SID", "7703896985343488034")
+    return env
+
+
+def test_authorized_upgrade_succeeds_and_runs_migration(
+    stub_alembic_bin,
+    tmp_path,
+    fake_asyncpg,
+    upgrade_spy,
+):
+    fake_asyncpg()
+    current = tmp_path / "current.txt"
+    current.write_text(f"{EXPECTED_HEAD} (head)\n", encoding="utf-8")
+    env = _authorized_gate_env(stub_alembic_bin, current)
+    run_migration_gate(
+        mode="authorized-upgrade",
+        expected_head=EXPECTED_HEAD,
+        run_migrations="1",
+        env=env,
+    )
+    assert len(upgrade_spy) == 1
+    assert upgrade_spy[0]["env"]["POSTGRES_DB"] == "karzar_staging"
+
+
+def test_authorized_upgrade_postgres_db_mismatch_never_runs_migration(
+    stub_alembic_bin,
+    tmp_path,
+    fake_asyncpg,
+    upgrade_spy,
+):
+    fake_asyncpg()
+    current = tmp_path / "current.txt"
+    current.write_text(f"{EXPECTED_HEAD} (head)\n", encoding="utf-8")
+    env = _authorized_gate_env(stub_alembic_bin, current)
+    env["POSTGRES_DB"] = "karzar_staging"
+    env["KARZAR_EXPECTED_POSTGRES_DB"] = "other_db"
+    with pytest.raises(RevisionInspectError, match="postgres_db_identity_mismatch"):
+        run_migration_gate(
+            mode="authorized-upgrade",
+            expected_head=EXPECTED_HEAD,
+            run_migrations="1",
+            env=env,
+        )
+    assert upgrade_spy == []
+
+
+def test_authorized_upgrade_missing_expected_postgres_db_never_runs_migration(
+    stub_alembic_bin,
+    tmp_path,
+    fake_asyncpg,
+    upgrade_spy,
+):
+    fake_asyncpg()
+    current = tmp_path / "current.txt"
+    current.write_text(f"{EXPECTED_HEAD} (head)\n", encoding="utf-8")
+    env = _authorized_gate_env(stub_alembic_bin, current)
+    env.pop("KARZAR_EXPECTED_POSTGRES_DB", None)
+    with pytest.raises(RevisionInspectError, match="missing_KARZAR_EXPECTED_POSTGRES_DB"):
+        run_migration_gate(
+            mode="authorized-upgrade",
+            expected_head=EXPECTED_HEAD,
+            run_migrations="1",
+            env=env,
+        )
+    assert upgrade_spy == []
+
+
+def test_authorized_upgrade_missing_postgres_db_never_runs_migration(
+    stub_alembic_bin,
+    tmp_path,
+    fake_asyncpg,
+    upgrade_spy,
+):
+    fake_asyncpg()
+    current = tmp_path / "current.txt"
+    current.write_text(f"{EXPECTED_HEAD} (head)\n", encoding="utf-8")
+    env = _authorized_gate_env(stub_alembic_bin, current)
+    env.pop("POSTGRES_DB", None)
+    with pytest.raises(RevisionInspectError, match="missing_POSTGRES_DB"):
+        run_migration_gate(
+            mode="authorized-upgrade",
+            expected_head=EXPECTED_HEAD,
+            run_migrations="1",
+            env=env,
+        )
+    assert upgrade_spy == []
+
+
+def test_authorized_upgrade_expected_sid_equals_forbidden_never_runs_migration(
+    stub_alembic_bin,
+    tmp_path,
+    fake_asyncpg,
+    upgrade_spy,
+):
+    fake_asyncpg()
+    current = tmp_path / "current.txt"
+    current.write_text(f"{EXPECTED_HEAD} (head)\n", encoding="utf-8")
+    env = _authorized_gate_env(stub_alembic_bin, current)
+    env["KARZAR_EXPECTED_PRODUCTION_SID"] = "7664189378775347234"
+    env["KARZAR_FORBIDDEN_PRODUCTION_SID"] = "7664189378775347234"
+    with pytest.raises(RevisionInspectError, match="expected_sid_matches_forbidden_production_cluster"):
+        run_migration_gate(
+            mode="authorized-upgrade",
+            expected_head=EXPECTED_HEAD,
+            run_migrations="1",
+            env=env,
+        )
+    assert upgrade_spy == []
+
+
+def test_authorized_upgrade_sid_mismatch_never_runs_migration(
+    stub_alembic_bin,
+    tmp_path,
+    fake_asyncpg,
+    upgrade_spy,
+):
+    fake_asyncpg(sid="not-the-expected-cluster")
+    current = tmp_path / "current.txt"
+    current.write_text(f"{EXPECTED_HEAD} (head)\n", encoding="utf-8")
+    env = _authorized_gate_env(stub_alembic_bin, current)
+    with pytest.raises(RevisionInspectError, match="cluster_system_identifier_mismatch"):
+        run_migration_gate(
+            mode="authorized-upgrade",
+            expected_head=EXPECTED_HEAD,
+            run_migrations="1",
+            env=env,
+        )
+    assert upgrade_spy == []
+
+
+def test_authorized_upgrade_connection_failure_never_runs_migration(
+    stub_alembic_bin,
+    tmp_path,
+    fake_asyncpg,
+    upgrade_spy,
+):
+    fake_asyncpg(connect_error=OSError("connection refused"))
+    current = tmp_path / "current.txt"
+    current.write_text(f"{EXPECTED_HEAD} (head)\n", encoding="utf-8")
+    env = _authorized_gate_env(stub_alembic_bin, current)
+    with pytest.raises(RevisionInspectError, match="database_connection_failed"):
+        run_migration_gate(
+            mode="authorized-upgrade",
+            expected_head=EXPECTED_HEAD,
+            run_migrations="1",
+            env=env,
+        )
+    assert upgrade_spy == []
+
+
+def test_authorized_upgrade_forbidden_sid_never_runs_migration(
+    stub_alembic_bin,
+    tmp_path,
+    fake_asyncpg,
+    upgrade_spy,
+):
+    fake_asyncpg(sid="7664189378775347234")
+    current = tmp_path / "current.txt"
+    current.write_text(f"{EXPECTED_HEAD} (head)\n", encoding="utf-8")
+    env = _authorized_gate_env(
+        stub_alembic_bin,
+        current,
+        KARZAR_FORBIDDEN_PRODUCTION_SID="7664189378775347234",
+    )
+    with pytest.raises(RevisionInspectError, match="connected_to_forbidden_production_cluster"):
+        run_migration_gate(
+            mode="authorized-upgrade",
+            expected_head=EXPECTED_HEAD,
+            run_migrations="1",
+            env=env,
+        )
+    assert upgrade_spy == []
