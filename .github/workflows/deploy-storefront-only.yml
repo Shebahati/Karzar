@@ -41,7 +41,7 @@ env:
   CHECKOUT_HOTFIX_SHA: dce2eb8c289a8e7fa8cf0174592377e14780cd5a
 
 jobs:
-  gate:
+  deploy-freeze:
     name: Deployment freeze gate
     runs-on: ubuntu-latest
     steps:
@@ -87,7 +87,7 @@ jobs:
 
   build:
     name: Build and package Storefront image
-    needs: gate
+    needs: deploy-freeze
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
