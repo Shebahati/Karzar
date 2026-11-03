@@ -21,4 +21,10 @@ export const env = {
   GA_MEASUREMENT_ID: process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim() ?? "",
   /** Optional GTM container. Prefer this *or* GA_MEASUREMENT_ID, not both. */
   GTM_ID: process.env.NEXT_PUBLIC_GTM_ID?.trim() ?? "",
+  /**
+   * When false (default), checkout POST omits `acquisition` for API versions that
+   * reject unknown fields. Set true after production API includes acquisition.
+   */
+  CHECKOUT_SEND_ACQUISITION:
+    (process.env.NEXT_PUBLIC_CHECKOUT_SEND_ACQUISITION ?? "false").toLowerCase() === "true",
 } as const;
