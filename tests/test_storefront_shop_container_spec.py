@@ -54,7 +54,6 @@ def test_deploy_new_argv_preserves_ports_and_env_with_new_image():
 
 def test_write_secure_sets_restrictive_permissions(tmp_path):
     import importlib.util
-    import os
 
     spec = importlib.util.spec_from_file_location("storefront_spec", SPEC_PY)
     mod = importlib.util.module_from_spec(spec)
