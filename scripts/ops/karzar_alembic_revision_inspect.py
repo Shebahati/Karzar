@@ -9,8 +9,14 @@ import subprocess
 import sys
 from dataclasses import dataclass
 
-# Alembic revision IDs in this repository (alphanumeric, typically 12 chars).
-REVISION_ID_PATTERN = re.compile(r"^[a-zA-Z0-9]{4,64}$")
+# Alembic revision IDs in this repository (12-char lowercase hex-style tokens).
+REVISION_ID_PATTERN = re.compile(r"^[a-z0-9]{12}$", re.IGNORECASE)
+# `alembic current` revision lines: rev id then optional Alembic parenthetical tags only.
+ALEMBIC_CURRENT_LINE = re.compile(
+    r"^([a-z0-9]{12})(?:\s+\((?:head|mergepoint|branchpoint)"
+    r"(?:,\s*(?:head|mergepoint|branchpoint))*\))*\s*$",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -30,20 +36,116 @@ def _is_revision_id(token: str) -> bool:
 
 
 def parse_alembic_current_output(stdout: str) -> tuple[str, ...]:
-    """Extract revision IDs from `alembic current` stdout (alphanumeric IDs)."""
+    """Extract revision IDs from `alembic current` stdout.
+
+    Ignores Alembic target identity banners, log lines, and narrative text.
+    Only lines that look like Alembic revision rows (rev + optional tags) count.
+    """
     found: list[str] = []
     seen: set[str] = set()
     for line in stdout.splitlines():
-        line = line.strip()
-        if not line or line.startswith("INFO"):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("INFO"):
             continue
-        for token in re.split(r"[\s(),]+", line):
-            if not token or token in {"Rev", "head", "mergepoint", "branchpoint"}:
-                continue
-            if _is_revision_id(token) and token not in seen:
-                seen.add(token)
-                found.append(token)
+        match = ALEMBIC_CURRENT_LINE.match(stripped)
+        if not match:
+            continue
+        rev = match.group(1).lower()
+        if not _is_revision_id(rev) or rev in seen:
+            continue
+        seen.add(rev)
+        found.append(rev)
     return tuple(found)
+
+
+def _require_authorized_upgrade_database_binding(env: dict[str, str]) -> tuple[str, str]:
+    """Require explicit Alembic DB env and exact binding before cluster attestation."""
+    postgres_db = env.get("POSTGRES_DB", "").strip()
+    expected_db = env.get("KARZAR_EXPECTED_POSTGRES_DB", "").strip()
+    if not postgres_db:
+        raise RevisionInspectError("missing_POSTGRES_DB")
+    if not expected_db:
+        raise RevisionInspectError("missing_KARZAR_EXPECTED_POSTGRES_DB")
+    if postgres_db != expected_db:
+        raise RevisionInspectError(
+            "postgres_db_identity_mismatch:"
+            f"POSTGRES_DB={postgres_db}:KARZAR_EXPECTED_POSTGRES_DB={expected_db}",
+        )
+    return postgres_db, expected_db
+
+
+def _postgres_connection_params(env: dict[str, str]) -> dict[str, str | int]:
+    postgres_db, _expected_db = _require_authorized_upgrade_database_binding(env)
+    user = env.get("POSTGRES_USER", "").strip()
+    password = env.get("POSTGRES_PASSWORD", "")
+    host = env.get("POSTGRES_SERVER", "db").strip()
+    port = env.get("POSTGRES_PORT", "5432").strip()
+    if not user or not password:
+        raise RevisionInspectError("missing_postgres_connection_env")
+    try:
+        port_int = int(port)
+    except ValueError as exc:
+        raise RevisionInspectError(f"invalid_POSTGRES_PORT:{port}") from exc
+    return {
+        "host": host,
+        "port": port_int,
+        "user": user,
+        "password": password,
+        "dbname": postgres_db,
+    }
+
+
+def verify_database_cluster_identity(*, env: dict[str, str]) -> None:
+    """Fail-closed cluster attestation before any migration write."""
+    expected_sid = env.get("KARZAR_EXPECTED_PRODUCTION_SID", "").strip()
+    if not expected_sid:
+        raise RevisionInspectError("missing_KARZAR_EXPECTED_PRODUCTION_SID")
+    postgres_db, expected_db = _require_authorized_upgrade_database_binding(env)
+    forbidden_sid = env.get("KARZAR_FORBIDDEN_PRODUCTION_SID", "").strip()
+    if forbidden_sid and expected_sid == forbidden_sid:
+        raise RevisionInspectError("expected_sid_matches_forbidden_production_cluster")
+
+    params = _postgres_connection_params(env)
+
+    try:
+        import asyncio
+
+        import asyncpg
+    except ImportError as exc:
+        raise RevisionInspectError("missing_asyncpg_for_cluster_verify") from exc
+
+    async def _read_cluster() -> tuple[str, str]:
+        conn = await asyncpg.connect(
+            host=str(params["host"]),
+            port=int(params["port"]),
+            user=str(params["user"]),
+            password=str(params["password"]),
+            database=str(params["dbname"]),
+        )
+        try:
+            sid = str(await conn.fetchval("SELECT system_identifier FROM pg_control_system()"))
+            dbname = str(await conn.fetchval("SELECT current_database()"))
+            return sid, dbname
+        finally:
+            await conn.close()
+
+    try:
+        sid, dbname = asyncio.run(_read_cluster())
+    except RevisionInspectError:
+        raise
+    except Exception as exc:
+        raise RevisionInspectError(f"database_connection_failed:{exc}") from exc
+
+    if forbidden_sid and sid == forbidden_sid:
+        raise RevisionInspectError("connected_to_forbidden_production_cluster")
+    if sid != expected_sid:
+        raise RevisionInspectError(
+            f"cluster_system_identifier_mismatch:got={sid}:expected={expected_sid}",
+        )
+    if dbname != expected_db:
+        raise RevisionInspectError(
+            f"database_name_mismatch:got={dbname}:expected={expected_db}",
+        )
 
 
 def inspect_alembic_current(*, env: dict[str, str] | None = None) -> RevisionInspection:
@@ -89,8 +191,9 @@ def verify_expected_head(
     current = inspection.revisions[0]
     if not _is_revision_id(expected):
         raise RevisionInspectError(f"expected_head_malformed:{expected}")
-    if current != expected:
-        raise RevisionInspectError(f"schema_mismatch:current={current}:expected={expected}")
+    expected_norm = expected.lower()
+    if current != expected_norm:
+        raise RevisionInspectError(f"schema_mismatch:current={current}:expected={expected_norm}")
 
 
 def run_alembic_upgrade_head(*, env: dict[str, str] | None = None) -> None:
@@ -133,6 +236,7 @@ def run_migration_gate(
             raise RevisionInspectError("authorized_upgrade_requires_RUN_MIGRATIONS=1")
         if not expected_head.strip():
             raise RevisionInspectError("missing_KARZAR_EXPECTED_ALEMBIC_HEAD")
+        verify_database_cluster_identity(env=env)
         print("Applying database migrations (alembic upgrade head)...")
         run_alembic_upgrade_head(env=env)
         verify_expected_head(inspect_alembic_current(env=env), expected=expected_head.strip())
