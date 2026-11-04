@@ -1,6 +1,8 @@
 # KARZAR_PRODUCTION_BACKEND_MIGRATION_EXECUTION_RESULT
 
-**Final status:** `PRODUCTION_BACKEND_MIGRATION_SUCCESS`  
+**Historical record only.** Production backend migration **completed successfully** on 2026-11-04.  
+Do not re-run migration or API pin commands from this document without a new Owner authorization.  
+**Current stability:** [`KARZAR_POST_MIGRATION_STABILITY_AUDIT.md`](KARZAR_POST_MIGRATION_STABILITY_AUDIT.md).  
 **Owner authorization:** explicit (2026-11-04 maintenance window)  
 **VPS:** `srv5944957438`  
 **Merge SHA:** `b1f28fed4159af1a4c9d05fa6882d98c7f91067c`

@@ -74,7 +74,7 @@ Logs: `/tmp/karzar_release_val_20261103T164506.log`, `/tmp/karzar_release_api_va
 
 ### A. Maintenance migration one-shot (production values at execution time)
 
-Use `audit/production-maintenance-go-gate-20261103/ops-vps-migration-one-shot.sh` on the VPS, or the corrected outline in `KARZAR_BACKEND_PRODUCTION_FINAL_GO_GATE.md` Task 4.
+Use `audit/production-maintenance-go-gate-20261103/ops-vps-migration-one-shot.sh` on the VPS, or the corrected outline in `KARZAR_BACKEND_PRODUCTION_MAINTENANCE_GO_GATE.md` Task 4.
 
 **Production cluster attestation:**
 

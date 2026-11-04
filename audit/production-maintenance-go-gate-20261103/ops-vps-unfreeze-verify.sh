@@ -1,12 +1,30 @@
 #!/usr/bin/env bash
+# VPS-only: confirm nginx purchase freeze removed (no checkout POST smoke test).
 set -euo pipefail
-BASE="https://api.karzartools.com"
-CURL_COMMON=(-sk --resolve "api.karzartools.com:443:127.0.0.1")
-code=$(curl "${CURL_COMMON[@]}" -o /tmp/kz_unfreeze_body -w '%{http_code}' -X POST "${BASE}/api/v1/checkout" \
-  -H 'Content-Type: application/json' -d '{}')
-body=$(head -c 120 /tmp/kz_unfreeze_body)
-echo "POST checkout HTTP=${code} body=${body}"
-test "$code" != "503"
-grep -q PURCHASE_CHECKOUT_TEMPORARILY_DISABLED /tmp/kz_unfreeze_body && exit 2
-curl -sf "${BASE}/api/v1/commerce/purchase-status" | grep -q '"purchase_checkout_enabled":true'
+
+NGINX_SITE="/etc/nginx/sites-enabled/karzar"
+MARKER="karzar-maintenance-checkout-freeze"
+
+if sudo grep -q "${MARKER}" "${NGINX_SITE}" 2>/dev/null; then
+  echo "BLOCKER: maintenance freeze marker still present in ${NGINX_SITE}"
+  exit 1
+fi
+
+if sudo nginx -T 2>/dev/null | grep -q "${MARKER}"; then
+  echo "BLOCKER: maintenance freeze marker still present in effective nginx config"
+  exit 1
+fi
+
+for loc in "/api/v1/checkout" "/api/v1/payments/init"; do
+  if sudo nginx -T 2>/dev/null | grep -A6 "location = ${loc}" | grep -q 'return 503.*PURCHASE_CHECKOUT_TEMPORARILY_DISABLED'; then
+    echo "BLOCKER: ${loc} still nginx-frozen"
+    exit 1
+  fi
+done
+
+sudo nginx -t >/dev/null
+
+curl -sS --fail "https://api.karzartools.com/api/v1/commerce/purchase-status" \
+  | grep -q '"purchase_checkout_enabled":true'
+
 echo UNFREEZE_VERIFY_OK=1

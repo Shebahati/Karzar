@@ -2768,6 +2768,68 @@ documents:
       PR563 Backend CI hang root cause (brand FOR UPDATE vs FK insert) and
       test-harness remediation; preserves production locking semantics.
 
+  - id: PRODUCTION-MAINTENANCE-GO-GATE-20261103
+    path: audit/production-maintenance-go-gate-20261103/KARZAR_BACKEND_PRODUCTION_MAINTENANCE_GO_GATE.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    branch: docs/post-migration-runbook-corrections
+    notes: >
+      Historical 2026-11-03 pre-migration go-gate preflight. Production cutover
+      completed 2026-11-04; do not re-run migration from this archive alone.
+
+  - id: PRODUCTION-MAINTENANCE-PAYMENT-CLEARANCE-20261103
+    path: audit/production-maintenance-go-gate-20261103/KARZAR_MAINTENANCE_PAYMENT_CHECKOUT_CLEARANCE.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    branch: docs/post-migration-runbook-corrections
+    notes: >
+      Pre-migration payment/checkout clearance census and storefront compatibility.
+
+  - id: PRODUCTION-BACKEND-MIGRATION-EXECUTION-20261104
+    path: audit/production-maintenance-go-gate-20261103/KARZAR_PRODUCTION_BACKEND_MIGRATION_EXECUTION_RESULT.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    branch: docs/post-migration-runbook-corrections
+    notes: >
+      Owner-authorized 2026-11-04 production migration execution record (historical).
+
+  - id: POST-MIGRATION-STABILITY-AUDIT-20261104
+    path: audit/production-maintenance-go-gate-20261103/KARZAR_POST_MIGRATION_STABILITY_AUDIT.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    branch: docs/post-migration-runbook-corrections
+    notes: >
+      Read-only post-cutover stability verification (2026-11-04).
+
+  - id: PRODUCTION-MIGRATION-RUNBOOK-DEFECTS-20261104
+    path: audit/production-maintenance-go-gate-20261103/RUNBOOK_DEFECTS_CORRECTED.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    branch: docs/post-migration-runbook-corrections
+    notes: >
+      Runbook corrections after live migration (forbidden SID, env file, nginx placement).
+
+  - id: MERGED-BACKEND-IMAGE-RELEASE-VALIDATION-20261103
+    path: audit/merged-backend-image-release-20261103/BACKEND_MERGED_IMAGE_RELEASE_VALIDATION.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    branch: docs/post-migration-runbook-corrections
+    notes: >
+      Disposable + release image validation for PR581 merge; production commands are
+      future-maintenance templates only after 2026-11-04 cutover.
+
   - id: PR563-CI-BLOCKER-REMEDIATION-20261028
     path: audit/admin-v2-hero-integration-2026-10-27/PR563_CI_BLOCKER_REMEDIATION.md
     class: EVIDENCE

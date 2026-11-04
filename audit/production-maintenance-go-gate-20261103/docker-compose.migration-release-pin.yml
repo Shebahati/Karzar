@@ -1,10 +1,16 @@
-# API-only activation override (PLAN — do not apply without Owner authorization).
-# Usage on VPS host tree:
-#   cd /opt/karzar/Karzar
-#   docker compose -f docker-compose.yml -f docker-compose.staging.yml \
-#     -f docker-compose.migration-release-pin.yml up -d --no-deps --force-recreate app
+# Historical release evidence — 2026-11-04 production backend migration (COMPLETED).
 #
-# Scope: recreates `app` service only (lathe_api). Does not touch db, redis, storefront, admin.
+# Verified immutable API image (do not rely on the mutable tag alone):
+#   sha256:118527e0807a526a8bbd94326fca82a4ee58b79558ecfdb8dbbd907808f2a2b6
+# Tag at build time: karzar-app:release-b1f28fed4159af1a4c9d05fa6882d98c7f91067c
+#
+# Production Alembic is already at j0k1l2m3n4o5. Do NOT re-apply this override
+# unless Owner authorizes a new maintenance window and identity re-check.
+#
+# If ever reused, pin by digest in compose (image: karzar-app@sha256:118527e0…)
+# rather than a floating :staging or release tag.
+#
+# Scope when authorized: recreates `app` (lathe_api) only — not db/redis/shop/admin.
 
 services:
   app:

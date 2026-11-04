@@ -107,4 +107,6 @@ No unexplained drift; unfreeze at 07:46:30Z predates this audit with no new orde
 
 ## Recommended corrective action (documentation only)
 
-Three runbook defects from the 2026-11-04 execution are addressed in PR **docs/post-migration-runbook-corrections** (no production behavior change).
+Three runbook defects from the 2026-11-04 execution are addressed in this PR (documentation only; production already migrated).
+
+See [`RUNBOOK_DEFECTS_CORRECTED.md`](RUNBOOK_DEFECTS_CORRECTED.md) and [`KARZAR_BACKEND_PRODUCTION_MAINTENANCE_GO_GATE.md`](KARZAR_BACKEND_PRODUCTION_MAINTENANCE_GO_GATE.md) Task 4 (future maintenance).

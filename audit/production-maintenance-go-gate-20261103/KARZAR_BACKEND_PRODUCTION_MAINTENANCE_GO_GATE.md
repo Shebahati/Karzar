@@ -1,8 +1,14 @@
-# KARZAR_BACKEND_PRODUCTION_FINAL_GO_GATE
+# KARZAR_BACKEND_PRODUCTION_MAINTENANCE_GO_GATE
 
-**Document:** `KARZAR_BACKEND_PRODUCTION_RELEASE_VALIDATION` companion  
-**Status:** `READY_FOR_OWNER_EXECUTION_APPROVAL`  
-**Preflight mode:** read-only production inspection (no migration, deploy, reload, backup mutation)  
+**Role:** Pre-migration maintenance window **preflight** (2026-11-03 attestation).  
+**Production state after cutover (2026-11-04):** Alembic **`j0k1l2m3n4o5`**, API image **`118527e0…`** — migration **completed**.  
+**Do not** use Tasks 4–5 below to migrate or redeploy production again without a **new** Owner window and fresh identity checks.  
+**Authoritative execution record:** [`KARZAR_PRODUCTION_BACKEND_MIGRATION_EXECUTION_RESULT.md`](KARZAR_PRODUCTION_BACKEND_MIGRATION_EXECUTION_RESULT.md).  
+**Corrected future procedures:** [`RUNBOOK_DEFECTS_CORRECTED.md`](RUNBOOK_DEFECTS_CORRECTED.md) and hardened `ops-vps-*.sh` scripts in this directory.
+
+**Document:** maintenance go-gate companion (historical preflight)  
+**Preflight status (2026-11-03):** `READY_FOR_OWNER_EXECUTION_APPROVAL`  
+**Preflight mode:** read-only production inspection  
 **Attested at:** 2026-11-03 (VPS `srv5944957438`)
 
 ---
@@ -127,7 +133,7 @@
 
 ---
 
-## Task 4 — Migration one-shot (DO NOT RUN)
+## Task 4 — Migration one-shot (FUTURE maintenance only — production already at `j0k1l2m3n4o5`)
 
 **Preferred:** run `audit/production-maintenance-go-gate-20261103/ops-vps-migration-one-shot.sh` on the VPS (loads **full** `lathe_api` env for live data-plane validation, then applies migration overrides).
 
@@ -170,7 +176,7 @@ Never log `.env` / `docker inspect` secret values.
 
 ---
 
-## Task 5 — API-only activation & rollback (DO NOT RUN)
+## Task 5 — API-only activation & rollback (FUTURE maintenance only — not for current production state)
 
 **Compose override (static):** `docker-compose.migration-release-pin.yml`
 
