@@ -1,0 +1,15 @@
+# API-only activation override (PLAN — do not apply without Owner authorization).
+# Usage on VPS host tree:
+#   cd /opt/karzar/Karzar
+#   docker compose -f docker-compose.yml -f docker-compose.staging.yml \
+#     -f docker-compose.migration-release-pin.yml up -d --no-deps --force-recreate app
+#
+# Scope: recreates `app` service only (lathe_api). Does not touch db, redis, storefront, admin.
+
+services:
+  app:
+    image: karzar-app:release-b1f28fed4159af1a4c9d05fa6882d98c7f91067c
+    environment:
+      KARZAR_MIGRATION_MODE: normal
+      RUN_MIGRATIONS: "0"
+      KARZAR_EXPECTED_ALEMBIC_HEAD: j0k1l2m3n4o5
