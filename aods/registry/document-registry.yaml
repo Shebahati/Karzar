@@ -2840,3 +2840,253 @@ documents:
     notes: >
       PR563 security test env isolation (KARZAR_DATA_PLANE) and Hero E2E
       strip locator fix; post-8bdc0e84 CI blockers.
+
+  - id: AST-PRICE-CATALOG-COMMERCIAL-20261024
+    path: audit/ast-price-and-catalog-20261024/sanitized/COMMERCIAL_PRICING_DECISION.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    branch: chore/ast-price-catalog-20261024
+    notes: >
+      Sanitized AST one-time commercial pricing decision (owner-approved formula). No APPLY.
+
+  - id: AST-PRICE-CATALOG-POLICY-EVIDENCE-20261024
+    path: audit/ast-price-and-catalog-20261024/sanitized/PRICE_POLICY_EVIDENCE.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    branch: chore/ast-price-catalog-20261024
+    notes: >
+      OWNER_COMMERCIAL_PRICING_POLICY_APPROVED evidence for AST_COOPERATION_LIST_RIAL_DIV_10.
+
+  - id: AST-OWNER-MANIFEST-BUNDLE-UPDATE-20261024
+    path: audit/ast-price-and-catalog-20261024/sanitized/OWNER_MANIFEST_BUNDLE_UPDATE.json
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+
+  - id: AST-UPDATE-COHORT-PREFLIGHT-20261024
+    path: audit/ast-price-and-catalog-20261024/sanitized/UPDATE_COHORT_PREFLIGHT.json
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+
+  - id: AST-CREATE-HOLD-RECOVERY-20261024
+    path: audit/ast-price-and-catalog-20261024/sanitized/CREATE_HOLD_RECOVERY_PLAN.json
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+
+  - id: AST-OWNER-MANIFEST-BUNDLE-20261024
+    path: audit/ast-price-and-catalog-20261024/sanitized/OWNER_MANIFEST_BUNDLE.json
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+
+  - id: AST-PRICE-CATALOG-APPLY-PLAN-20261024
+    path: audit/ast-price-and-catalog-20261024/sanitized/PRODUCTION_APPLY_PLAN.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    branch: chore/ast-price-catalog-20261024
+    notes: >
+      Category B production APPLY plan for AST price/catalog one-time operation. Not executed.
+
+  - id: AST-CREATE-HOLD-RECOVERY-MD-20261024
+    path: audit/ast-price-and-catalog-20261024/sanitized/CREATE_HOLD_RECOVERY_PLAN.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+    branch: chore/ast-price-catalog-20261024
+
+  - id: AST-UPDATE-COHORT-OWNER-PACKAGE-20261024
+    path: audit/ast-price-and-catalog-20261024/sanitized/UPDATE_COHORT_OWNER_PACKAGE.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+    branch: chore/ast-price-catalog-20261024
+
+  - id: AST-UPDATE-CANARY-MANIFESTS-20261024
+    path: audit/ast-price-and-catalog-20261024/sanitized/UPDATE_CANARY_MANIFESTS.json
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+    branch: chore/ast-price-catalog-20261024
+
+  - id: AST-UPDATE-SOURCE-VERIFICATION-REGISTRY-20261024
+    path: audit/ast-price-and-catalog-20261024/sanitized/UPDATE_SOURCE_VERIFICATION_REGISTRY.json
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+    branch: chore/ast-price-catalog-20261024
+
+  - id: AST-UPDATE-QA-COVERAGE-REPORT-20261024
+    path: audit/ast-price-and-catalog-20261024/sanitized/UPDATE_QA_COVERAGE_REPORT.json
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+    branch: chore/ast-price-catalog-20261024
+
+  - id: AST-OWNER-ACCEPTANCE-RECORD-STAGE1-TEMPLATE-20261024
+    path: audit/ast-price-and-catalog-20261024/sanitized/OWNER_ACCEPTANCE_RECORD_UPDATE_STAGE1.template.json
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+    branch: chore/ast-price-catalog-20261024
+
+  - id: AST-UPDATE-MFR-QA-HOLD-COHORT-20261024
+    path: audit/ast-price-and-catalog-20261024/sanitized/UPDATE_MANUFACTURER_QA_HOLD_COHORT.json
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+    branch: chore/ast-price-catalog-20261024
+
+  - id: AST-OWNER-FINANCIAL-DECISION-STAGE1-20261025
+    path: audit/ast-price-and-catalog-20261024/sanitized/OWNER_FINANCIAL_DECISION_STAGE1.json
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+    branch: chore/ast-price-catalog-20261024
+
+  - id: AST-STAGE1-PREFLIGHT-SNAPSHOT-20261025
+    path: audit/ast-price-and-catalog-20261024/sanitized/STAGE1_PRODUCTION_PREFLIGHT_SNAPSHOT.json
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+    branch: chore/ast-price-catalog-20261024
+
+  - id: AST-STAGE1-SIGNING-PREFLIGHT-HANDOFF-20261025
+    path: audit/ast-price-and-catalog-20261024/sanitized/STAGE1_SIGNING_AND_PREFLIGHT_HANDOFF.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+    branch: chore/ast-price-catalog-20261024
+    notes: >
+      Stage 1 authenticated acceptance signing and production preflight runbook.
+      Does not authorize APPLY; manifest SHA256 bindings are immutable.
+
+  - id: AST-UPDATE-MFR-QA-HOLD-RECOVERY-MD-20261025
+    path: audit/ast-price-and-catalog-20261024/sanitized/UPDATE_MANUFACTURER_QA_HOLD_RECOVERY.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+    branch: chore/ast-price-catalog-20261024
+    notes: >
+      Recoverable 623-row UPDATE manufacturer-identity QA hold cohort; paired with
+      UPDATE_MANUFACTURER_QA_HOLD_COHORT.json.
+
+  - id: AST-STAGE1-OWNER-DIGITAL-SIGNATURE-INSTRUCTIONS-20261025
+    path: audit/ast-price-and-catalog-20261024/sanitized/STAGE1_OWNER_DIGITAL_SIGNATURE_INSTRUCTIONS.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+    branch: chore/ast-price-catalog-20261024
+    notes: >
+      Owner offline Ed25519 sshsig signing for Stage 1 acceptance; private key never in repo/CI/VPS.
+
+  - id: AST-OWNER-ACCEPTANCE-TRUST-ANCHOR-STAGE1-20261025
+    path: audit/ast-price-and-catalog-20261024/sanitized/OWNER_ACCEPTANCE_TRUST_ANCHOR.json
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+    branch: chore/ast-price-catalog-20261024
+    notes: >
+      Pinned allowed_signers SHA256 and verifier module integrity hashes; operator path substitution blocked.
+
+  - id: AST-OWNER-PUBLIC-KEY-PINNING-EVIDENCE-20261026
+    path: audit/ast-price-and-catalog-20261024/sanitized/OWNER_PUBLIC_KEY_PINNING_EVIDENCE.json
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+    branch: chore/ast-price-catalog-20261024
+
+  - id: AST-OWNER-ACCEPTANCE-ALLOWED-SIGNERS-20261026
+    path: audit/ast-price-and-catalog-20261024/sanitized/OWNER_ACCEPTANCE_ALLOWED_SIGNERS
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+    branch: chore/ast-price-catalog-20261024
+
+  - id: AST-UPDATE-OWNER-EVIDENCE-INDEX-20261024
+    path: audit/ast-price-and-catalog-20261024/sanitized/UPDATE_OWNER_EVIDENCE_INDEX.json
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+    branch: chore/ast-price-catalog-20261024
+
+  - id: AST-OWNER-MANIFEST-BUNDLE-UPDATE-STAGE1-20261024
+    path: audit/ast-price-and-catalog-20261024/sanitized/OWNER_MANIFEST_BUNDLE_UPDATE_STAGE1.json
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+    branch: chore/ast-price-catalog-20261024
+
+  - id: AST-OWNER-MANIFEST-BUNDLE-UPDATE-STAGE2-20261024
+    path: audit/ast-price-and-catalog-20261024/sanitized/OWNER_MANIFEST_BUNDLE_UPDATE_STAGE2.json
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+    branch: chore/ast-price-catalog-20261024
+
+  - id: AST-OWNER-MANIFEST-BUNDLE-UPDATE-STAGE3-20261024
+    path: audit/ast-price-and-catalog-20261024/sanitized/OWNER_MANIFEST_BUNDLE_UPDATE_STAGE3.json
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+    branch: chore/ast-price-catalog-20261024
+
+  - id: AST-PR552-PORT-MATRIX-20261029
+    path: audit/ast-price-and-catalog-20261024/PR552_PORT_MATRIX.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+    branch: feat/ast-price-catalog-program-port-from-552
+    notes: >
+      Lossless port disposition matrix for PR #552 → post-#564 main (72 files).
+
+  - id: AST-MANIFEST-COHORT-DISCREPANCY-REPORT-20261029
+    path: audit/ast-price-and-catalog-20261024/sanitized/MANIFEST_COHORT_DISCREPANCY_REPORT.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+    branch: feat/ast-price-catalog-program-port-from-552
+    notes: >
+      Owner-facing explanation of 1706 / 1083 / CREATE MANIFEST_ABSENT accounting; no digest changes.
+
+  - id: AST-PR566-DISPOSABLE-INTEGRATION-EVIDENCE-20261029
+    path: audit/ast-price-and-catalog-20261024/PR566_DISPOSABLE_INTEGRATION_EVIDENCE.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-OPS
+    branch: feat/ast-price-catalog-program-port-from-552
+    notes: >
+      PR #566 integration fix evidence (dry-run CLI, reconcile test strategy). No APPLY.

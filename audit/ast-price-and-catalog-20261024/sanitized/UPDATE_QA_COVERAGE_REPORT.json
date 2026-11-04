@@ -1,0 +1,37 @@
+{
+  "generated_at": "2026-10-24T15:45:04+00:00",
+  "prior_master_update_row_count": 1706,
+  "verified_master_update_row_count": 1083,
+  "update_ledger_qa_flags": {
+    "visual_pdf_unresolved_rows": 1705,
+    "manufacturer_identity_unresolved_rows": 623,
+    "note": "validation_result=OK does not clear independent ledger QA flags."
+  },
+  "apply_cohort_policy": "UPDATE apply master (1083) = PDF text-line verification (pdftotext) plus resolved manufacturer identity for included rows only. Ledger visual QA flags (1705) are not cleared for the full cohort.",
+  "rejected_from_apply_cohort": {
+    "manufacturer_identity_unresolved": 623,
+    "pdf_verification_failed": 0
+  },
+  "stage1_replaced_prior_candidates": [
+    6467,
+    6405,
+    6407,
+    7044,
+    7045
+  ],
+  "stage1_approved_candidates": [
+    1067,
+    1078,
+    1168,
+    1176,
+    1680
+  ],
+  "manufacturer_qa_hold_cohort": {
+    "cohort_id": "UPDATE-MFR-QA-HOLD-623",
+    "row_count": 623,
+    "csv_sha256": "0943067f6cd954f165d1fb8f378da68c15402eba73de56f93e2a89e4b165e740",
+    "json_sha256": "681fa3a76263450e800404e9b9c991d53f1c580a3a0565ac5db0d39f7d0bc3d0"
+  },
+  "stage1_status": "STAGE1_FINANCIAL_APPROVED — SIGNING_AND_PRODUCTION_PREFLIGHT_READY",
+  "owner_financial_decision_record": "sanitized/OWNER_FINANCIAL_DECISION_STAGE1.json"
+}

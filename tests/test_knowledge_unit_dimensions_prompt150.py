@@ -344,6 +344,8 @@ def test_alembic_head_is_single_descendant_of_s2():
     assert set(sev1_merge.down_revision) == {"f2a3b4c5d6e7", "d2e3f4a5b6c7"}
     final = script.get_revision("j0k1l2m3n4o5")
     assert set(final.down_revision) == {"g9h0i1j2k3l4", "h8i9j0k1l2m3"}
+    ast_exec = script.get_revision("d2e3f4a5b6c7")
+    assert ast_exec.down_revision == "a3f410b5c6d7"
     assert is_runtime_revision_compatible(
         "s2t3u4v5w6x7",
         "j0k1l2m3n4o5",
