@@ -3,20 +3,25 @@
 set -euo pipefail
 
 NGINX_SITE="/etc/nginx/sites-enabled/karzar"
-MARKER="karzar-maintenance-checkout-freeze"
+MARKER_BEGIN="# karzar-maintenance-checkout-freeze BEGIN"
+MARKER_END="# karzar-maintenance-checkout-freeze END"
 
-if sudo grep -q "${MARKER}" "${NGINX_SITE}" 2>/dev/null; then
-  echo "BLOCKER: maintenance freeze marker still present in ${NGINX_SITE}"
+if sudo grep -qF "${MARKER_BEGIN}" "${NGINX_SITE}" 2>/dev/null; then
+  echo "BLOCKER: maintenance freeze BEGIN still present in ${NGINX_SITE}"
+  exit 1
+fi
+if sudo grep -qF "${MARKER_END}" "${NGINX_SITE}" 2>/dev/null; then
+  echo "BLOCKER: maintenance freeze END still present in ${NGINX_SITE}"
   exit 1
 fi
 
-if sudo nginx -T 2>/dev/null | grep -q "${MARKER}"; then
+if sudo nginx -T 2>/dev/null | grep -q 'karzar-maintenance-checkout-freeze'; then
   echo "BLOCKER: maintenance freeze marker still present in effective nginx config"
   exit 1
 fi
 
 for loc in "/api/v1/checkout" "/api/v1/payments/init"; do
-  if sudo nginx -T 2>/dev/null | grep -A6 "location = ${loc}" | grep -q 'return 503.*PURCHASE_CHECKOUT_TEMPORARILY_DISABLED'; then
+  if sudo nginx -T 2>/dev/null | grep -A6 "location = ${loc}" | grep -q 'PURCHASE_CHECKOUT_TEMPORARILY_DISABLED'; then
     echo "BLOCKER: ${loc} still nginx-frozen"
     exit 1
   fi

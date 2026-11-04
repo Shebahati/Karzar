@@ -2,7 +2,9 @@
 # (NOT karzartools.com / www). Place BEFORE that server's `location / { ... }`.
 # Backup live config to /opt/karzar/Karzar/backups/nginx/ (never *.bak in sites-enabled/).
 # Preserves SEP callback/verify and all other API routes.
+# Marker comments must match ops-vps-freeze-verify.sh (BEGIN/END pair, once per file).
 
+    # karzar-maintenance-checkout-freeze BEGIN
     location = /api/v1/checkout {
         default_type application/json;
         add_header Content-Type application/json always;
@@ -14,3 +16,4 @@
         add_header Content-Type application/json always;
         return 503 '{"error_code":"PURCHASE_CHECKOUT_TEMPORARILY_DISABLED","message":"ثبت سفارش موقتاً غیرفعال است."}';
     }
+    # karzar-maintenance-checkout-freeze END
