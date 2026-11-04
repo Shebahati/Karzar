@@ -1,0 +1,26 @@
+# Historical release evidence — 2026-11-04 production backend migration (COMPLETED).
+#
+# Deployment pin used on the VPS at cutover (mutable tag — record for audit only):
+#   karzar-app:release-b1f28fed4159af1a4c9d05fa6882d98c7f91067c
+#
+# Local Docker Image ID on srv5944957438 after build (docker image inspect --format '{{.Id}}'):
+#   sha256:118527e0807a526a8bbd94326fca82a4ee58b79558ecfdb8dbbd907808f2a2b6
+# This is the image config digest on the daemon, NOT the OCI registry manifest digest.
+# Do not use karzar-app@sha256:118527e0… in compose as a registry pull reference unless
+# that exact manifest digest was published and verified separately from a registry.
+#
+# To re-validate the same bits on the host: compare `docker inspect lathe_api --format '{{.Image}}'`
+# to the recorded Image ID above (or re-tag the known-good local image ID).
+#
+# Production Alembic is already at j0k1l2m3n4o5. Do NOT re-apply this override without a
+# new Owner maintenance window and fresh identity checks.
+#
+# Scope when authorized: recreates `app` (lathe_api) only — not db/redis/shop/admin.
+
+services:
+  app:
+    image: karzar-app:release-b1f28fed4159af1a4c9d05fa6882d98c7f91067c
+    environment:
+      KARZAR_MIGRATION_MODE: normal
+      RUN_MIGRATIONS: "0"
+      KARZAR_EXPECTED_ALEMBIC_HEAD: j0k1l2m3n4o5
