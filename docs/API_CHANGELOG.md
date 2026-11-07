@@ -22,6 +22,11 @@ Non-breaking additions (new optional fields, new endpoints, new error codes) are
 **Status:** Active  
 **Contract references:** [API_CONTRACT.md](API_CONTRACT.md), [`../openapi/v1.json`](../openapi/v1.json)
 
+### 2026-11-07 — Admin brand bulk pricing preview (minor)
+
+- `BrandBulkPricingPreviewLine`: optional `product_name` for admin preview table display.
+- `BrandBulkPricingPreviewResponse`: optional `inactive_count`, `unavailable_count` (informational; does not narrow apply scope).
+
 
 
 ### 2026-10-24 — Hero Studio PR1 owner review corrections

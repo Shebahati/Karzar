@@ -15494,6 +15494,17 @@
             "type": "string",
             "title": "Sku"
           },
+          "product_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Name"
+          },
           "old_base_price": {
             "anyOf": [
               {
@@ -15600,6 +15611,16 @@
           "skipped_count": {
             "type": "integer",
             "title": "Skipped Count"
+          },
+          "inactive_count": {
+            "type": "integer",
+            "title": "Inactive Count",
+            "default": 0
+          },
+          "unavailable_count": {
+            "type": "integer",
+            "title": "Unavailable Count",
+            "default": 0
           },
           "lines": {
             "items": {
