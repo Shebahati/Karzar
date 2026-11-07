@@ -12,7 +12,8 @@
 | FE-LINT | `npm run lint` | **PASS** | 0 errors (warnings only, baseline) |
 | FE-BUILD | `npm run build` | **PASS** | Next.js 16.4 production build completed |
 | FE-E2E | Playwright BBP | **NOT_RUN** | No dedicated BBP Playwright spec in repo |
-| CI-HIST | Run `42379857975` (pre-fix) | **FAIL** | Registry unclassified audit md + naming `FINAL_HANDOFF` |
-| CI-NEW | Post-push on PR #586 | *pending capture after push* | |
+| CI-HIST | Backend CI `42379857975` (pre-fix) | **FAIL** | Jobs `test` + `aods`; registry + naming |
+| CI-NEW | Backend CI `42381989257` @ `1121d3e3` | **PASS** | lint ✓ aods ✓ test ✓ — https://github.com/Shebahati/Karzar/actions/runs/42381989257 |
+| CI-FE | Frontend CI `42381989261` @ `1121d3e3` | **PASS** | admin-panel ✓ admin-panel-e2e ✓ — https://github.com/Shebahati/Karzar/actions/runs/42381989261 |
 
 **Note:** Prior handoff stating admin build blocked by missing `@testing-library/react` was **incorrect** for a clean tree — package is in `devDependencies`; failure was unresolved `node_modules` / no `npm ci`.

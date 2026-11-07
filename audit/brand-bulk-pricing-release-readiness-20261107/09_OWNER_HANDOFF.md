@@ -1,6 +1,7 @@
 # 09 — Owner handoff (PR #586)
 
 - **Branch:** `fix/admin-brand-bulk-pricing-release-readiness-20261107`
+- **HEAD:** `1121d3e39a8a03f3af15aaa4693c976b8946ef70`
 - **Draft PR:** https://github.com/Shebahati/Karzar/pull/586
 - **Audit:** `audit/brand-bulk-pricing-release-readiness-20261107/`
 
@@ -32,4 +33,13 @@ After `npm ci`: typecheck, vitest (93), **production build PASS**.
 
 No production writes, deploy, merge, or feature-flag change in this workstream.
 
-**Target status after CI green:** `READY_FOR_OWNER_REVIEW_ALL_GATES_GREEN`
+## CI (verified)
+
+| Workflow | Run | Result |
+|----------|-----|--------|
+| Backend CI | https://github.com/Shebahati/Karzar/actions/runs/42381989257 | **success** (lint, aods, test) |
+| Frontend CI | https://github.com/Shebahati/Karzar/actions/runs/42381989261 | **success** (admin-panel build + e2e) |
+
+**Status:** `READY_FOR_OWNER_REVIEW_ALL_GATES_GREEN` for merge/deploy review.
+
+**Apply blocker (unchanged):** disposable PostgreSQL concurrency suite **NOT_RUN** in this session — keep production `BRAND_BULK_PRICE_APPLY_ENABLED` off until Owner runs/accepts PG evidence.
