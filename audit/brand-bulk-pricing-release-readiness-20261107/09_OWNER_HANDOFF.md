@@ -1,45 +1,27 @@
-# 09 — Owner handoff (PR #586)
+# 09 — Owner handoff
 
 - **Branch:** `fix/admin-brand-bulk-pricing-release-readiness-20261107`
-- **HEAD:** `1121d3e39a8a03f3af15aaa4693c976b8946ef70`
-- **Draft PR:** https://github.com/Shebahati/Karzar/pull/586
+- **HEAD (merge candidate):** `b7f5001a1b43c75d6d51e299e99e72c7cbf4797a`
+- **PR:** https://github.com/Shebahati/Karzar/pull/586 (Draft until merge prep)
 - **Audit:** `audit/brand-bulk-pricing-release-readiness-20261107/`
 
-## CI remediation (confirmed)
+## Current mission status
 
-GitHub Actions run `42379857975` failed `registry` + full `test` early-stop:
+| Gate | Status |
+|------|--------|
+| CI on HEAD | **GREEN** (see `10_PR586_MERGE_READINESS.md`) |
+| Merge | **`PR586_READY_FOR_OWNER_MERGE_APPROVAL`** — awaiting `APPROVE_PR586_MERGE` |
+| Production readonly | **BLOCKED** (no VPS SSH from agent) |
+| Admin deploy | **Blocked** until merge + VPS baseline + `APPROVE_ADMIN_ONLY_PRODUCTION_DEPLOY` |
+| Apply flag | **Must remain disabled** (`14_APPLY_ACTIVATION_DECISION_PACKAGE.md`) |
 
-1. Nine audit markdown files unregistered → **fixed** in `aods/registry/document-registry.yaml`
-2. `09_FINAL_HANDOFF.md` reserved token `final` → **renamed** `09_OWNER_HANDOFF.md`
+## CI (GitHub @ `b7f5001a`)
 
-Local reproduction: `test_registered_markdown_passes_without_on_main` **PASS** after fix.
+- Backend: https://github.com/Shebahati/Karzar/actions/runs/42383515158
+- Frontend: https://github.com/Shebahati/Karzar/actions/runs/42383515173
 
-## Frontend safety
+PostgreSQL concurrency: **PASS in CI** (disposable DB); not on production `karzar_staging`.
 
-- In-flight preview/confirm invalidated via `interactionGenerationRef` on brand/direction/percent change
-- Percent form/preview matching uses `normalizePercentAmountString` (backend-aligned)
-- CSV formula injection guard on exports
-- Vitest regression coverage in `brand-bulk-pricing-utils.test.ts`
+## Safety
 
-## Build
-
-After `npm ci`: typecheck, vitest (93), **production build PASS**.
-
-## PostgreSQL concurrency
-
-**NOT_RUN** locally — first production APPLY remains blocked until Owner runs disposable PG suite in CI or approved lab env.
-
-## Safety attestation
-
-No production writes, deploy, merge, or feature-flag change in this workstream.
-
-## CI (verified)
-
-| Workflow | Run | Result |
-|----------|-----|--------|
-| Backend CI | https://github.com/Shebahati/Karzar/actions/runs/42381989257 | **success** (lint, aods, test) |
-| Frontend CI | https://github.com/Shebahati/Karzar/actions/runs/42381989261 | **success** (admin-panel build + e2e) |
-
-**Status:** `READY_FOR_OWNER_REVIEW_ALL_GATES_GREEN` for merge/deploy review.
-
-**Apply blocker (unchanged):** disposable PostgreSQL concurrency suite **NOT_RUN** in this session — keep production `BRAND_BULK_PRICE_APPLY_ENABLED` off until Owner runs/accepts PG evidence.
+No production price writes, confirm, apply, flag enablement, merge, or deploy executed in this session.

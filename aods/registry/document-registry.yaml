@@ -2921,3 +2921,30 @@ documents:
     owner_role: R-DOC-ARCH
     branch: fix/admin-brand-bulk-pricing-release-readiness-20261107
     notes: PR586 handoff summary and SHA links (no reserved FINAL filename).
+
+  - id: BBP-PR586-MERGE-READINESS-20261107
+    path: audit/brand-bulk-pricing-release-readiness-20261107/10_PR586_MERGE_READINESS.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    branch: fix/admin-brand-bulk-pricing-release-readiness-20261107
+    notes: Merge gate evidence for PR586 before Owner APPROVE_PR586_MERGE.
+
+  - id: BBP-ADMIN-ONLY-DEPLOY-RUNBOOK-20261107
+    path: audit/brand-bulk-pricing-release-readiness-20261107/11_ADMIN_ONLY_DEPLOY_RUNBOOK.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    branch: fix/admin-brand-bulk-pricing-release-readiness-20261107
+    notes: Production admin-only deploy; forbids deploy-frontend.sh.
+
+  - id: BBP-APPLY-ACTIVATION-PACKAGE-20261107
+    path: audit/brand-bulk-pricing-release-readiness-20261107/14_APPLY_ACTIVATION_DECISION_PACKAGE.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    branch: fix/admin-brand-bulk-pricing-release-readiness-20261107
+    notes: Post-deploy Owner decision for BRAND_BULK_PRICE_APPLY_ENABLED; not in scope of UI deploy.

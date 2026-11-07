@@ -1,15 +1,17 @@
 # 05 — Production readonly audit
 
-**Status:** `NO_ACCESS_IN_THIS_SESSION`
-
-This mission did **not** perform SSH/credential production inspection. No production write or apply was attempted.
+**Session 2026-11-07 (agent):** `BLOCKED_NO_VPS_ACCESS`
 
 | Check | Result |
 |-------|--------|
-| API endpoints live | **UNKNOWN** (historical: 2026-11-04 gate notes) |
-| Admin container image SHA | **UNKNOWN** |
-| `BRAND_BULK_PRICE_APPLY_ENABLED` on server | **UNKNOWN** (code default remains `False`) |
-| DB alembic head | **UNKNOWN** |
-| Production price writes | **CONFIRMED NONE** (no prod commands executed) |
+| SSH `srv5944957438` | **FAIL** — hostname did not resolve from agent network |
+| Container census | **NOT RUN** |
+| DB SID `7664189378775347234` | **NOT VERIFIED** live |
+| Runtime `BRAND_BULK_PRICE_APPLY_ENABLED` | **NOT VERIFIED** live |
+| Alembic on VPS | **NOT VERIFIED** |
 
-Re-verify with owner-approved readonly checklist before enabling apply.
+**Attestation:** No production commands, preview, confirm, apply, deploy, or DB writes were executed from this agent session.
+
+Operator with VPS access must complete baseline using `11_ADMIN_ONLY_DEPLOY_RUNBOOK.md` §1 before deploy approval.
+
+Historical (stale): `audit/production-maintenance-go-gate-20261103/` — not substituted for live census.
