@@ -7,6 +7,17 @@ export function fixedAmountDeferredNote(): string {
   return FIXED_AMOUNT_NOTE;
 }
 
+/** Align with backend `decimal_to_api_string` trimming for percent amounts. */
+export function normalizePercentAmountString(raw: string): string {
+  const trimmed = raw.trim().replace(/,/g, "");
+  const match = trimmed.match(/^(\d+)(?:\.(\d{1,2}))?$/);
+  if (!match) return trimmed;
+  const whole = match[1].replace(/^0+(?=\d)/, "") || "0";
+  const frac = (match[2] ?? "").replace(/0+$/, "");
+  if (!frac) return whole;
+  return `${whole}.${frac}`;
+}
+
 export type AmountValidationResult = { ok: true; normalized: string } | { ok: false; message: string };
 
 export function validatePercentAmount(
@@ -20,17 +31,27 @@ export function validatePercentAmount(
   if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) {
     return { ok: false, message: "درصد باید عدد مثبت با حداکثر دو رقم اعشار باشد." };
   }
-  const value = Number(trimmed);
-  if (!Number.isFinite(value) || value <= 0) {
+  const normalized = normalizePercentAmountString(trimmed);
+  const whole = BigInt(normalized.includes(".") ? normalized.split(".")[0] : normalized);
+  const fracPart = normalized.includes(".") ? normalized.split(".")[1] : "";
+  const hundredths = whole * BigInt(100) + BigInt((fracPart + "00").slice(0, 2) || "0");
+  if (hundredths <= BigInt(0)) {
     return { ok: false, message: "درصد باید بزرگ‌تر از صفر باشد." };
   }
-  if (value > 100) {
+  if (hundredths > BigInt(10000)) {
     return { ok: false, message: "افزایش درصدی نمی‌تواند بیش از ۱۰۰٪ باشد." };
   }
-  if (direction === "decrease" && value >= 100) {
+  if (direction === "decrease" && hundredths >= BigInt(10000)) {
     return { ok: false, message: "کاهش درصدی باید کمتر از ۱۰۰٪ باشد." };
   }
-  return { ok: true, normalized: trimmed };
+  return { ok: true, normalized };
+}
+
+export function isInteractionGenerationCurrent(
+  capturedGeneration: number,
+  currentGeneration: number,
+): boolean {
+  return capturedGeneration === currentGeneration;
 }
 
 export const conflictReasonFa: Record<string, string> = {
@@ -58,10 +79,13 @@ export function filterPreviewLines(
 
 function moneyToCents(value: string): bigint {
   const normalized = value.trim();
-  const [whole, frac = ""] = normalized.split(".");
+  const negative = normalized.startsWith("-");
+  const unsigned = negative ? normalized.slice(1) : normalized;
+  const [whole, frac = ""] = unsigned.split(".");
   const safeWhole = whole === "" ? "0" : whole;
   const fracPart = (frac + "00").slice(0, 2);
-  return BigInt(safeWhole) * BigInt(100) + BigInt(fracPart || "0");
+  const cents = BigInt(safeWhole) * BigInt(100) + BigInt(fracPart || "0");
+  return negative ? -cents : cents;
 }
 
 function centsToMoney(cents: bigint): string {
@@ -100,8 +124,17 @@ export function previewMatchesForm(
   return (
     preview.brand_id === Number(brandId) &&
     preview.direction === direction &&
-    preview.amount === amountNormalized
+    normalizePercentAmountString(preview.amount) === normalizePercentAmountString(amountNormalized)
   );
+}
+
+/** Neutralize spreadsheet formula injection while preserving cell content. */
+export function csvEscapeCell(value: string | number): string {
+  const text = String(value);
+  const needsFormulaGuard = /^[=+\-@\t\r]/.test(text);
+  const inner = text.replace(/"/g, '""');
+  const guarded = needsFormulaGuard ? `'${inner}` : inner;
+  return `"${guarded}"`;
 }
 
 export function buildPreviewCsv(
@@ -127,7 +160,7 @@ export function buildPreviewCsv(
       line.line_status,
       line.conflict_reason ?? "",
     ]
-      .map((cell) => `"${String(cell).replace(/"/g, '""')}"`)
+      .map((cell) => csvEscapeCell(cell))
       .join(","),
   );
   const metaRow = `# brand=${meta.brandName}; direction=${meta.direction}; percent=${meta.amount}`;

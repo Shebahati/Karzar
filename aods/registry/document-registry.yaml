@@ -2840,3 +2840,84 @@ documents:
     notes: >
       PR563 security test env isolation (KARZAR_DATA_PLANE) and Hero E2E
       strip locator fix; post-8bdc0e84 CI blockers.
+
+  - id: BBP-RELEASE-BASELINE-AUDIT-20261107
+    path: audit/brand-bulk-pricing-release-readiness-20261107/01_BASELINE_AUDIT.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    branch: fix/admin-brand-bulk-pricing-release-readiness-20261107
+    notes: Pre-change baseline for brand bulk pricing admin RC (PR586).
+
+  - id: BBP-RELEASE-IMPLEMENTATION-REPORT-20261107
+    path: audit/brand-bulk-pricing-release-readiness-20261107/02_IMPLEMENTATION_REPORT.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    branch: fix/admin-brand-bulk-pricing-release-readiness-20261107
+    notes: Technical change log for PR586 brand bulk pricing release readiness.
+
+  - id: BBP-RELEASE-BUSINESS-RULES-20261107
+    path: audit/brand-bulk-pricing-release-readiness-20261107/03_BUSINESS_RULES.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    branch: fix/admin-brand-bulk-pricing-release-readiness-20261107
+    notes: Documented product scope and percent-only business rules for BBP RC.
+
+  - id: BBP-RELEASE-TEST-MATRIX-20261107
+    path: audit/brand-bulk-pricing-release-readiness-20261107/04_TEST_MATRIX.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    branch: fix/admin-brand-bulk-pricing-release-readiness-20261107
+    notes: Verified test matrix for PR586 (backend, frontend, CI).
+
+  - id: BBP-RELEASE-PRODUCTION-READONLY-20261107
+    path: audit/brand-bulk-pricing-release-readiness-20261107/05_PRODUCTION_READONLY_AUDIT.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    branch: fix/admin-brand-bulk-pricing-release-readiness-20261107
+    notes: Production readonly attestation for BBP RC (no writes).
+
+  - id: BBP-RELEASE-PLAN-20261107
+    path: audit/brand-bulk-pricing-release-readiness-20261107/06_RELEASE_PLAN.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    branch: fix/admin-brand-bulk-pricing-release-readiness-20261107
+    notes: Admin-only deploy plan after Owner merge approval.
+
+  - id: BBP-RELEASE-ROLLBACK-PLAN-20261107
+    path: audit/brand-bulk-pricing-release-readiness-20261107/07_ROLLBACK_PLAN.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    branch: fix/admin-brand-bulk-pricing-release-readiness-20261107
+    notes: Rollback steps for admin image without DB migration.
+
+  - id: BBP-RELEASE-OWNER-CHECKLIST-20261107
+    path: audit/brand-bulk-pricing-release-readiness-20261107/08_OWNER_ACCEPTANCE_CHECKLIST.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    branch: fix/admin-brand-bulk-pricing-release-readiness-20261107
+    notes: Owner decisions required before production apply enablement.
+
+  - id: BBP-RELEASE-OWNER-HANDOFF-20261107
+    path: audit/brand-bulk-pricing-release-readiness-20261107/09_OWNER_HANDOFF.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    branch: fix/admin-brand-bulk-pricing-release-readiness-20261107
+    notes: PR586 handoff summary and SHA links (no reserved FINAL filename).

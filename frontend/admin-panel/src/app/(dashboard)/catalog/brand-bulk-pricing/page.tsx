@@ -22,6 +22,7 @@ import {
   conflictReasonFa,
   downloadTextFile,
   filterPreviewLines,
+  isInteractionGenerationCurrent,
   lineStatusFa,
   moneyDiff,
   previewMatchesForm,
@@ -55,7 +56,11 @@ export default function BrandBulkPricingPage() {
   const [stepUpOpen, setStepUpOpen] = useState(false);
   const [lineFilter, setLineFilter] = useState<PreviewFilter>("all");
   const [page, setPage] = useState(0);
-  const previewRequestRef = useRef(0);
+  const interactionGenerationRef = useRef(0);
+
+  const bumpInteractionGeneration = () => {
+    interactionGenerationRef.current += 1;
+  };
 
   const amountValidation = useMemo(
     () => validatePercentAmount(amount, direction),
@@ -85,19 +90,22 @@ export default function BrandBulkPricingPage() {
       if (!amountValidation.ok) {
         throw new Error(amountValidation.message);
       }
-      const requestId = ++previewRequestRef.current;
+      const capturedGeneration = interactionGenerationRef.current;
       const data = await brandBulkPricingService.preview({
         brand_id: Number(brandId),
         mode: MODE,
         direction,
         amount: amountValidation.normalized,
       });
-      if (requestId !== previewRequestRef.current) {
+      if (!isInteractionGenerationCurrent(capturedGeneration, interactionGenerationRef.current)) {
         throw new Error("__stale_request");
       }
-      return data;
+      return { data, capturedGeneration };
     },
-    onSuccess: (data) => {
+    onSuccess: ({ data, capturedGeneration }) => {
+      if (!isInteractionGenerationCurrent(capturedGeneration, interactionGenerationRef.current)) {
+        return;
+      }
       setPreview(data);
       setConfirmedOperationId(null);
       setLineFilter("all");
@@ -115,22 +123,31 @@ export default function BrandBulkPricingPage() {
   });
 
   const confirmMutation = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       if (!preview || !previewIsFresh) throw new Error("پیش‌نمایش منقضی شده — دوباره پیش‌نمایش بگیرید.");
-      return brandBulkPricingService.confirm({
+      const capturedGeneration = interactionGenerationRef.current;
+      const op = await brandBulkPricingService.confirm({
         brand_id: preview.brand_id,
         mode: preview.mode,
         direction: preview.direction,
         amount: preview.amount,
         manifest_sha256: preview.manifest_sha256,
       });
+      if (!isInteractionGenerationCurrent(capturedGeneration, interactionGenerationRef.current)) {
+        throw new Error("__stale_request");
+      }
+      return { op, capturedGeneration };
     },
-    onSuccess: (op) => {
+    onSuccess: ({ op, capturedGeneration }) => {
+      if (!isInteractionGenerationCurrent(capturedGeneration, interactionGenerationRef.current)) {
+        return;
+      }
       setConfirmedOperationId(op.id);
       toast.success("عملیات تأیید شد — برای اعمال نهایی گام تأیید امنیتی لازم است");
       void queryClient.invalidateQueries({ queryKey: ["brand-bulk-pricing"] });
     },
     onError: (error) => {
+      if (error instanceof Error && error.message === "__stale_request") return;
       toast.error(apiErrorMessage(error, "خطا در تأیید عملیات"));
     },
   });
@@ -182,18 +199,21 @@ export default function BrandBulkPricingPage() {
   }, [preview]);
 
   const handleBrandChange = (value: string) => {
+    bumpInteractionGeneration();
     setBrandId(value);
     setPreview(null);
     setConfirmedOperationId(null);
   };
 
   const handleDirectionChange = (value: BrandBulkAdjustmentDirection) => {
+    bumpInteractionGeneration();
     setDirection(value);
     setPreview(null);
     setConfirmedOperationId(null);
   };
 
   const handleAmountChange = (value: string) => {
+    bumpInteractionGeneration();
     setAmount(value);
     setPreview(null);
     setConfirmedOperationId(null);
@@ -331,6 +351,9 @@ export default function BrandBulkPricingPage() {
             </CardHeader>
             {financialSummary && financialSummary.count > 0 ? (
               <CardContent className="grid gap-2 border-t pt-4 text-sm md:grid-cols-4">
+                <p className="text-muted-foreground md:col-span-4 text-xs">
+                  جمع‌ها فقط بر اساس قیمت پایه محصولات آماده اعمال هستند — نه فروش، ارزش موجودی یا درآمد.
+                </p>
                 <div>
                   <span className="text-muted-foreground">جمع قیمت پایه فعلی (قابل اعمال)</span>
                   <p className="font-medium">{formatToman(financialSummary.oldSum)}</p>
