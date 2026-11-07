@@ -22,8 +22,8 @@
 
 Use **`deploy/staging/scripts/deploy-admin-only.sh`**:
 
-- `MODE=validate-only` — preflight + image SHA label check + isolation baseline.
-- `MODE=deploy` — recreates **`karzar_admin` only**; asserts `karzar_shop`, `lathe_api`, `lathe_postgres`, `lathe_redis` container IDs unchanged.
+- `MODE=validate-only` — preflight + image SHA label check + isolation census (**ID + restart_count**); no container mutations; ephemeral audit dir unless `KARZAR_ADMIN_VALIDATE_STATE_DIR` set.
+- `MODE=deploy` — recreates **`karzar_admin` only**; verifies rollback image before removal; auto-rollback on failure; asserts unrelated containers' **IDs and restart_count** unchanged.
 
 Required env (deploy): `GITHUB_SHA`, `KARZAR_ADMIN_IMAGE`, `ADMIN_SESSION_SECRET` (from existing host secret store — never log).
 

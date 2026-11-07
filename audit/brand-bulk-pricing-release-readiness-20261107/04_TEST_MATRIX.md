@@ -11,5 +11,6 @@
 | CI | Backend `42383515158` @ `b7f5001a` | **SUCCESS** | lint, aods, test |
 | CI | Frontend `42383515173` @ `b7f5001a` | **SUCCESS** | all frontend jobs |
 | PROD-PG | Tests against `karzar_staging` | **NOT RUN** | Forbidden |
+| OPS-ADMIN | `test-deploy-admin-only.sh` + `test_deploy_admin_only_safety.py` | **PASS (local)** | Mock docker: success, rollback, readiness, mismatch, validate-only, isolation census |
 
 **Historical failure:** run `42379857975` (registry/naming) — remediated before `b7f5001a`.

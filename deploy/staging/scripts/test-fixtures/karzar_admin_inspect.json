@@ -1,0 +1,38 @@
+[
+  {
+    "Id": "admincontainer00000000000000000000000000000000000000000000000001",
+    "Image": "sha256:adminprev0000000000000000000000000000000000000000000000000001",
+    "State": {
+      "Status": "running",
+      "StartedAt": "2026-11-07T10:00:00.000000000Z",
+      "RestartCount": 0
+    },
+    "HostConfig": {
+      "PortBindings": {
+        "3001/tcp": [
+          {
+            "HostIp": "127.0.0.1",
+            "HostPort": "3001"
+          }
+        ]
+      },
+      "RestartPolicy": {
+        "Name": "unless-stopped",
+        "MaximumRetryCount": 0
+      },
+      "Binds": [],
+      "NetworkMode": "bridge"
+    },
+    "Config": {
+      "Image": "karzar-admin:sha-old",
+      "Env": [
+        "PORT=3001",
+        "ADMIN_SESSION_SECRET=must-not-appear-in-spec",
+        "NODE_ENV=production"
+      ],
+      "Labels": {
+        "org.opencontainers.image.revision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    }
+  }
+]

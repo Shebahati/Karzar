@@ -3,20 +3,22 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=frontend-image-lib.sh
-source "${SCRIPT_DIR}/frontend-image-lib.sh"
+# shellcheck source=admin-only-deploy-lib.sh
+source "${SCRIPT_DIR}/admin-only-deploy-lib.sh"
 
-KARZAR_ADMIN_CONTAINER="${KARZAR_ADMIN_CONTAINER:-karzar_admin}"
-KARZAR_ADMIN_PUBLISH="${KARZAR_ADMIN_PUBLISH:-127.0.0.1:3001:3001}"
-KARZAR_FORBIDDEN_TOUCH=(karzar_shop lathe_api lathe_postgres lathe_redis)
+GITHUB_SHA="${GITHUB_SHA:-}"
+KARZAR_ADMIN_IMAGE="${KARZAR_ADMIN_IMAGE:-}"
+MODE="${MODE:-validate-only}"
+ADMIN_BASE="${ADMIN_BASE:-http://127.0.0.1:3001}"
 
 usage() {
   echo "Usage: MODE=validate-only|deploy GITHUB_SHA=<sha> KARZAR_ADMIN_IMAGE=<image> bash $0" >&2
 }
 
-: "${GITHUB_SHA:?GITHUB_SHA is required}"
-: "${KARZAR_ADMIN_IMAGE:?KARZAR_ADMIN_IMAGE is required}"
-MODE="${MODE:-validate-only}"
+if [[ -z "$GITHUB_SHA" || -z "$KARZAR_ADMIN_IMAGE" ]]; then
+  usage
+  exit 1
+fi
 
 if [[ "$MODE" != "validate-only" && "$MODE" != "deploy" ]]; then
   usage
@@ -33,75 +35,139 @@ karzar_verify_image_revision "$KARZAR_ADMIN_IMAGE" "$GITHUB_SHA" || {
   exit 1
 }
 
-STATE_DIR="${KARZAR_ADMIN_DEPLOY_STATE_DIR:-/opt/karzar/state/admin-only-${GITHUB_SHA}}"
-mkdir -p "$STATE_DIR"
+VALIDATE_EPHEMERAL=0
+if [[ "$MODE" == "validate-only" ]]; then
+  STATE_DIR="${KARZAR_ADMIN_VALIDATE_STATE_DIR:-$(karzar_admin_ephemeral_validate_dir)}"
+  VALIDATE_EPHEMERAL=1
+  echo "DIAG validate-only ephemeral state dir=${STATE_DIR} (chmod 0700; removed on exit unless KARZAR_ADMIN_VALIDATE_STATE_DIR set)"
+else
+  STATE_DIR="${KARZAR_ADMIN_DEPLOY_STATE_DIR:-/opt/karzar/state/admin-only-${GITHUB_SHA}}"
+fi
+karzar_admin_secure_state_dir "$STATE_DIR"
 
-capture_baseline() {
-  local out="$1"
-  : >"$out"
-  local name id
-  for name in "${KARZAR_FORBIDDEN_TOUCH[@]}" "$KARZAR_ADMIN_CONTAINER"; do
-    id="$(docker inspect "$name" --format '{{.Id}}' 2>/dev/null || echo missing)"
-    printf '%s=%s\n' "$name" "$id" >>"$out"
-  done
-}
-
-assert_isolation() {
-  local baseline="$1"
-  [[ -f "$baseline" ]] || return 1
-  local line name expected actual
-  while IFS= read -r line || [[ -n "$line" ]]; do
-    [[ -z "$line" ]] && continue
-    name="${line%%=*}"
-    expected="${line#*=}"
-    for forbidden in "${KARZAR_FORBIDDEN_TOUCH[@]}"; do
-      if [[ "$name" == "$forbidden" && "$expected" != "missing" ]]; then
-        actual="$(docker inspect "$name" --format '{{.Id}}' 2>/dev/null || echo missing)"
-        if [[ "$actual" != "$expected" ]]; then
-          echo "VERIFY=FAIL isolation breach: ${name} changed" >&2
-          return 1
-        fi
-      fi
-    done
-  done <"$baseline"
-}
-
-BASELINE="${STATE_DIR}/containers.before"
-capture_baseline "$BASELINE"
-
-if docker inspect "$KARZAR_ADMIN_CONTAINER" >/dev/null 2>&1; then
-  docker inspect "$KARZAR_ADMIN_CONTAINER" >"${STATE_DIR}/admin-run-spec.before.json"
-  docker image inspect "$(docker inspect "$KARZAR_ADMIN_CONTAINER" --format '{{.Config.Image}}')" \
-    >"${STATE_DIR}/admin-image.before.json" 2>/dev/null || true
+if [[ "$VALIDATE_EPHEMERAL" -eq 1 && -z "${KARZAR_ADMIN_VALIDATE_STATE_DIR:-}" ]]; then
+  trap 'rm -rf "$STATE_DIR"' EXIT
 fi
 
+CENSUS_BEFORE="${STATE_DIR}/containers.census.before"
+karzar_admin_capture_container_census "$CENSUS_BEFORE"
+
+HAS_PREVIOUS=0
+PREVIOUS_ADMIN_IMAGE="none"
+PREVIOUS_ADMIN_IMAGE_ID="none"
+
+if docker inspect "$KARZAR_ADMIN_CONTAINER" >/dev/null 2>&1; then
+  HAS_PREVIOUS=1
+  karzar_admin_capture_run_spec "$KARZAR_ADMIN_CONTAINER" "$STATE_DIR"
+  karzar_admin_verify_rollback_prerequisites "$STATE_DIR" || {
+    echo "VERIFY=FAIL rollback image not recoverable before deploy" >&2
+    exit 1
+  }
+  karzar_admin_validate_deploy_spec "${STATE_DIR}/run-spec.json" || {
+    echo "VERIFY=FAIL existing admin runtime unsupported" >&2
+    exit 1
+  }
+  PREVIOUS_ADMIN_IMAGE="$(python3 -c "import json;print(json.load(open('${STATE_DIR}/run-spec.json'))['image_ref'])")"
+  PREVIOUS_ADMIN_IMAGE_ID="$(python3 -c "import json;print(json.load(open('${STATE_DIR}/run-spec.json'))['image_id'])")"
+fi
+
+cat >"${STATE_DIR}/rollback.env.tmp.$$" <<EOF
+HAS_PREVIOUS=${HAS_PREVIOUS}
+PREVIOUS_ADMIN_IMAGE=${PREVIOUS_ADMIN_IMAGE}
+PREVIOUS_ADMIN_IMAGE_ID=${PREVIOUS_ADMIN_IMAGE_ID}
+REQUESTED_ADMIN_IMAGE=${KARZAR_ADMIN_IMAGE}
+REQUESTED_SHA=${GITHUB_SHA}
+EOF
+chmod 0600 "${STATE_DIR}/rollback.env.tmp.$$"
+mv -f "${STATE_DIR}/rollback.env.tmp.$$" "${STATE_DIR}/rollback.env"
+
 echo "VERIFY=OK preflight admin-only image=${KARZAR_ADMIN_IMAGE} sha=${GITHUB_SHA} mode=${MODE}"
+echo "DIAG previous_admin_image=${PREVIOUS_ADMIN_IMAGE}"
+echo "DIAG previous_admin_image_id=${PREVIOUS_ADMIN_IMAGE_ID}"
 
 if [[ "$MODE" == "validate-only" ]]; then
-  assert_isolation "$BASELINE"
-  echo "VERIFY=OK validate-only complete"
+  karzar_admin_assert_unrelated_unchanged "$CENSUS_BEFORE"
+  echo "VERIFY=OK validate-only complete (no containers mutated; census audit at ${CENSUS_BEFORE})"
   exit 0
 fi
 
 : "${ADMIN_SESSION_SECRET:?ADMIN_SESSION_SECRET is required for deploy mode}"
 
-if ! docker rm -f "$KARZAR_ADMIN_CONTAINER" 2>/dev/null; then true; fi
-if ! docker run -d --name "$KARZAR_ADMIN_CONTAINER" --restart unless-stopped \
-  -p "$KARZAR_ADMIN_PUBLISH" \
-  -e PORT=3001 \
-  -e "ADMIN_SESSION_SECRET=$ADMIN_SESSION_SECRET" \
-  "$KARZAR_ADMIN_IMAGE"; then
-  echo "VERIFY=FAIL failed to start ${KARZAR_ADMIN_CONTAINER}" >&2
-  exit 1
+if [[ "${HAS_PREVIOUS}" != "1" ]]; then
+  echo "DEPLOY_BLOCKED no existing ${KARZAR_ADMIN_CONTAINER} for safe replacement" >&2
+  exit 5
 fi
 
-export WAIT_DOCKER_CONTAINER="$KARZAR_ADMIN_CONTAINER"
-export ADMIN_BASE="${ADMIN_BASE:-http://127.0.0.1:3001}"
-if ! bash "$SCRIPT_DIR/wait-staging-http.sh"; then
-  echo "VERIFY=FAIL admin HTTP readiness" >&2
-  exit 1
+rollback_admin() {
+  local reason="$1"
+  echo "ROLLBACK_BEGIN reason=${reason}" >&2
+  # shellcheck disable=SC1091
+  source "${STATE_DIR}/rollback.env"
+  if [[ "${HAS_PREVIOUS:-0}" != "1" ]]; then
+    echo "ROLLBACK_FAILED no previous container spec" >&2
+    return 2
+  fi
+  if ! karzar_admin_verify_rollback_prerequisites "$STATE_DIR"; then
+    echo "ROLLBACK_FAILED rollback prerequisites missing" >&2
+    return 2
+  fi
+  if ! karzar_admin_restore_run_spec "$STATE_DIR"; then
+    echo "ROLLBACK_FAILED restore failed" >&2
+    return 2
+  fi
+  if ! karzar_admin_wait_http_readiness "$ADMIN_BASE"; then
+    echo "ROLLBACK_FAILED restored admin not ready" >&2
+    return 2
+  fi
+  echo "ROLLBACK_OK image_id=${PREVIOUS_ADMIN_IMAGE_ID}"
+  return 0
+}
+
+DEPLOY_FAILED=0
+on_deploy_err() {
+  DEPLOY_FAILED=1
+  echo "DEPLOY_FAILED during admin switch" >&2
+  if rollback_admin "deploy_error"; then
+    echo "DEPLOY_RECOVERED_AFTER_ROLLBACK"
+    exit 3
+  fi
+  echo "MANUAL_RECOVERY_REQUIRED"
+  exit 4
+}
+trap on_deploy_err ERR
+
+if ! karzar_admin_switch_from_spec "$STATE_DIR" "$KARZAR_ADMIN_IMAGE"; then
+  echo "DEPLOY_FAILED switch_from_spec" >&2
+  trap - ERR
+  if rollback_admin "start_failed"; then
+    echo "DEPLOY_RECOVERED_AFTER_ROLLBACK"
+    exit 3
+  fi
+  echo "MANUAL_RECOVERY_REQUIRED"
+  exit 4
 fi
 
-assert_isolation "$BASELINE"
-capture_baseline "${STATE_DIR}/containers.after"
+if ! karzar_admin_wait_http_readiness "$ADMIN_BASE"; then
+  trap - ERR
+  if rollback_admin "readiness_failed"; then
+    echo "DEPLOY_RECOVERED_AFTER_ROLLBACK"
+    exit 3
+  fi
+  echo "MANUAL_RECOVERY_REQUIRED"
+  exit 4
+fi
+
+trap - ERR
+
+karzar_admin_assert_unrelated_unchanged "$CENSUS_BEFORE" || {
+  echo "DEPLOY_FAILED isolation check after deploy" >&2
+  if rollback_admin "isolation_breach"; then
+    echo "DEPLOY_RECOVERED_AFTER_ROLLBACK"
+    exit 3
+  fi
+  echo "MANUAL_RECOVERY_REQUIRED"
+  exit 4
+}
+
+karzar_admin_capture_container_census "${STATE_DIR}/containers.census.after"
 echo "VERIFY=OK admin-only deploy complete"
