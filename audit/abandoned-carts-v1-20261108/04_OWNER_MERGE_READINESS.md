@@ -4,7 +4,7 @@
 |-------|--------|
 | PR | https://github.com/Shebahati/Karzar/pull/587 |
 | Branch | `fix/abandoned-carts-v1` |
-| Attested HEAD | *(set at push — see CI comment)* |
+| Attested HEAD | `43193b7c308cfd6e8f420dac5832e2880f3606a9` |
 | Base | `64d748733cbdf3f5fedd6b370015bf791bf8ebf9` |
 | Draft | yes until Owner undrafts |
 
