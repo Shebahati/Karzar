@@ -7,7 +7,6 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from app.core.config import settings
-from app.core.security import create_access_token
 from app.crud import platform as crud_platform
 from decimal import Decimal
 
