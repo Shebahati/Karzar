@@ -1,13 +1,13 @@
 # 10 — PR #586 merge readiness
 
-**Status:** Pending re-attest after deploy-safety commit (do **not** merge until CI green on new HEAD)  
+**Status:** `PR586_READY_FOR_OWNER_MERGE_APPROVAL`  
 **Date:** 2026-11-07
 
 | Field | Value |
 |-------|--------|
 | PR | https://github.com/Shebahati/Karzar/pull/586 |
 | Branch | `fix/admin-brand-bulk-pricing-release-readiness-20261107` |
-| Prior green HEAD | `64f0b097f30793a60e1470258a9d66debf328814` |
+| HEAD | `0b45925bf9bc9af85cb28b57a0a694c8d775d19f` |
 | Base | `main` |
 | Draft | yes (undraft at merge time) |
 
@@ -31,9 +31,20 @@ bash deploy/staging/scripts/test-deploy-admin-only.sh
 python3 -m pytest tests/test_deploy_admin_only_safety.py -q
 ```
 
-## Required checks
+## Required checks @ HEAD (GitHub attested)
 
-Re-run full GitHub Actions suite on **new HEAD** after deploy-safety push; prior green run was Backend `42383515158` @ `64f0b097`.
+| Check | Result |
+|-------|--------|
+| lint | SUCCESS |
+| aods | SUCCESS |
+| test | SUCCESS |
+| admin-panel | SUCCESS |
+| admin-panel-e2e | SUCCESS |
+| storefront / storefront-e2e | SUCCESS |
+| workflow-lint, Collaborator Scope Gate, Classify | SUCCESS |
+
+**Backend CI run:** https://github.com/Shebahati/Karzar/actions/runs/42387959198  
+**Frontend CI run:** https://github.com/Shebahati/Karzar/actions/runs/42387959203  
 
 ## Owner merge token
 
