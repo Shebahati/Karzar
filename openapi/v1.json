@@ -14017,6 +14017,60 @@
               }
             ],
             "title": "Product Sku"
+          },
+          "manufacturer_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manufacturer Code"
+          },
+          "unit_price_estimate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Price Estimate"
+          },
+          "line_total_estimate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Total Estimate"
+          },
+          "is_available": {
+            "type": "boolean",
+            "title": "Is Available",
+            "default": false
+          },
+          "is_missing_product": {
+            "type": "boolean",
+            "title": "Is Missing Product",
+            "default": false
+          },
+          "thumbnail_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail Url"
           }
         },
         "type": "object",
@@ -14063,6 +14117,10 @@
             ],
             "title": "User Id"
           },
+          "is_guest": {
+            "type": "boolean",
+            "title": "Is Guest"
+          },
           "customer_name": {
             "type": "string",
             "title": "Customer Name"
@@ -14078,6 +14136,10 @@
             ],
             "title": "Customer Phone"
           },
+          "product_line_count": {
+            "type": "integer",
+            "title": "Product Line Count"
+          },
           "item_count": {
             "type": "integer",
             "title": "Item Count"
@@ -14085,6 +14147,16 @@
           "cart_value": {
             "type": "string",
             "title": "Cart Value"
+          },
+          "cart_value_is_estimate": {
+            "type": "boolean",
+            "title": "Cart Value Is Estimate",
+            "default": true
+          },
+          "cart_value_is_complete": {
+            "type": "boolean",
+            "title": "Cart Value Is Complete",
+            "default": true
           },
           "last_activity_at": {
             "type": "string",
@@ -14103,8 +14175,10 @@
         "required": [
           "cart_id",
           "user_id",
+          "is_guest",
           "customer_name",
           "customer_phone",
+          "product_line_count",
           "item_count",
           "cart_value",
           "last_activity_at"

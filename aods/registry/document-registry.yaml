@@ -2948,3 +2948,39 @@ documents:
     owner_role: R-DOC-ARCH
     branch: fix/admin-brand-bulk-pricing-release-readiness-20261107
     notes: Post-deploy Owner decision for BRAND_BULK_PRICE_APPLY_ENABLED; not in scope of UI deploy.
+
+  - id: ABANDONED-CARTS-V1-BASELINE-20261108
+    path: audit/abandoned-carts-v1-20261108/01_PRODUCTION_BASELINE_AUDIT.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    branch: fix/abandoned-carts-v1
+    notes: Production readonly aggregates for abandoned carts correction.
+
+  - id: ABANDONED-CARTS-V1-ROOT-CAUSE-20261108
+    path: audit/abandoned-carts-v1-20261108/02_ROOT_CAUSE_AND_FIXES.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    branch: fix/abandoned-carts-v1
+    notes: Bug A–E fixes and admin UI scope for abandoned carts V1.
+
+  - id: ABANDONED-CARTS-V1-RELEASE-20261108
+    path: audit/abandoned-carts-v1-20261108/03_RELEASE_AND_ROLLBACK.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    branch: fix/abandoned-carts-v1
+    notes: Release/rollback (no production deploy in this task).
+
+  - id: ABANDONED-CARTS-V1-MERGE-READINESS-20261108
+    path: audit/abandoned-carts-v1-20261108/04_OWNER_MERGE_READINESS.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    branch: fix/abandoned-carts-v1
+    notes: PR587 merge gate; HEAD attested with CI.

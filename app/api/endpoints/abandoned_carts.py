@@ -21,15 +21,25 @@ class AbandonedCartItemResponse(BaseModel):
     quantity: int
     product_name: str | None = None
     product_sku: str | None = None
+    manufacturer_code: str | None = None
+    unit_price_estimate: str | None = None
+    line_total_estimate: str | None = None
+    is_available: bool = False
+    is_missing_product: bool = False
+    thumbnail_url: str | None = None
 
 
 class AbandonedCartSummary(BaseModel):
     cart_id: int
     user_id: int | None
+    is_guest: bool
     customer_name: str
     customer_phone: str | None
+    product_line_count: int
     item_count: int
     cart_value: str
+    cart_value_is_estimate: bool = True
+    cart_value_is_complete: bool = True
     last_activity_at: datetime
     items: list[AbandonedCartItemResponse] = Field(default_factory=list)
 
@@ -37,6 +47,12 @@ class AbandonedCartSummary(BaseModel):
 class AbandonedCartListResponse(BaseModel):
     data: list[AbandonedCartSummary]
     meta: PaginationMeta
+
+
+def _money(value) -> str | None:
+    if value is None:
+        return None
+    return decimal_to_api_string(value)
 
 
 @router.get("", response_model=AbandonedCartListResponse, summary="List abandoned carts (admin)")
@@ -60,12 +76,30 @@ async def list_abandoned_carts_endpoint(
             AbandonedCartSummary(
                 cart_id=row["cart_id"],
                 user_id=row["user_id"],
+                is_guest=row["is_guest"],
                 customer_name=row["customer_name"],
                 customer_phone=row["customer_phone"],
+                product_line_count=row["product_line_count"],
                 item_count=row["item_count"],
                 cart_value=decimal_to_api_string(row["cart_value"]) or "0",
+                cart_value_is_estimate=row["cart_value_is_estimate"],
+                cart_value_is_complete=row["cart_value_is_complete"],
                 last_activity_at=row["last_activity_at"],
-                items=[AbandonedCartItemResponse(**item) for item in row["items"]],
+                items=[
+                    AbandonedCartItemResponse(
+                        product_id=item["product_id"],
+                        quantity=item["quantity"],
+                        product_name=item["product_name"],
+                        product_sku=item["product_sku"],
+                        manufacturer_code=item["manufacturer_code"],
+                        unit_price_estimate=_money(item.get("unit_price_estimate")),
+                        line_total_estimate=_money(item.get("line_total_estimate")),
+                        is_available=item["is_available"],
+                        is_missing_product=item["is_missing_product"],
+                        thumbnail_url=item.get("thumbnail_url"),
+                    )
+                    for item in row["items"]
+                ],
             )
             for row in rows
         ],
