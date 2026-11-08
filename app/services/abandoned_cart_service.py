@@ -12,6 +12,7 @@ from sqlalchemy.orm import selectinload
 from app.db.models.platform import Cart, CartItem, CartLane
 from app.db.models.product import Product
 from app.db.models.user import User
+from app.utils.public_catalog import get_first_valid_public_image_url
 
 GUEST_DISPLAY_NAME = "مهمان ناشناس"
 
@@ -45,6 +46,7 @@ def _item_row(
         and product.base_price is not None
         and not is_missing
         and product.is_active
+        and product.is_available
     )
     unit = Decimal(str(product.base_price)) if has_price else None
     line_total = (unit * item.quantity) if unit is not None else None
@@ -61,7 +63,7 @@ def _item_row(
         "line_total_estimate": line_total,
         "is_available": bool(has_price),
         "is_missing_product": is_missing,
-        "thumbnail_url": product.image_url if product and product.image_url else None,
+        "thumbnail_url": get_first_valid_public_image_url(product) if product else None,
     }
 
 
@@ -113,7 +115,11 @@ async def list_abandoned_carts(
     }
     products_by_id: dict[int, Product] = {}
     if product_ids:
-        product_rows = await db.execute(select(Product).where(Product.id.in_(product_ids)))
+        product_rows = await db.execute(
+            select(Product)
+            .where(Product.id.in_(product_ids))
+            .options(selectinload(Product.images))
+        )
         products_by_id = {product.id: product for product in product_rows.scalars().all()}
 
     rows: list[dict] = []

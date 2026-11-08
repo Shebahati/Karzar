@@ -4,12 +4,11 @@ from __future__ import annotations
 
 import asyncio
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 
 import pytest
 from app.core.config import settings
 from app.crud import platform as crud_platform
-from decimal import Decimal
-
 from app.db.models.commerce import Order, OrderMode, OrderStatus, PaymentStatus
 from app.db.models.platform import Cart, CartLane
 from app.db.models.product import Product
