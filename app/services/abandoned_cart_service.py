@@ -5,14 +5,75 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.db.models.commerce import Order, OrderMode, PaymentStatus
 from app.db.models.platform import Cart, CartItem, CartLane
 from app.db.models.product import Product
 from app.db.models.user import User
+
+GUEST_DISPLAY_NAME = "مهمان ناشناس"
+
+
+def _non_empty_purchase_cart_filters(*, cutoff: datetime) -> list:
+    has_line = exists(
+        select(1).where(
+            CartItem.cart_id == Cart.id,
+            CartItem.quantity > 0,
+        )
+    )
+    owner_present = or_(
+        Cart.user_id.isnot(None),
+        Cart.guest_token.isnot(None),
+    )
+    return [
+        Cart.lane == CartLane.PURCHASE,
+        Cart.updated_at <= cutoff,
+        has_line,
+        owner_present,
+    ]
+
+
+def _item_row(
+    item: CartItem,
+    product: Product | None,
+) -> dict:
+    is_missing = product is None or product.deleted_at is not None
+    has_price = (
+        product is not None
+        and product.base_price is not None
+        and not is_missing
+        and product.is_active
+    )
+    unit = Decimal(str(product.base_price)) if has_price else None
+    line_total = (unit * item.quantity) if unit is not None else None
+    sku = None
+    if product is not None:
+        sku = product.manufacturer_code or product.sku
+    return {
+        "product_id": item.product_id,
+        "quantity": item.quantity,
+        "product_name": product.name if product else None,
+        "product_sku": sku,
+        "manufacturer_code": product.manufacturer_code if product else None,
+        "unit_price_estimate": unit,
+        "line_total_estimate": line_total,
+        "is_available": bool(has_price),
+        "is_missing_product": is_missing,
+        "thumbnail_url": product.image_url if product and product.image_url else None,
+    }
+
+
+def _estimate_cart_value(item_rows: list[dict]) -> Decimal:
+    total = Decimal("0")
+    for row in item_rows:
+        if row["quantity"] <= 0:
+            continue
+        line = row.get("line_total_estimate")
+        if line is not None:
+            total += line
+    return total
 
 
 async def list_abandoned_carts(
@@ -22,49 +83,22 @@ async def list_abandoned_carts(
     limit: int = 50,
     inactive_hours: int = 24,
 ) -> tuple[list[dict], int]:
-    """Authenticated, non-empty carts inactive ≥ inactive_hours without a paid purchase order."""
+    """Non-empty purchase carts inactive ≥ inactive_hours (users + guests; no lifetime paid-order exclusion)."""
     cutoff = datetime.now(UTC) - timedelta(hours=inactive_hours)
+    filters = _non_empty_purchase_cart_filters(cutoff=cutoff)
 
-    converted_subq = (
-        select(Order.user_id)
-        .where(
-            Order.deleted_at.is_(None),
-            Order.mode == OrderMode.PURCHASE,
-            Order.payment_status == PaymentStatus.PAID.value,
-            Order.user_id.isnot(None),
-        )
-        .distinct()
-    )
-
-    base_filters = [
-        Cart.user_id.isnot(None),
-        Cart.lane == CartLane.PURCHASE,
-        Cart.updated_at <= cutoff,
-        Cart.user_id.notin_(converted_subq),
-    ]
-
-    count_stmt = (
-        select(func.count(func.distinct(Cart.id)))
-        .select_from(Cart)
-        .join(CartItem, CartItem.cart_id == Cart.id)
-        .where(*base_filters)
-    )
+    count_stmt = select(func.count()).select_from(Cart).where(*filters)
     total = int((await db.execute(count_stmt)).scalar_one() or 0)
 
     stmt = (
         select(Cart)
-        .join(CartItem, CartItem.cart_id == Cart.id)
-        .where(*base_filters)
-        .options(
-            selectinload(Cart.items).selectinload(CartItem.cart),
-            selectinload(Cart.items),
-        )
-        .order_by(Cart.updated_at.asc())
+        .where(*filters)
+        .options(selectinload(Cart.items))
+        .order_by(Cart.updated_at.desc(), Cart.id.desc())
         .offset(skip)
         .limit(limit)
-        .distinct()
     )
-    carts = list((await db.execute(stmt)).scalars().unique().all())
+    carts = list((await db.execute(stmt)).scalars().all())
     if not carts:
         return [], total
 
@@ -74,7 +108,9 @@ async def list_abandoned_carts(
         user_rows = await db.execute(select(User).where(User.id.in_(user_ids)))
         users_by_id = {user.id: user for user in user_rows.scalars().all()}
 
-    product_ids = {item.product_id for cart in carts for item in cart.items}
+    product_ids = {
+        item.product_id for cart in carts for item in cart.items if item.quantity > 0
+    }
     products_by_id: dict[int, Product] = {}
     if product_ids:
         product_rows = await db.execute(select(Product).where(Product.id.in_(product_ids)))
@@ -82,37 +118,37 @@ async def list_abandoned_carts(
 
     rows: list[dict] = []
     for cart in carts:
-        user = users_by_id.get(cart.user_id) if cart.user_id else None
-        item_count = sum(item.quantity for item in cart.items)
-        if item_count <= 0:
+        line_items = [item for item in cart.items if item.quantity > 0]
+        if not line_items:
             continue
-        cart_value = Decimal("0")
-        for item in cart.items:
-            product = products_by_id.get(item.product_id)
-            if product and product.base_price is not None:
-                cart_value += Decimal(str(product.base_price)) * item.quantity
+        is_guest = cart.user_id is None
+        user = users_by_id.get(cart.user_id) if cart.user_id else None
+        item_payloads = [
+            _item_row(item, products_by_id.get(item.product_id)) for item in line_items
+        ]
+        product_line_count = len(item_payloads)
+        item_count = sum(item.quantity for item in line_items)
+        cart_value = _estimate_cart_value(item_payloads)
+        if is_guest:
+            customer_name = GUEST_DISPLAY_NAME
+            customer_phone = None
+        else:
+            customer_name = (user.full_name if user and user.full_name else None) or "—"
+            customer_phone = user.phone_number if user else None
+
         rows.append(
             {
                 "cart_id": cart.id,
                 "user_id": cart.user_id,
-                "customer_name": (user.full_name if user else None) or "—",
-                "customer_phone": user.phone_number if user else None,
+                "is_guest": is_guest,
+                "customer_name": customer_name,
+                "customer_phone": customer_phone,
+                "product_line_count": product_line_count,
                 "item_count": item_count,
                 "cart_value": cart_value,
+                "cart_value_is_estimate": True,
                 "last_activity_at": cart.updated_at,
-                "items": [
-                    {
-                        "product_id": item.product_id,
-                        "quantity": item.quantity,
-                        "product_name": products_by_id.get(item.product_id).name
-                        if products_by_id.get(item.product_id)
-                        else None,
-                        "product_sku": products_by_id.get(item.product_id).sku
-                        if products_by_id.get(item.product_id)
-                        else None,
-                    }
-                    for item in cart.items
-                ],
+                "items": item_payloads,
             }
         )
     return rows, total

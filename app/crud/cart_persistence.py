@@ -1,10 +1,17 @@
 """CRUD for cart persistence."""
 
+from datetime import UTC, datetime
+
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.db.models.platform import Cart, CartItem, CartLane
+
+
+def touch_cart_activity(cart: Cart) -> None:
+    """Mark cart activity for abandonment timing (mutations only; not on reads)."""
+    cart.updated_at = datetime.now(UTC)
 
 
 async def get_or_create_cart(
@@ -61,10 +68,12 @@ async def upsert_cart_item(
     if existing is not None:
         if quantity <= 0:
             await db.delete(existing)
+            touch_cart_activity(cart)
             await db.flush()
             cart.items = [item for item in cart.items if item.id != existing.id]
             return existing
         existing.quantity = quantity
+        touch_cart_activity(cart)
         await db.flush()
         return existing
 
@@ -73,6 +82,7 @@ async def upsert_cart_item(
 
     item = CartItem(cart_id=cart.id, product_id=product_id, quantity=quantity)
     db.add(item)
+    touch_cart_activity(cart)
     await db.flush()
     cart.items.append(item)
     return item
@@ -83,6 +93,7 @@ async def remove_cart_item(db: AsyncSession, cart: Cart, product_id: int) -> boo
     if item is None:
         return False
     await db.delete(item)
+    touch_cart_activity(cart)
     await db.flush()
     cart.items = [row for row in cart.items if row.product_id != product_id]
     return True
@@ -92,6 +103,7 @@ async def clear_cart_items(db: AsyncSession, cart: Cart) -> None:
     if not cart.items:
         return
     await db.execute(delete(CartItem).where(CartItem.cart_id == cart.id))
+    touch_cart_activity(cart)
     await db.flush()
     cart.items = []
 
@@ -116,6 +128,7 @@ async def merge_guest_cart_into_user(
         )
         if user_item is not None:
             user_item.quantity += guest_item.quantity
+            touch_cart_activity(user_cart)
         else:
             await upsert_cart_item(
                 db,
@@ -124,6 +137,7 @@ async def merge_guest_cart_into_user(
                 quantity=guest_item.quantity,
             )
 
+    touch_cart_activity(user_cart)
     await clear_cart_items(db, guest_cart)
     await db.delete(guest_cart)
     await db.flush()
