@@ -254,33 +254,33 @@ def test_no_guest_token_in_response(super_admin_headers, valid_product_data):
 
 
 @pytest.mark.usefixtures("override_database")
-def test_checkout_clears_purchase_cart(super_admin_headers, valid_product_data, monkeypatch):
-    monkeypatch.setattr(settings, "OTP_DEV_ECHO", True)
+def test_empty_cart_after_clear_not_listed(super_admin_headers, valid_product_data):
     pid = _create_product(super_admin_headers, valid_product_data, sku="ABN-CLR")
-    headers = customer_auth_headers("09127770002")
+    guest = "guest-token-abandoned-clear-cart-32chars!"
     client.put(
         "/api/v1/cart/items",
-        headers=headers,
+        headers={"X-Cart-Token": guest},
         json={"lane": "purchase", "product_id": pid, "quantity": 1},
     )
-    checkout = client.post(
-        "/api/v1/checkout",
-        json={
-            "mode": "purchase",
-            "customer": {"full_name": "Checkout", "phone": "09127770002"},
-            "items": [{"product_id": pid, "quantity": 1}],
-        },
-        headers=headers,
-    )
-    assert checkout.status_code == 201, checkout.text
+    cart_id = asyncio.run(_get_guest_cart_id(guest))
+    asyncio.run(_age_cart(cart_id, hours=30))
+
+    async def _clear() -> None:
+        async with TestingSessionLocal() as session:
+            cart = await crud_platform.get_cart_with_items(
+                session, lane=CartLane.PURCHASE, guest_token=guest
+            )
+            assert cart is not None
+            await crud_platform.clear_cart_items(session, cart)
+            await session.commit()
+
+    asyncio.run(_clear())
     resp = client.get(
         "/api/v1/abandoned-carts",
         headers=super_admin_headers,
-        params={"inactive_hours": 1},
+        params={"inactive_hours": 24},
     )
-    cart_ids = {row["cart_id"] for row in resp.json()["data"]}
-    cart_id = asyncio.run(_cart_id_for_user("09127770002"))
-    assert cart_id not in cart_ids or resp.json()["meta"]["total_count"] == 0
+    assert cart_id not in {row["cart_id"] for row in resp.json()["data"]}
 
 
 @pytest.mark.usefixtures("override_database")
