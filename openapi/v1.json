@@ -14181,7 +14181,6 @@
           "product_line_count",
           "item_count",
           "cart_value",
-          "cart_value_is_complete",
           "last_activity_at"
         ],
         "title": "AbandonedCartSummary"
