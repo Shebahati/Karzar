@@ -37,6 +37,7 @@ class BrandBulkPricingAdjustRequest(BaseModel):
 class BrandBulkPricingPreviewLine(BaseModel):
     product_id: int
     sku: str
+    product_name: str | None = None
     old_base_price: str | None
     new_base_price: str | None
     original_price: str | None
@@ -55,6 +56,8 @@ class BrandBulkPricingPreviewResponse(BaseModel):
     eligible_count: int
     conflict_count: int
     skipped_count: int
+    inactive_count: int = 0
+    unavailable_count: int = 0
     lines: list[BrandBulkPricingPreviewLine]
 
 
@@ -101,6 +104,7 @@ def line_from_values(
     *,
     product_id: int,
     sku: str,
+    product_name: str | None = None,
     old_base: Decimal | None,
     new_base: Decimal | None,
     original: Decimal | None,
@@ -110,6 +114,7 @@ def line_from_values(
     return BrandBulkPricingPreviewLine(
         product_id=product_id,
         sku=sku,
+        product_name=product_name,
         old_base_price=decimal_to_api_string(old_base),
         new_base_price=decimal_to_api_string(new_base),
         original_price=decimal_to_api_string(original),

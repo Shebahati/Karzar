@@ -203,6 +203,7 @@ def _build_preview_lines(
             line_from_values(
                 product_id=product.id,
                 sku=product.sku,
+                product_name=product.name,
                 old_base=to_decimal(old_base) if old_base is not None else None,
                 new_base=new_base,
                 original=to_decimal(original) if original is not None else None,
@@ -245,6 +246,8 @@ class BrandBulkPricingService:
         eligible = sum(1 for line in response_lines if line.line_status == BrandPriceLineStatus.PENDING.value)
         conflicts = sum(1 for line in response_lines if line.line_status == BrandPriceLineStatus.CONFLICT.value)
         skipped = sum(1 for line in response_lines if line.line_status == BrandPriceLineStatus.SKIPPED.value)
+        inactive_count = sum(1 for product in products if not product.is_active)
+        unavailable_count = sum(1 for product in products if not product.is_available)
         return BrandBulkPricingPreviewResponse(
             brand_id=payload.brand_id,
             mode=payload.mode,
@@ -256,6 +259,8 @@ class BrandBulkPricingService:
             eligible_count=eligible,
             conflict_count=conflicts,
             skipped_count=skipped,
+            inactive_count=inactive_count,
+            unavailable_count=unavailable_count,
             lines=response_lines,
         )
 

@@ -1,0 +1,31 @@
+{
+  "config": {
+    "env": [
+      "PORT=3001",
+      "ADMIN_SESSION_SECRET=__INJECT_FROM_HOST__",
+      "NODE_ENV=production"
+    ],
+    "labels": {
+      "org.opencontainers.image.revision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  },
+  "container_name": "karzar_admin",
+  "host_config": {
+    "binds": [],
+    "network_mode": "bridge",
+    "port_bindings": {
+      "3001/tcp": [
+        {
+          "HostIp": "127.0.0.1",
+          "HostPort": "3001"
+        }
+      ]
+    },
+    "restart_policy": {
+      "MaximumRetryCount": 0,
+      "Name": "unless-stopped"
+    }
+  },
+  "image_id": "sha256:adminprev0000000000000000000000000000000000000000000000000001",
+  "image_ref": "karzar-admin:sha-old"
+}

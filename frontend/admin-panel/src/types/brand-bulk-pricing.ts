@@ -1,5 +1,6 @@
 
-export type BrandBulkAdjustmentMode = "percent" | "fixed";
+/** Backend accepts percent only; fixed amount is deferred. */
+export type BrandBulkAdjustmentMode = "percent";
 export type BrandBulkAdjustmentDirection = "increase" | "decrease";
 
 export interface BrandBulkPricingAdjustPayload {
@@ -12,6 +13,7 @@ export interface BrandBulkPricingAdjustPayload {
 export interface BrandBulkPricingPreviewLine {
   product_id: number;
   sku: string;
+  product_name?: string | null;
   old_base_price: string | null;
   new_base_price: string | null;
   original_price: string | null;
@@ -30,6 +32,8 @@ export interface BrandBulkPricingPreview {
   eligible_count: number;
   conflict_count: number;
   skipped_count: number;
+  inactive_count?: number;
+  unavailable_count?: number;
   lines: BrandBulkPricingPreviewLine[];
 }
 
