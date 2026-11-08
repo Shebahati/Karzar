@@ -4,8 +4,10 @@
 |-------|--------|
 | PR | https://github.com/Shebahati/Karzar/pull/587 |
 | Branch | `fix/abandoned-carts-v1` |
-| Attested HEAD (code + openapi) | `c9d4422703e7474fa40d6c24512b7132f0bcdfe2` |
-| Branch tip (CI trigger) | `git rev-parse origin/fix/abandoned-carts-v1` after push |
+| Attested HEAD | `fc8ce0b661f35a154a149916c98692435a1f7ead` |
+| OpenAPI fix commit | `c9d4422703e7474fa40d6c24512b7132f0bcdfe2` |
+| CI Backend (green) | https://github.com/Shebahati/Karzar/actions/runs/42475812371 |
+| CI Frontend (green) | https://github.com/Shebahati/Karzar/actions/runs/42475812354 |
 | Base | `64d748733cbdf3f5fedd6b370015bf791bf8ebf9` |
 | Draft | yes until Owner undrafts |
 
