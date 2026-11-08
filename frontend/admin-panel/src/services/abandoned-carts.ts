@@ -24,6 +24,7 @@ export interface AbandonedCartSummary {
   item_count: number;
   cart_value: string;
   cart_value_is_estimate: boolean;
+  cart_value_is_complete: boolean;
   last_activity_at: string;
   items: AbandonedCartItem[];
 }

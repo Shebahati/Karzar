@@ -25,7 +25,8 @@ Non-breaking additions (new optional fields, new endpoints, new error codes) are
 ### 2026-11-08 — Admin abandoned carts V1 (minor)
 
 - `GET /api/v1/abandoned-carts`: guest carts included; removed lifetime paid-order exclusion; ordering `updated_at` DESC.
-- `AbandonedCartSummary`: `is_guest`, `product_line_count`, `cart_value_is_estimate`.
+- `AbandonedCartSummary`: `is_guest`, `product_line_count`, `cart_value_is_estimate`, `cart_value_is_complete`.
+- `AbandonedCartItemResponse`: `product_sku` (catalog SKU) distinct from `manufacturer_code`.
 - `AbandonedCartItemResponse`: `manufacturer_code`, `unit_price_estimate`, `line_total_estimate`, `is_available`, `is_missing_product`, `thumbnail_url`.
 - Regenerated `openapi/v1.json` (schemas).
 

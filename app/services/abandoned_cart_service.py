@@ -50,14 +50,11 @@ def _item_row(
     )
     unit = Decimal(str(product.base_price)) if has_price else None
     line_total = (unit * item.quantity) if unit is not None else None
-    sku = None
-    if product is not None:
-        sku = product.manufacturer_code or product.sku
     return {
         "product_id": item.product_id,
         "quantity": item.quantity,
         "product_name": product.name if product else None,
-        "product_sku": sku,
+        "product_sku": product.sku if product else None,
         "manufacturer_code": product.manufacturer_code if product else None,
         "unit_price_estimate": unit,
         "line_total_estimate": line_total,
@@ -67,15 +64,19 @@ def _item_row(
     }
 
 
-def _estimate_cart_value(item_rows: list[dict]) -> Decimal:
+def _estimate_cart_value(item_rows: list[dict]) -> tuple[Decimal, bool]:
+    """Return (partial_sum, value_is_complete). Incomplete when any line lacks a price."""
     total = Decimal("0")
+    complete = True
     for row in item_rows:
         if row["quantity"] <= 0:
             continue
         line = row.get("line_total_estimate")
         if line is not None:
             total += line
-    return total
+        else:
+            complete = False
+    return total, complete
 
 
 async def list_abandoned_carts(
@@ -134,7 +135,7 @@ async def list_abandoned_carts(
         ]
         product_line_count = len(item_payloads)
         item_count = sum(item.quantity for item in line_items)
-        cart_value = _estimate_cart_value(item_payloads)
+        cart_value, cart_value_is_complete = _estimate_cart_value(item_payloads)
         if is_guest:
             customer_name = GUEST_DISPLAY_NAME
             customer_phone = None
@@ -153,6 +154,7 @@ async def list_abandoned_carts(
                 "item_count": item_count,
                 "cart_value": cart_value,
                 "cart_value_is_estimate": True,
+                "cart_value_is_complete": cart_value_is_complete,
                 "last_activity_at": cart.updated_at,
                 "items": item_payloads,
             }

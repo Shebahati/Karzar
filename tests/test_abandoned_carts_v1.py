@@ -305,3 +305,71 @@ def test_missing_product_row_still_returned(super_admin_headers, valid_product_d
     resp = client.get("/api/v1/abandoned-carts", headers=super_admin_headers)
     row = next(c for c in resp.json()["data"] if c["cart_id"] == cid)
     assert row["items"][0]["is_missing_product"] is True
+    assert row["cart_value_is_complete"] is False
+
+
+@pytest.mark.usefixtures("override_database")
+def test_product_sku_and_manufacturer_code_distinct(super_admin_headers, valid_product_data):
+    pid = _create_product(super_admin_headers, valid_product_data, sku="ABN-SKU-ONLY")
+    guest = "guest-token-abandoned-sku-mfg-32chars!!!"
+
+    async def _set_mfg():
+        async with TestingSessionLocal() as session:
+            product = await session.get(Product, pid)
+            product.manufacturer_code = "OEM-XYZ-99"
+            await session.commit()
+
+    asyncio.run(_set_mfg())
+    client.put(
+        "/api/v1/cart/items",
+        headers={"X-Cart-Token": guest},
+        json={"lane": "purchase", "product_id": pid, "quantity": 1},
+    )
+    cid = asyncio.run(_get_guest_cart_id(guest))
+    asyncio.run(_age_cart(cid, hours=30))
+    row = client.get("/api/v1/abandoned-carts", headers=super_admin_headers).json()["data"][0]
+    item = row["items"][0]
+    assert item["product_sku"] == "ABN-SKU-ONLY"
+    assert item["manufacturer_code"] == "OEM-XYZ-99"
+
+
+@pytest.mark.usefixtures("override_database")
+def test_equal_updated_at_orders_by_cart_id_desc(super_admin_headers, valid_product_data):
+    p1 = _create_product(super_admin_headers, valid_product_data, sku="ABN-TIE-1")
+    p2 = _create_product(super_admin_headers, valid_product_data, sku="ABN-TIE-2")
+    g1 = "guest-token-abandoned-tiebreak-a-32ch!!"
+    g2 = "guest-token-abandoned-tiebreak-b-32ch!!"
+    client.put(
+        "/api/v1/cart/items",
+        headers={"X-Cart-Token": g1},
+        json={"lane": "purchase", "product_id": p1, "quantity": 1},
+    )
+    client.put(
+        "/api/v1/cart/items",
+        headers={"X-Cart-Token": g2},
+        json={"lane": "purchase", "product_id": p2, "quantity": 1},
+    )
+    id1 = asyncio.run(_get_guest_cart_id(g1))
+    id2 = asyncio.run(_get_guest_cart_id(g2))
+    same_ts = datetime.now(UTC) - timedelta(hours=30)
+
+    async def _sync_ts():
+        async with TestingSessionLocal() as session:
+            for cid in (id1, id2):
+                cart = await session.get(Cart, cid)
+                cart.updated_at = same_ts
+            await session.commit()
+
+    asyncio.run(_sync_ts())
+
+    from app.services.abandoned_cart_service import list_abandoned_carts as list_svc
+
+    async def _query():
+        async with TestingSessionLocal() as session:
+            rows, _ = await list_svc(session, inactive_hours=24, limit=50)
+            ours = [r for r in rows if r["cart_id"] in {id1, id2}]
+            assert len(ours) == 2
+            assert ours[0]["cart_id"] == max(id1, id2)
+            assert ours[1]["cart_id"] == min(id1, id2)
+
+    asyncio.run(_query())

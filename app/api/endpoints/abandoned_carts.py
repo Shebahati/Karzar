@@ -39,6 +39,7 @@ class AbandonedCartSummary(BaseModel):
     item_count: int
     cart_value: str
     cart_value_is_estimate: bool = True
+    cart_value_is_complete: bool = True
     last_activity_at: datetime
     items: list[AbandonedCartItemResponse] = Field(default_factory=list)
 
@@ -82,6 +83,7 @@ async def list_abandoned_carts_endpoint(
                 item_count=row["item_count"],
                 cart_value=decimal_to_api_string(row["cart_value"]) or "0",
                 cart_value_is_estimate=row["cart_value_is_estimate"],
+                cart_value_is_complete=row["cart_value_is_complete"],
                 last_activity_at=row["last_activity_at"],
                 items=[
                     AbandonedCartItemResponse(

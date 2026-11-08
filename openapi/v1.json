@@ -14153,6 +14153,11 @@
             "title": "Cart Value Is Estimate",
             "default": true
           },
+          "cart_value_is_complete": {
+            "type": "boolean",
+            "title": "Cart Value Is Complete",
+            "default": true
+          },
           "last_activity_at": {
             "type": "string",
             "format": "date-time",
@@ -14176,6 +14181,7 @@
           "product_line_count",
           "item_count",
           "cart_value",
+          "cart_value_is_complete",
           "last_activity_at"
         ],
         "title": "AbandonedCartSummary"
