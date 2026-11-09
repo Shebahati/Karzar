@@ -8,6 +8,7 @@ import type { PublishedHeroPack } from "@/entities/hero";
 
 import * as heroDraftApi from "./hero-draft-api";
 import * as mutationLock from "./hero-draft-mutation-lock";
+import { runPostPublicationWorkspaceRefresh } from "./post-publication-workspace-refresh";
 import {
   acquireHeroDraftMutation,
   heroDraftMutationActive,
@@ -283,6 +284,48 @@ describe("syncDraftAfterPublication", () => {
 
     expect(result.current.saveBlockedReason).toBe("post_publication_sync_failed");
     expect(result.current.canSaveDraft).toBe(false);
+  });
+
+  it("nests sync under publication without waiting for parent idle", async () => {
+    const { result } = renderHook(() => useServerHeroDraft());
+    await waitFor(() => expect(result.current.draftLoad).toBe("ready"));
+
+    expect(acquireHeroDraftMutation("publication")).toBe(true);
+    const started = Date.now();
+
+    let syncResult: Awaited<ReturnType<typeof result.current.syncDraftAfterPublication>> | undefined;
+    await act(async () => {
+      syncResult = await result.current.syncDraftAfterPublication();
+    });
+
+    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(syncResult?.kind).toBe("reloaded");
+    expect(heroDraftMutationActive()).toBe("publication");
+
+    releaseHeroDraftMutation("publication");
+    expect(heroDraftMutationActive()).toBeNull();
+  });
+
+  it("releases all locks after publication refresh transaction", async () => {
+    const { result } = renderHook(() => useServerHeroDraft());
+    await waitFor(() => expect(result.current.draftLoad).toBe("ready"));
+
+    expect(acquireHeroDraftMutation("publication")).toBe(true);
+    const started = Date.now();
+
+    await act(async () => {
+      const sync = await runPostPublicationWorkspaceRefresh({
+        reloadPublished: vi.fn().mockResolvedValue(undefined),
+        reloadRevisions: vi.fn().mockResolvedValue(undefined),
+        syncDraftAfterPublication: result.current.syncDraftAfterPublication,
+      });
+      expect(sync.kind).toBe("reloaded");
+      releaseHeroDraftMutation("publication");
+    });
+
+    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(heroDraftMutationActive()).toBeNull();
+    expect(result.current.publicationSyncBusy).toBe(false);
   });
 
   it("fails sync when another mutation cannot nest", async () => {

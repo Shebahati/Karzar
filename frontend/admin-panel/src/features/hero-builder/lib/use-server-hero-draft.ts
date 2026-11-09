@@ -304,7 +304,9 @@ export function useServerHeroDraft() {
 
     if (heroDraftMutationBusy()) {
       const active = heroDraftMutationActive();
-      if (active === "save" || active === "publication" || active === "publication_sync") {
+      if (active === "publication") {
+        // Nest under the in-flight publish/rollback transaction — never wait for parent idle (deadlock).
+      } else if (active === "save" || active === "publication_sync") {
         if (!(await waitForHeroDraftMutationIdle())) {
           return failBlocked(
             "همگام‌سازی پیش‌نویس پس از انتشار متوقف شد — عملیات دیگر در حال انجام بود",
