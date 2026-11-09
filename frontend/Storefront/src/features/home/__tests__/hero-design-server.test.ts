@@ -4,8 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseDesignedHeroPack } from "@/features/home/hero-design";
 import {
   fetchHeroDesignPackFromApi,
+  peekHeroDesignFetchDiagnosticForStaging,
   readPublishedHeroDesignPack,
   resetHeroDesignApiCacheForTests,
+  resolveHeroDesignApiBaseUrl,
 } from "@/features/home/hero-design-server";
 import { VERIFIED_API_HERO_CACHE_MAX_AGE_MS } from "@/features/home/hero-design-source";
 
@@ -45,6 +47,68 @@ describe("hero-design-server", () => {
     expect(result.etag).toMatch(/^[a-f0-9]{64}$/);
     expect(result.loadedAtMs).not.toBeNull();
     expect(result.readStatus).toBe("ok");
+  });
+
+  it("resolveHeroDesignApiBaseUrl uses runtime hero env, not NEXT_PUBLIC", () => {
+    delete process.env.HERO_DESIGN_API_URL;
+    delete process.env.KARZAR_API_BASE_URL;
+    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "http://127.0.0.1:8000/api/v1");
+
+    const resolved = resolveHeroDesignApiBaseUrl();
+    expect(resolved.baseUrl).toBe("https://api.karzartools.com/api/v1");
+    expect(resolved.source).toBe("production_default");
+
+    process.env.HERO_DESIGN_API_URL = "http://127.0.0.1:8000/api/v1";
+    const local = resolveHeroDesignApiBaseUrl();
+    expect(local.baseUrl).toBe("http://127.0.0.1:8000/api/v1");
+    expect(local.source).toBe("hero_design_api_url");
+  });
+
+  it("API mode targets production default upstream when hero env unset", async () => {
+    process.env.HERO_STOREFRONT_API_READ = "1";
+    delete process.env.HERO_DESIGN_API_URL;
+    delete process.env.KARZAR_API_BASE_URL;
+    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "http://127.0.0.1:8000/api/v1");
+    const packBody = JSON.parse(readFileSync(publishedPath, "utf8")) as unknown;
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          revision_id: "rev-prod",
+          etag: "etag-prod",
+          pack: packBody,
+        }),
+        { status: 200, headers: { ETag: '"etag-prod"' } },
+      ),
+    );
+
+    await readPublishedHeroDesignPack();
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://api.karzartools.com/api/v1/storefront/hero-design",
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+  });
+
+  it("records staging fetch diagnostic on transport failure", async () => {
+    process.env.HERO_DESIGN_FETCH_DIAGNOSTICS = "1";
+    const err = Object.assign(new Error("connect ECONNREFUSED"), {
+      code: "ECONNREFUSED",
+    });
+    fetchMock.mockRejectedValueOnce(err);
+
+    const result = await fetchHeroDesignPackFromApi(
+      "http://127.0.0.1:8000/api/v1",
+      undefined,
+      8000,
+      "hero_design_api_url",
+    );
+    expect(result.ok).toBe(false);
+    expect(result.status).toBe(0);
+
+    const diag = peekHeroDesignFetchDiagnosticForStaging();
+    expect(diag?.kind).toBe("connection");
+    expect(diag?.baseUrlSource).toBe("hero_design_api_url");
+    delete process.env.HERO_DESIGN_FETCH_DIAGNOSTICS;
   });
 
   it("fetchHeroDesignPackFromApi parses revision-aware payload", async () => {
