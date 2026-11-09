@@ -46,6 +46,34 @@ type VerifiedApiHeroCache = {
 };
 
 const DEFAULT_API_TIMEOUT_MS = 8_000;
+const PRODUCTION_HERO_API_BASE_URL = "https://api.karzartools.com/api/v1";
+
+export type HeroDesignApiBaseUrlSource =
+  | "hero_design_api_url"
+  | "karzar_api_base_url"
+  | "production_default";
+
+export type HeroFetchFailureKind =
+  | "dns"
+  | "tls"
+  | "connection"
+  | "timeout"
+  | "invalid_url"
+  | "invalid_json"
+  | "response_parse"
+  | "unknown";
+
+export type HeroDesignFetchDiagnostic = {
+  kind: HeroFetchFailureKind;
+  upstreamUrl: string;
+  baseUrl: string;
+  baseUrlSource: HeroDesignApiBaseUrlSource;
+  message: string;
+  timeoutMs: number;
+  atMs: number;
+};
+
+let lastFetchDiagnostic: HeroDesignFetchDiagnostic | null = null;
 
 let lastStorefrontHeroEtag: string | undefined;
 let verifiedApiHeroCache: VerifiedApiHeroCache | null = null;
@@ -58,6 +86,7 @@ export function resetHeroDesignApiCacheForTests(): void {
   lastStorefrontHeroEtag = undefined;
   staticFileEtag = undefined;
   staticFilePack = null;
+  lastFetchDiagnostic = null;
 }
 
 function normalizeEtag(value: string | null | undefined): string | undefined {
@@ -65,12 +94,104 @@ function normalizeEtag(value: string | null | undefined): string | undefined {
   return value.replace(/^"|"$/g, "");
 }
 
-function resolveHeroDesignApiBaseUrl(): string {
-  const raw =
-    process.env.HERO_DESIGN_API_URL ??
-    process.env.NEXT_PUBLIC_API_BASE_URL ??
-    "https://api.karzartools.com/api/v1";
-  return raw.replace(/\/$/, "");
+/**
+ * Hero SSR/BFF upstream base — runtime server env only.
+ * Do not use `NEXT_PUBLIC_API_BASE_URL` here: Next inlines it at build time (often localhost),
+ * which breaks API-read mode when `HERO_DESIGN_API_URL` is unset at container start.
+ */
+export function resolveHeroDesignApiBaseUrl(): {
+  baseUrl: string;
+  source: HeroDesignApiBaseUrlSource;
+} {
+  const fromHero = process.env.HERO_DESIGN_API_URL?.trim();
+  if (fromHero) {
+    return {
+      baseUrl: fromHero.replace(/\/$/, ""),
+      source: "hero_design_api_url",
+    };
+  }
+  const fromServer = process.env.KARZAR_API_BASE_URL?.trim();
+  if (fromServer) {
+    return {
+      baseUrl: fromServer.replace(/\/$/, ""),
+      source: "karzar_api_base_url",
+    };
+  }
+  return {
+    baseUrl: PRODUCTION_HERO_API_BASE_URL,
+    source: "production_default",
+  };
+}
+
+/** Staging-only: last upstream fetch failure classification (no secrets). */
+export function peekHeroDesignFetchDiagnosticForStaging(): HeroDesignFetchDiagnostic | null {
+  if (process.env.HERO_DESIGN_FETCH_DIAGNOSTICS !== "1") {
+    return null;
+  }
+  return lastFetchDiagnostic;
+}
+
+function classifyHeroFetchFailure(error: unknown): {
+  kind: HeroFetchFailureKind;
+  message: string;
+} {
+  if (error instanceof SyntaxError) {
+    return { kind: "invalid_json", message: error.message };
+  }
+  if (!(error instanceof Error)) {
+    return { kind: "unknown", message: "non-error throw" };
+  }
+  const name = error.name;
+  const code = (error as NodeJS.ErrnoException).code;
+  const msg = error.message;
+
+  if (name === "AbortError" || code === "ABORT_ERR") {
+    return { kind: "timeout", message: msg };
+  }
+  if (code === "ERR_INVALID_URL" || code === "EINVAL") {
+    return { kind: "invalid_url", message: msg };
+  }
+  if (code === "ENOTFOUND" || code === "EAI_AGAIN") {
+    return { kind: "dns", message: msg };
+  }
+  if (
+    code === "UNABLE_TO_VERIFY_LEAF_SIGNATURE" ||
+    code === "CERT_HAS_EXPIRED" ||
+    code === "ERR_SSL_WRONG_VERSION_NUMBER" ||
+    /certificate/i.test(msg)
+  ) {
+    return { kind: "tls", message: msg };
+  }
+  if (
+    code === "ECONNREFUSED" ||
+    code === "ECONNRESET" ||
+    code === "EHOSTUNREACH" ||
+    code === "ENETUNREACH"
+  ) {
+    return { kind: "connection", message: msg };
+  }
+  if (code === "ETIMEDOUT") {
+    return { kind: "timeout", message: msg };
+  }
+  return { kind: "unknown", message: msg };
+}
+
+function recordHeroFetchDiagnostic(
+  diagnostic: HeroDesignFetchDiagnostic,
+): void {
+  lastFetchDiagnostic = diagnostic;
+  if (process.env.HERO_DESIGN_FETCH_DIAGNOSTICS === "1") {
+    console.error(
+      "[hero-design-fetch]",
+      JSON.stringify({
+        kind: diagnostic.kind,
+        baseUrlSource: diagnostic.baseUrlSource,
+        upstreamPath: "/storefront/hero-design",
+        timeoutMs: diagnostic.timeoutMs,
+        message: diagnostic.message,
+      }),
+    );
+  }
 }
 
 function staticHeroDesignPath(): string {
@@ -136,6 +257,7 @@ export async function fetchHeroDesignPackFromApi(
   baseUrl: string,
   etag?: string,
   timeoutMs: number = DEFAULT_API_TIMEOUT_MS,
+  baseUrlSource: HeroDesignApiBaseUrlSource = "production_default",
 ): Promise<HeroDesignPackApiFetchResult> {
   const url = `${baseUrl.replace(/\/$/, "")}/storefront/hero-design`;
   const headers: HeadersInit = {};
@@ -188,7 +310,17 @@ export async function fetchHeroDesignPackFromApi(
       packSha256: body.pack_sha256 ?? mergedEtag,
       pack,
     };
-  } catch {
+  } catch (error) {
+    const classified = classifyHeroFetchFailure(error);
+    recordHeroFetchDiagnostic({
+      kind: classified.kind,
+      upstreamUrl: url,
+      baseUrl,
+      baseUrlSource,
+      message: classified.message,
+      timeoutMs,
+      atMs: Date.now(),
+    });
     return { ok: false, status: 0 };
   }
 }
@@ -244,18 +376,28 @@ function buildFromVerifiedCache(
 async function readApiModePack(
   options: ReadPublishedHeroDesignOptions,
 ): Promise<PublishedHeroDesignRead & { notModified?: boolean }> {
-  const baseUrl = resolveHeroDesignApiBaseUrl();
+  const { baseUrl, source: baseUrlSource } = resolveHeroDesignApiBaseUrl();
   const clientEtag = normalizeEtag(options.ifNoneMatch);
   const conditionalEtag = clientEtag ?? lastStorefrontHeroEtag;
 
-  let apiResult = await fetchHeroDesignPackFromApi(baseUrl, conditionalEtag);
+  let apiResult = await fetchHeroDesignPackFromApi(
+    baseUrl,
+    conditionalEtag,
+    DEFAULT_API_TIMEOUT_MS,
+    baseUrlSource,
+  );
 
   if (apiResult.notModified) {
     const etag = apiResult.etag;
     if (verifiedApiHeroCache && etag && verifiedApiHeroCache.etag === etag) {
       return { ...buildFromVerifiedCache("ok"), notModified: true };
     }
-    apiResult = await fetchHeroDesignPackFromApi(baseUrl, undefined);
+    apiResult = await fetchHeroDesignPackFromApi(
+      baseUrl,
+      undefined,
+      DEFAULT_API_TIMEOUT_MS,
+      baseUrlSource,
+    );
   }
 
   if (apiResult.ok && apiResult.pack && apiResult.etag) {
