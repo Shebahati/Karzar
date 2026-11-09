@@ -3,6 +3,7 @@ import {
   HERO_STOREFRONT_BFF_PATH,
   type HeroDesignClientPayload,
   type HeroDesignReadMeta,
+  type HeroDesignReadSource,
   type HeroDesignReadStatus,
 } from "@/features/home/hero-design-source";
 
@@ -19,10 +20,18 @@ export function parseDesignedHeroPack(raw: unknown): DesignedHeroPack | null {
 export type FetchHeroDesignPackOptions = {
   etag?: string;
   revisionId?: string;
-  /** Keep SSR/hydration data on `304 Not Modified`. */
+  /**
+   * Hydration / 304 only — never used to preserve pack after BFF errors
+   * (stale reuse is authorized only via BFF `stale_verified_cache` on HTTP 200).
+   */
   fallbackPack?: DesignedHeroPack | null;
   fallbackMeta?: HeroDesignReadMeta;
 };
+
+function normalizeEtag(value: string | null | undefined): string | undefined {
+  if (!value) return undefined;
+  return value.replace(/^"|"$/g, "");
+}
 
 function parseReadStatus(
   raw: string | null,
@@ -32,14 +41,41 @@ function parseReadStatus(
   return raw as HeroDesignReadStatus;
 }
 
+function apiUnavailable(
+  source: HeroDesignReadSource,
+  etag: string | undefined,
+  meta: HeroDesignReadMeta | undefined,
+  readStatus: HeroDesignReadStatus,
+  apiErrorStatus?: number,
+): HeroDesignClientPayload {
+  return {
+    source,
+    pack: null,
+    etag,
+    revisionId: meta?.revisionId,
+    packSha256: meta?.packSha256,
+    readStatus,
+    apiErrorStatus,
+    staleCache: false,
+  };
+}
+
+type FetchInternals = {
+  allowEtagRetry: boolean;
+};
+
 /** Client + BFF unified read (never hits `/hero-design.json` directly). */
 export async function fetchHeroDesignPack(
   options: FetchHeroDesignPackOptions = {},
+  internals: FetchInternals = { allowEtagRetry: true },
 ): Promise<HeroDesignClientPayload> {
+  const cachedEtag = normalizeEtag(options.etag);
   const headers: HeadersInit = { Accept: "application/json" };
-  if (options.etag) {
-    headers["If-None-Match"] = `"${options.etag.replace(/^"|"$/g, "")}"`;
+  if (cachedEtag) {
+    headers["If-None-Match"] = `"${cachedEtag}"`;
   }
+
+  const defaultSource = options.fallbackMeta?.source ?? "static";
 
   try {
     const res = await fetch(HERO_STOREFRONT_BFF_PATH, {
@@ -49,28 +85,42 @@ export async function fetchHeroDesignPack(
 
     const headerSource = res.headers.get(
       "x-hero-design-source",
-    ) as HeroDesignReadMeta["source"] | null;
+    ) as HeroDesignReadSource | null;
     const headerStatus = parseReadStatus(res.headers.get("x-hero-read-status"));
     const headerStale = res.headers.get("x-hero-stale-cache") === "1";
+    const responseEtag = normalizeEtag(res.headers.get("etag"));
 
     if (res.status === 304) {
-      const etag =
-        res.headers.get("etag")?.replace(/^"|"$/g, "") ?? options.etag;
-      const source =
-        headerSource ?? options.fallbackMeta?.source ?? "static";
-      const readStatus =
-        parseReadStatus(res.headers.get("x-hero-read-status"), "not_modified") ??
-        "not_modified";
-      return {
-        source,
-        etag,
-        revisionId: options.fallbackMeta?.revisionId,
-        packSha256: options.fallbackMeta?.packSha256,
-        pack: options.fallbackPack ?? null,
-        notModified: true,
-        readStatus,
-        staleCache: headerStale || options.fallbackMeta?.staleCache,
-      };
+      const source = headerSource ?? defaultSource;
+      const etag = responseEtag ?? cachedEtag;
+      if (
+        etag &&
+        cachedEtag &&
+        etag === cachedEtag &&
+        options.fallbackPack
+      ) {
+        return {
+          source,
+          etag,
+          revisionId: options.fallbackMeta?.revisionId,
+          packSha256: options.fallbackMeta?.packSha256,
+          pack: options.fallbackPack,
+          notModified: true,
+          readStatus:
+            parseReadStatus(res.headers.get("x-hero-read-status"), "not_modified") ??
+            "not_modified",
+          staleCache: headerStale,
+        };
+      }
+
+      if (internals.allowEtagRetry && cachedEtag) {
+        return fetchHeroDesignPack(
+          { ...options, etag: undefined },
+          { allowEtagRetry: false },
+        );
+      }
+
+      return apiUnavailable(source, etag, options.fallbackMeta, "unavailable", 304);
     }
 
     if (res.ok) {
@@ -78,58 +128,57 @@ export async function fetchHeroDesignPack(
         pack?: unknown;
       };
       const pack = parseDesignedHeroPack(json.pack);
-      const source =
-        json.source ?? headerSource ?? options.fallbackMeta?.source ?? "static";
+      const source: HeroDesignReadSource =
+        json.source ?? headerSource ?? defaultSource;
+      const readStatus: HeroDesignReadStatus =
+        json.readStatus ??
+        headerStatus ??
+        parseReadStatus(res.headers.get("x-hero-read-status")) ??
+        (pack ? "ok" : "unavailable");
 
-      return {
+      if (readStatus === "stale_verified_cache" && pack) {
+        return {
+          source,
+          etag: json.etag ?? responseEtag,
+          revisionId: json.revisionId,
+          packSha256: json.packSha256,
+          pack,
+          readStatus: "stale_verified_cache",
+          staleCache: true,
+          staleCacheAgeMs: json.staleCacheAgeMs,
+          apiErrorStatus: json.apiErrorStatus,
+        };
+      }
+
+      if (pack && (readStatus === "ok" || readStatus === "not_modified")) {
+        return {
+          source,
+          etag: json.etag ?? responseEtag,
+          revisionId: json.revisionId,
+          packSha256: json.packSha256,
+          pack,
+          readStatus: readStatus === "not_modified" ? "ok" : readStatus,
+          staleCache: false,
+          staleCacheAgeMs: json.staleCacheAgeMs,
+          apiErrorStatus: json.apiErrorStatus,
+        };
+      }
+
+      return apiUnavailable(
         source,
-        etag: json.etag ?? res.headers.get("etag")?.replace(/^"|"$/g, ""),
-        revisionId: json.revisionId,
-        packSha256: json.packSha256,
-        pack,
-        readStatus:
-          json.readStatus ??
-          headerStatus ??
-          parseReadStatus(res.headers.get("x-hero-read-status")) ??
-          (pack ? "ok" : "unavailable"),
-        staleCache: json.staleCache ?? headerStale,
-        staleCacheAgeMs: json.staleCacheAgeMs,
-        apiErrorStatus: json.apiErrorStatus,
-      };
+        json.etag ?? responseEtag,
+        options.fallbackMeta,
+        "unavailable",
+        json.apiErrorStatus,
+      );
     }
 
-    const source = options.fallbackMeta?.source ?? headerSource ?? "static";
-    const canKeepApiPack =
-      source === "api" &&
-      options.fallbackPack &&
-      options.fallbackMeta?.staleCache === true;
+    const source = headerSource ?? defaultSource;
+    const readStatus: HeroDesignReadStatus =
+      source === "api" ? "unavailable" : "error";
 
-    return {
-      source,
-      pack: canKeepApiPack ? (options.fallbackPack ?? null) : null,
-      etag: options.etag,
-      revisionId: options.fallbackMeta?.revisionId,
-      packSha256: options.fallbackMeta?.packSha256,
-      readStatus: source === "api" ? "unavailable" : options.fallbackMeta?.readStatus,
-      apiErrorStatus: res.status,
-      staleCache: canKeepApiPack ? options.fallbackMeta?.staleCache : false,
-    };
+    return apiUnavailable(source, options.etag, options.fallbackMeta, readStatus, res.status);
   } catch {
-    const source = options.fallbackMeta?.source ?? "static";
-    const keepStale =
-      source === "api" &&
-      !!options.fallbackPack &&
-      options.fallbackMeta?.staleCache;
-
-    return {
-      source,
-      pack: keepStale ? (options.fallbackPack ?? null) : null,
-      etag: options.etag,
-      revisionId: options.fallbackMeta?.revisionId,
-      packSha256: options.fallbackMeta?.packSha256,
-      readStatus: source === "api" ? "error" : undefined,
-      apiErrorStatus: 0,
-      staleCache: keepStale,
-    };
+    return apiUnavailable(defaultSource, options.etag, options.fallbackMeta, "error", 0);
   }
 }

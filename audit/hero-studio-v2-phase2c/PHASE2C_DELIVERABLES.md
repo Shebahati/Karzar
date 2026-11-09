@@ -18,7 +18,8 @@
 | API | `HERO_STOREFRONT_API_READ=1` | `GET /api/v1/storefront/hero-design` (revision etag) |
 
 - Browser reads **`GET /api/storefront/hero-design`** (same-origin BFF) only.
-- React Query key includes `source` + `revisionId` so static/API payloads never mix.
+- React Query key: **`["hero-design-pack", source]`** — revision identity lives in query data (R0→R1).
+- **Client fail-closed:** stale reuse only when BFF returns HTTP 200 + `readStatus: stale_verified_cache`; browser never honors `fallbackMeta.staleCache` on non-2xx.
 - API failures: reuse last **verified API** in-process cache only for **transient** errors (timeout, 429, 5xx) within **`VERIFIED_API_HERO_CACHE_MAX_AGE_MS` (5m)** — **no static fallback**; 404/4xx clears cache.
 - `304` without local verified cache → unconditional upstream fetch (multi-instance safe).
 - BFF exposes `readStatus`, `staleCache`, `staleCacheAgeMs`, `apiErrorStatus` + `X-Hero-Read-Status` headers.
@@ -38,9 +39,10 @@ No cutover in this PR.
 
 1. Run parity audit (`scripts/ops/hero_design_parity_audit.py`) until `content_parity: true`.
 2. Rebuild **Storefront** image with `HERO_STOREFRONT_API_READ=1` (staging first).
-3. Verify SSR + client hero via BFF on staging; watch 404/5xx (hero null → legacy orb carousel).
-4. Enable on production Shop image only — **no** Admin/API publish flags required for read path.
-5. Rollback: redeploy previous Shop image with `HERO_STOREFRONT_API_READ=0` or prior tag.
+3. Verify SSR + client hero via BFF on staging; API 404/5xx → **`HeroDesignUnavailable`** (not legacy orb carousel).
+4. Playwright in this PR covers **mock BFF** + static UI — **not** full `HERO_STOREFRONT_API_READ=1` SSR integration (Vitest server tests).
+5. Enable on production Shop image only — **no** Admin/API publish flags required for read path.
+6. Rollback: redeploy previous Shop image with `HERO_STOREFRONT_API_READ=0` or prior tag.
 
 ## Rollback (code)
 
