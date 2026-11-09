@@ -13,6 +13,8 @@ import {
 } from "@/entities/hero";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+
+import { resolveHeroPreviewMediaUrl } from "../lib/hero-preview-media-url";
 import { toast } from "sonner";
 import {
   isCanonicalRebornSlideId,
@@ -192,20 +194,28 @@ export function HeroSlidePicker({
                     onEnter();
                   }}
                 >
-                  {bg ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={bg}
-                      alt=""
-                      className="h-full w-full object-cover"
-                      style={{ objectPosition: slide.config.background.focal || "center" }}
-                    />
-                  ) : (
-                    <div
-                      className="h-full w-full"
-                      style={{ background: slide.config.background.color }}
-                    />
-                  )}
+                  {(() => {
+                    const previewSrc = bg ? resolveHeroPreviewMediaUrl(bg) : null;
+                    if (previewSrc) {
+                      return (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={previewSrc}
+                          alt=""
+                          className="h-full w-full object-cover"
+                          style={{ objectPosition: slide.config.background.focal || "center" }}
+                        />
+                      );
+                    }
+                    return (
+                      <div
+                        className="h-full w-full"
+                        data-testid="hero-slide-picker-image-placeholder"
+                        style={{ background: slide.config.background.color || "#1a1a1a" }}
+                        aria-hidden
+                      />
+                    );
+                  })()}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
                   <div className="absolute inset-x-0 bottom-0 p-3">
                     <div className="text-sm font-bold text-white">
