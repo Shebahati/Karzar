@@ -163,6 +163,7 @@ export function HeroPreview({
   featuredOrbs = [],
   activeOrbIndex = 0,
   lockDrag = false,
+  useMobileBackground = false,
   mobilePreset = null,
   onSelectOrb,
   onSelectLayer,
@@ -176,6 +177,8 @@ export function HeroPreview({
   featuredOrbs?: Array<{ key: string; name: string; icon: string }>;
   activeOrbIndex?: number;
   lockDrag?: boolean;
+  /** Use config.background.mobileImageUrl for stage art when present */
+  useMobileBackground?: boolean;
   /** When set, layout is remapped into a distinct mobile composition */
   mobilePreset?: MobileComposePreset | null;
   onSelectOrb?: (orbKey: string) => void;
@@ -194,6 +197,11 @@ export function HeroPreview({
   const animClass = cfg.animation === "none" ? "" : `hero-anim-${cfg.animation}`;
 
   const move = lockDrag || mobilePreset ? undefined : onMoveLayer;
+
+  const fallbackImage = "/images/hero/karzar-metrology-lab.jpg";
+  const desktopSrc = cfg.background.imageUrl || fallbackImage;
+  const mobileSrc = cfg.background.mobileImageUrl || desktopSrc;
+  const stageImageSrc = useMobileBackground || mobilePreset ? mobileSrc : desktopSrc;
 
   const gridBg =
     showGrid && gridSize
@@ -221,10 +229,12 @@ export function HeroPreview({
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={cfg.background.imageUrl || "/images/hero/karzar-metrology-lab.jpg"}
+            src={stageImageSrc}
             alt=""
             className="absolute inset-0 h-full w-full object-cover"
-            style={{ objectPosition: cfg.background.focal || "center" }}
+            style={{
+              objectPosition: useMobileBackground || mobilePreset ? "center" : cfg.background.focal || "center",
+            }}
             draggable={false}
           />
         )}

@@ -13,14 +13,13 @@ import {
 import type { PublishedHeroPack } from "@/entities/hero";
 import { isCategoryIconUrl, resolveCategoryIconUrl } from "@/config/category-icons";
 import { useCategories } from "@/features/catalog/queries";
-import { publishHeroPack } from "../lib/publish-hero";
+import { HERO_PUBLISH_DISABLED_EXPLANATION_FA } from "../lib/hero-published-api";
 import {
   isCanonicalRebornDockKey,
   isServerRebornFiveDraftMode,
   REBORN_FIVE_CONTRACT_HINT_FA,
 } from "../lib/reborn-five-contract";
 import {
-  canRunLegacyDockPublish,
   canSyncSlidesFromDock,
   guardAnyDockStructuralAction,
   guardCanonicalDockMutation,
@@ -60,7 +59,6 @@ export function HeroDockManager({ onBack }: { onBack: () => void }) {
   );
   const featured = useMemo(() => featuredDockCategories(dock), [dock]);
   const available = store.dockAvailable;
-  const [publishing, setPublishing] = useState(false);
   const [slotPicker, setSlotPicker] = useState<number | null>(null);
 
   const l1Roots = useMemo(
@@ -189,38 +187,6 @@ export function HeroDockManager({ onBack }: { onBack: () => void }) {
     toast.success("به داک هیرو اضافه شد");
   };
 
-  const publishDock = async () => {
-    if (!canRunLegacyDockPublish(contractLocked)) {
-      toast.message(REBORN_FIVE_CONTRACT_HINT_FA);
-      return;
-    }
-    setPublishing(true);
-    try {
-      Object.entries(mappingDraft).forEach(([orbKey, slideId]) => {
-        if (slideId) store.linkSlideToOrb(slideId, orbKey);
-      });
-      const pack = store.toPublishedPack();
-      if (!pack.slides.length) {
-        toast.error("حداقل یک اسلاید فعال لازم است");
-        return;
-      }
-      const featuredCount = pack.categoryDock.categories.filter(
-        (c) => c.featuredOrder != null,
-      ).length;
-      const result = await publishHeroPack(pack);
-      if (result.fileOk) {
-        store.markClean();
-        toast.success(`منتشر شد · ${featuredCount}/۵ اسلات پاور روی فروشگاه`);
-      } else {
-        toast.error(result.detail ?? "انتشار فایل ناموفق بود");
-      }
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "خطا در انتشار");
-    } finally {
-      setPublishing(false);
-    }
-  };
-
   return (
     <div className="flex h-[calc(100vh-7.5rem)] min-h-[560px] flex-col gap-4">
       <header className="rounded-2xl bg-card px-5 py-4 shadow-soft">
@@ -231,8 +197,8 @@ export function HeroDockManager({ onBack }: { onBack: () => void }) {
             </Button>
             <h1 className="mt-1 text-xl font-black text-ink">داک هیرو · ۵ پاور</h1>
             <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-              اسلات ۱ از راست = تخفیف‌ها. بقیه را از دسته‌های L1 پر کنید، به اسلاید وصل کنید، سپس
-              منتشر کنید.
+              اسلات ۱ از راست = تخفیف‌ها. بقیه را از دسته‌های L1 پر کنید و به اسلاید وصل کنید؛ سپس
+              پیش‌نویس را از استودیو ذخیره کنید.
               {categoriesLoading
                 ? " در حال همگام‌سازی…"
                 : ` ${featured.length}/۵ پاور · ${dock.categories.length} در منو · ${availableToAdd.length} قابل افزودن`}
@@ -272,11 +238,11 @@ export function HeroDockManager({ onBack }: { onBack: () => void }) {
             </Button>
             <Button
               type="button"
-              disabled={publishing || contractLocked}
-              title={contractLocked ? REBORN_FIVE_CONTRACT_HINT_FA : undefined}
-              onClick={() => void publishDock()}
+              variant="outline"
+              disabled
+              title={HERO_PUBLISH_DISABLED_EXPLANATION_FA}
             >
-              {publishing ? "در حال انتشار…" : "انتشار روی سایت"}
+              انتشار (غیرفعال)
             </Button>
           </div>
         </div>

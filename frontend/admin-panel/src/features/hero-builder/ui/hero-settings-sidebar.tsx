@@ -40,14 +40,19 @@ export function HeroSettingsSidebar() {
   const config = store.activeConfig();
   const selected = store.selectedLayerId;
   const [pickerOpen, setPickerOpen] = useState(false);
-  const dragLocked = store.project.previewDevice === "mobile";
   const contractLocked = isServerRebornFiveDraftMode();
+  const dragLocked =
+    store.project.previewDevice === "mobile" ||
+    store.project.previewDevice === "tablet" ||
+    contractLocked;
 
   return (
     <div className="flex min-w-0 flex-col gap-3 pb-8">
       {dragLocked ? (
         <div className="rounded-xl bg-amber-500/10 px-3 py-2 text-[11px] font-bold leading-relaxed text-amber-800">
-          حالت موبایل: چیدمان از قالب اسلاید. فقط عنوان، زیرعنوان و دکمه‌ها را ویرایش کنید — پد موقعیت مخفی است.
+          {contractLocked
+            ? "کمپین reborn-5: موقعیت لایه‌ها در سایت ثابت است — فقط متن، رنگ و CTA قابل ویرایش‌اند."
+            : "حالت موبایل/تبلت: چیدمان از قالب — پد موقعیت مخفی است."}
         </div>
       ) : null}
 
