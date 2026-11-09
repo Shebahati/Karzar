@@ -10,21 +10,21 @@ import {
 import type { MobileComposePreset } from "@/entities/hero";
 import { useCategories } from "@/features/catalog/queries";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { env } from "@/config/env";
 import { useServerHeroDraft } from "../lib/use-server-hero-draft";
 import { useHeroPublishedSummary } from "../lib/use-hero-published-summary";
-import {
-  isServerRebornFiveDraftMode,
-  REBORN_FIVE_CONTRACT_HINT_FA,
-} from "../lib/reborn-five-contract";
-import { HERO_PUBLISH_DISABLED_EXPLANATION_FA } from "../lib/hero-published-api";
+import { isServerRebornFiveDraftMode } from "../lib/reborn-five-contract";
 import { HeroDockManager } from "./hero-dock-manager";
 import { HeroPreview } from "./hero-preview";
 import { HeroSettingsSidebar } from "./hero-settings-sidebar";
 import { HeroSlideRail } from "./hero-slide-rail";
 import { HeroStudioStatusPanel } from "./hero-studio-status-panel";
+import {
+  HeroStudioContractNote,
+  HeroStudioDraftConflictBanner,
+  HeroStudioToolbar,
+} from "./hero-studio-chrome";
 
 function resolveSlidePreset(
   slide: { mobilePreset?: MobileComposePreset } | undefined,
@@ -37,6 +37,7 @@ type WorkspaceMode = "edit" | "dock";
 
 export function HeroBuilderShell() {
   const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>("edit");
+  const draft = useServerHeroDraft();
   const {
     draftLoad,
     draftSave,
@@ -51,7 +52,7 @@ export function HeroBuilderShell() {
     requestDiscardReloadConfirmation,
     cancelDiscardReloadConfirmation,
     confirmDiscardAndReloadServerDraft,
-  } = useServerHeroDraft();
+  } = draft;
 
   const publishedState = useHeroPublishedSummary();
   const store = useHeroBuilderStore();
@@ -110,104 +111,19 @@ export function HeroBuilderShell() {
             ? "پیش‌نویس: تعارض ETag"
             : "پیش‌نویس: سرور";
 
-  if (workspaceMode === "dock") {
-    return (
-      <div className="flex min-h-[calc(100vh-7.5rem)] flex-col gap-3">
-        <HeroStudioStatusPanel
-          draftLoad={draftLoad}
-          draftSave={draftSave}
-          dirty={dirty}
-          issues={issues}
-          publishedState={publishedState}
-        />
-        <HeroDockManager onBack={() => setWorkspaceMode("edit")} />
-      </div>
-    );
-  }
+  const handleConflictReload = () => {
+    if (dirty && !reloadAfterConflictRef.current) {
+      reloadAfterConflictRef.current = true;
+      toast.message("برای بارگذاری مجدد دوباره کلیک کنید — تغییرات محلی پاک می‌شود");
+      return;
+    }
+    reloadAfterConflictRef.current = false;
+    void reloadServerDraft({ force: true });
+  };
 
-  return (
-    <div
-      dir="rtl"
-      className="flex min-h-[calc(100vh-7.5rem)] flex-col gap-3"
-      data-testid="hero-studio-v2-workspace"
-    >
-      <header className="rounded-2xl border border-[#E8E8E8] bg-card px-4 py-3 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-lg font-black text-[#1A1A1A]">استودیو هیرو</h1>
-            <p className="text-[11px] font-bold text-[#5E5F5E]">ویرایش کمپین پنج‌اسلایدی (reborn-5@v1)</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex rounded-xl bg-[#F5F5F5] p-1">
-              {(["desktop", "tablet", "mobile"] as const).map((device) => (
-                <button
-                  key={device}
-                  type="button"
-                  onClick={() => store.setPreviewDevice(device)}
-                  className={cn(
-                    "rounded-lg px-3 py-1.5 text-[11px] font-bold transition",
-                    project.previewDevice === device
-                      ? "bg-[#D02327] text-white shadow-sm"
-                      : "text-[#5E5F5E] hover:text-[#1A1A1A]",
-                  )}
-                >
-                  {device === "desktop" ? "دسکتاپ" : device === "tablet" ? "تبلت" : "موبایل"}
-                </button>
-              ))}
-            </div>
-            <div className="hidden items-center gap-2 rounded-xl bg-[#F5F5F5] px-2.5 py-1.5 sm:flex">
-              <span className="text-[11px] font-bold text-[#5E5F5E]">گرید</span>
-              <Switch
-                checked={project.showGrid}
-                onCheckedChange={(showGrid) => store.setGrid({ showGrid })}
-                disabled={project.previewDevice === "mobile" || contractLocked}
-              />
-            </div>
-            <Button type="button" variant="ghost" size="sm" onClick={store.undo}>
-              بازگشت
-            </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={store.redo}>
-              جلو
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              className="bg-[#D02327] hover:bg-[#B81E22]"
-              disabled={!canSaveDraft || draftSave === "saving"}
-              onClick={() => void saveDraft()}
-            >
-              {draftSave === "saving" ? "در حال ذخیره…" : "ذخیرهٔ پیش‌نویس"}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled
-              title={HERO_PUBLISH_DISABLED_EXPLANATION_FA}
-            >
-              انتشار (غیرفعال)
-            </Button>
-          </div>
-        </div>
-      </header>
-
-      <HeroStudioStatusPanel
-        draftLoad={draftLoad}
-        draftSave={draftSave}
-        dirty={dirty}
-        issues={issues}
-        publishedState={publishedState}
-      />
-
-      {contractLocked ? (
-        <div
-          role="note"
-          className="rounded-2xl border border-[#E8E8E8] bg-white px-4 py-2 text-[11px] font-bold leading-relaxed text-[#5E5F5E]"
-        >
-          {REBORN_FIVE_CONTRACT_HINT_FA}
-        </div>
-      ) : null}
-
+  const recoveryAlerts = (
+    <>
+      <HeroStudioContractNote />
       {draftLoad === "error" && loadErrorFa ? (
         <DraftLoadErrorAlert
           loadErrorFa={loadErrorFa}
@@ -219,29 +135,50 @@ export function HeroBuilderShell() {
           onRetry={() => void reloadServerDraft()}
         />
       ) : null}
-
       {draftSave === "conflict" ? (
-        <div className="rounded-2xl border border-amber-400/80 bg-amber-50 px-4 py-3 text-xs font-bold leading-relaxed text-amber-950">
-          نسخهٔ پیش‌نویس روی سرور جدیدتر است. بارگذاری مجدد، تغییرات محلی را حذف می‌کند.
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="ms-2"
-            onClick={() => {
-              if (dirty && !reloadAfterConflictRef.current) {
-                reloadAfterConflictRef.current = true;
-                toast.message("برای بارگذاری مجدد دوباره کلیک کنید — تغییرات محلی پاک می‌شود");
-                return;
-              }
-              reloadAfterConflictRef.current = false;
-              void reloadServerDraft({ force: true });
-            }}
-          >
-            بارگذاری مجدد از سرور
-          </Button>
-        </div>
+        <HeroStudioDraftConflictBanner onReloadClick={handleConflictReload} />
       ) : null}
+    </>
+  );
+
+  const chrome = (
+    <>
+      <HeroStudioToolbar
+        mode={workspaceMode}
+        draftSave={draftSave}
+        canSaveDraft={canSaveDraft}
+        onSaveDraft={() => void saveDraft()}
+      />
+      <HeroStudioStatusPanel
+        draftLoad={draftLoad}
+        draftSave={draftSave}
+        dirty={dirty}
+        issues={issues}
+        publishedState={publishedState}
+      />
+      {recoveryAlerts}
+    </>
+  );
+
+  if (workspaceMode === "dock") {
+    return (
+      <div
+        className="flex min-h-[calc(100vh-7.5rem)] flex-col gap-3"
+        data-testid="hero-studio-dock-workspace"
+      >
+        {chrome}
+        <HeroDockManager onBack={() => setWorkspaceMode("edit")} />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      dir="rtl"
+      className="flex min-h-[calc(100vh-7.5rem)] flex-col gap-3"
+      data-testid="hero-studio-v2-workspace"
+    >
+      {chrome}
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 xl:flex-row">
         <HeroSlideRail
@@ -249,7 +186,7 @@ export function HeroBuilderShell() {
           onOpenDock={() => setWorkspaceMode("dock")}
         />
 
-        <section className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
+        <section className="flex min-h-0 min-w-0 flex-1 flex-col gap-3" data-testid="hero-studio-preview-column">
           {project.previewDevice === "mobile" && activeSlide && !activeSlide.isPlaceholder ? (
             <div className="rounded-2xl border border-[#E8E8E8] bg-card p-3 shadow-sm">
               <MobilePresetPicker
@@ -259,7 +196,7 @@ export function HeroBuilderShell() {
             </div>
           ) : null}
 
-          <div className="flex min-h-0 flex-1 flex-col overflow-auto rounded-[1.5rem] bg-[linear-gradient(165deg,#ececec,#f7f7f7)] p-3 shadow-sm ring-1 ring-inset ring-[#E0E0E0] sm:p-4">
+          <div className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto rounded-[1.5rem] bg-[linear-gradient(165deg,#ececec,#f7f7f7)] p-3 shadow-sm ring-1 ring-inset ring-[#E0E0E0] sm:p-4">
             <div
               className="mx-auto w-full transition-all duration-300"
               style={{ width: frameWidth, maxWidth: "100%" }}
@@ -302,7 +239,10 @@ export function HeroBuilderShell() {
           </div>
         </section>
 
-        <aside className="flex min-h-0 w-full shrink-0 flex-col overflow-hidden rounded-[1.5rem] border border-[#E8E8E8] bg-card shadow-sm xl:w-[min(24rem,34vw)]">
+        <aside
+          className="flex min-h-0 w-full shrink-0 flex-col overflow-hidden rounded-[1.5rem] border border-[#E8E8E8] bg-card shadow-sm xl:w-[min(24rem,34vw)]"
+          data-testid="hero-studio-settings-column"
+        >
           <div className="shrink-0 border-b border-[#E8E8E8] px-3 py-2">
             <p className="text-xs font-bold text-[#5E5F5E]">
               {project.previewDevice === "mobile" ? "ویرایش · موبایل (متن و CTA)" : "ویرایش اسلاید"}
@@ -404,6 +344,7 @@ function DraftLoadErrorAlert({
   return (
     <div
       role="alert"
+      data-testid="hero-studio-draft-load-error"
       className="rounded-2xl border border-[#D02327]/30 bg-[#FFF5F5] px-4 py-3 text-xs font-bold leading-relaxed text-[#D02327]"
     >
       <p>{loadErrorFa}</p>

@@ -24,10 +24,20 @@
 | Category dock | Embedded in desktop preview | Separate `HeroCategoryOrbs` below hero |
 | Data source | Server draft | Static `hero-design.json` in shop image (today) |
 
-## Screenshots
+## Screenshots (Playwright mock, 2026-11-09)
 
-- **Before:** three-phase tabs (اسلایدها / داک / تنظیمات) on `origin/main` pre-2A — capture from git parent if needed.
-- **After:** `audit/hero-studio-v2-phase2a/screenshots/` (when Playwright capture run).
+| Viewport | Before (`7feb2f10`) | After (PR #588) |
+|----------|---------------------|-----------------|
+| 1440×900 | `screenshots/before/hero-design-1440x900.png` | `screenshots/after/hero-design-1440x900.png` |
+| 1280×800 | `screenshots/before/hero-design-1280x800.png` | `screenshots/after/hero-design-1280x800.png` |
+| 390×844 | `screenshots/before/hero-design-390x844.png` | `screenshots/after/hero-design-390x844.png` |
+
+**Limitation:** reborn-5 hero image assets are not copied into Admin `public/` in mock mode; mobile check asserts `src` switches to `mobileImageUrl` (not `naturalWidth > 0` when assets 404).
+
+## Dock mode UX (Phase 2A review)
+
+- Shared `HeroStudioToolbar` exposes **ذخیرهٔ پیش‌نویس** in dock workspace.
+- Draft load error + ETag conflict banners remain visible in dock mode.
 
 ## Tests (local)
 
