@@ -4,31 +4,27 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   featuredIndexForSlide,
-  HERO_FEATURED_SLOT_COUNT,
-  HERO_SLIDE_SLOT_COUNT,
   MOBILE_COMPOSE_PRESETS,
   useHeroBuilderStore,
 } from "@/entities/hero";
 import type { MobileComposePreset } from "@/entities/hero";
 import { useCategories } from "@/features/catalog/queries";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
-import { publishHeroPack } from "../lib/publish-hero";
 import { env } from "@/config/env";
 import { useServerHeroDraft } from "../lib/use-server-hero-draft";
-import {
-  isServerRebornFiveDraftMode,
-  REBORN_FIVE_CONTRACT_HINT_FA,
-} from "../lib/reborn-five-contract";
-import {
-  isLegacyHeroFilePublishEnabled,
-  LEGACY_HERO_FILE_PUBLISH_DISABLED_FA,
-} from "../lib/legacy-publish";
+import { useHeroPublishedSummary } from "../lib/use-hero-published-summary";
+import { isServerRebornFiveDraftMode } from "../lib/reborn-five-contract";
 import { HeroDockManager } from "./hero-dock-manager";
 import { HeroPreview } from "./hero-preview";
 import { HeroSettingsSidebar } from "./hero-settings-sidebar";
-import { HeroSlidePicker } from "./hero-slide-picker";
+import { HeroSlideRail } from "./hero-slide-rail";
+import { HeroStudioStatusPanel } from "./hero-studio-status-panel";
+import {
+  HeroStudioContractNote,
+  HeroStudioDraftConflictBanner,
+  HeroStudioToolbar,
+} from "./hero-studio-chrome";
 
 function resolveSlidePreset(
   slide: { mobilePreset?: MobileComposePreset } | undefined,
@@ -37,18 +33,11 @@ function resolveSlidePreset(
   return slide?.mobilePreset ?? projectPreset ?? "balanced";
 }
 
-type Phase = "slides" | "dock" | "edit";
-
-const PHASE_TABS: { id: Phase; label: string }[] = [
-  { id: "slides", label: "اسلایدها" },
-  { id: "dock", label: "داک" },
-  { id: "edit", label: "تنظیمات و پیش‌نمایش" },
-];
+type WorkspaceMode = "edit" | "dock";
 
 export function HeroBuilderShell() {
-  const legacyFilePublishEnabled = isLegacyHeroFilePublishEnabled();
-  const [phase, setPhase] = useState<Phase>("slides");
-  const [publishing, setPublishing] = useState(false);
+  const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>("edit");
+  const draft = useServerHeroDraft();
   const {
     draftLoad,
     draftSave,
@@ -63,8 +52,9 @@ export function HeroBuilderShell() {
     requestDiscardReloadConfirmation,
     cancelDiscardReloadConfirmation,
     confirmDiscardAndReloadServerDraft,
-  } = useServerHeroDraft();
+  } = draft;
 
+  const publishedState = useHeroPublishedSummary();
   const store = useHeroBuilderStore();
   const { data: tree = [] } = useCategories();
   const { project, dirty } = store;
@@ -72,6 +62,7 @@ export function HeroBuilderShell() {
   const activeSlide = store.activeSlide();
   const activeMobilePreset = resolveSlidePreset(activeSlide, project.mobilePreset);
   const issues = store.validationIssues();
+  const contractLocked = isServerRebornFiveDraftMode();
 
   useEffect(() => {
     if (!dirty || env.USE_MOCK) return;
@@ -105,421 +96,300 @@ export function HeroBuilderShell() {
         ? "3 / 4"
         : "16 / 10";
 
-  const publish = async () => {
-    const blockers = store.validationIssues();
-    if (blockers.length) {
-      toast.error(blockers[0]!.message);
+  const useMobileHeroArt = project.previewDevice === "mobile";
+  const previewLockDrag =
+    project.previewDevice === "mobile" || contractLocked || project.previewDevice === "tablet";
+
+  const draftSaveLabel =
+    draftLoad === "loading"
+      ? "پیش‌نویس: بارگذاری"
+      : dirty
+        ? "پیش‌نویس: ذخیره‌نشده"
+        : draftSave === "saved"
+          ? "پیش‌نویس: همگام با سرور"
+          : draftSave === "conflict"
+            ? "پیش‌نویس: تعارض ETag"
+            : "پیش‌نویس: سرور";
+
+  const handleConflictReload = () => {
+    if (dirty && !reloadAfterConflictRef.current) {
+      reloadAfterConflictRef.current = true;
+      toast.message("برای بارگذاری مجدد دوباره کلیک کنید — تغییرات محلی پاک می‌شود");
       return;
     }
-    setPublishing(true);
-    try {
-      const pack = store.toPublishedPack();
-      if (pack.slides.length !== HERO_SLIDE_SLOT_COUNT) {
-        toast.error(`انتشار فقط با دقیقاً ${HERO_SLIDE_SLOT_COUNT} اسلاید فعال ممکن است`);
-        return;
-      }
-      const result = await publishHeroPack(pack);
-      if (result.fileOk) {
-        store.markClean();
-        const featuredCount = pack.categoryDock.categories.filter(
-          (c) => c.featuredOrder != null,
-        ).length;
-        toast.success(
-          `منتشر شد · ${pack.slides.length} اسلاید · ${featuredCount}/${HERO_FEATURED_SLOT_COUNT} داک${result.cms ? ` · CMS: ${result.cms.updated} به‌روز / ${result.cms.created} جدید` : ""}`,
-        );
-      } else {
-        toast.error(result.messageFa ?? result.detail ?? "انتشار فایل ناموفق بود");
-      }
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "خطا در انتشار");
-    } finally {
-      setPublishing(false);
-    }
+    reloadAfterConflictRef.current = false;
+    void reloadServerDraft({ force: true });
   };
 
-  return (
-    <div className="flex h-[calc(100vh-7.5rem)] min-h-[640px] flex-col gap-3">
-      <header className="rounded-2xl border border-[#E8E8E8] bg-card px-4 py-3 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <nav className="flex rounded-xl bg-[#F5F5F5] p-1" aria-label="مراحل هیرو">
-              {PHASE_TABS.map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => {
-                    if (tab.id === "edit" && activeSlide?.isPlaceholder) {
-                      toast.message("اول یک اسلات اسلاید را پر کنید");
-                      setPhase("slides");
-                      return;
-                    }
-                    setPhase(tab.id);
-                  }}
-                  className={cn(
-                    "rounded-lg px-3 py-1.5 text-[11px] font-bold transition",
-                    phase === tab.id
-                      ? "bg-card text-[#1A1A1A] shadow-sm"
-                      : "text-[#5E5F5E] hover:text-[#1A1A1A]",
-                  )}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </nav>
-            {draftLoad === "loading" ? (
-              <span className="rounded-lg bg-[#F5F5F5] px-2 py-0.5 text-[10px] font-bold text-[#5E5F5E]">
-                در حال بارگذاری پیش‌نویس…
-              </span>
-            ) : null}
-            {draftLoad === "error" ? (
-              <span className="rounded-lg bg-[#D02327]/10 px-2 py-0.5 text-[10px] font-bold text-[#D02327]">
-                خطا در بارگذاری پیش‌نویس
-              </span>
-            ) : null}
-            {dirty ? (
-              <span className="rounded-lg bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-700">
-                تغییرات ذخیره‌نشده
-              </span>
-            ) : draftSave === "saved" ? (
-              <span className="rounded-lg bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
-                پیش‌نویس ذخیره شد
-              </span>
-            ) : null}
-            {draftSave === "saving" ? (
-              <span className="rounded-lg bg-[#F5F5F5] px-2 py-0.5 text-[10px] font-bold text-[#5E5F5E]">
-                در حال ذخیره…
-              </span>
-            ) : null}
-            {draftSave === "conflict" ? (
-              <span className="rounded-lg bg-[#D02327]/10 px-2 py-0.5 text-[10px] font-bold text-[#D02327]">
-                تعارض نسخه
-              </span>
-            ) : null}
-            {issues.length ? (
-              <span className="rounded-lg bg-[#D02327]/10 px-2 py-0.5 text-[10px] font-bold text-[#D02327]">
-                {issues.length} مورد برای انتشار
-              </span>
-            ) : null}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {phase === "edit" ? (
-              <>
-                <div className="flex items-center gap-2 rounded-xl bg-[#F5F5F5] px-2.5 py-1.5">
-                  <span className="text-[11px] font-bold text-[#5E5F5E]">گرید</span>
-                  <Switch
-                    checked={project.showGrid}
-                    onCheckedChange={(showGrid) => store.setGrid({ showGrid })}
-                    disabled={project.previewDevice === "mobile"}
-                  />
-                  <span className="text-[11px] font-bold text-[#5E5F5E]">اسنپ</span>
-                  <Switch
-                    checked={project.snapToGrid}
-                    onCheckedChange={(snapToGrid) => store.setGrid({ snapToGrid })}
-                    disabled={project.previewDevice === "mobile"}
-                  />
-                </div>
-                <div className="flex rounded-xl bg-[#F5F5F5] p-1">
-                  {(["desktop", "tablet", "mobile"] as const).map((device) => (
-                    <button
-                      key={device}
-                      type="button"
-                      onClick={() => store.setPreviewDevice(device)}
-                      className={cn(
-                        "rounded-lg px-3 py-1.5 text-[11px] font-bold transition",
-                        project.previewDevice === device
-                          ? "bg-card text-[#1A1A1A] shadow-sm"
-                          : "text-[#5E5F5E]",
-                      )}
-                    >
-                      {device === "desktop" ? "دسکتاپ" : device === "tablet" ? "تبلت" : "موبایل"}
-                    </button>
-                  ))}
-                </div>
-                <Button type="button" variant="ghost" size="sm" onClick={store.undo}>
-                  بازگشت
-                </Button>
-                <Button type="button" variant="ghost" size="sm" onClick={store.redo}>
-                  جلو
-                </Button>
-              </>
-            ) : null}
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={!canSaveDraft || draftSave === "saving"}
-              onClick={() => void saveDraft()}
-            >
-              {draftSave === "saving" ? "در حال ذخیره…" : "ذخیرهٔ پیش‌نویس"}
-            </Button>
-            <span
-              title={
-                legacyFilePublishEnabled
-                  ? undefined
-                  : LEGACY_HERO_FILE_PUBLISH_DISABLED_FA
-              }
-              className="inline-flex"
-            >
-              <Button
-                type="button"
-                size="sm"
-                disabled={publishing || !legacyFilePublishEnabled}
-                onClick={() => void publish()}
-              >
-                {publishing ? "در حال انتشار…" : "انتشار روی سایت"}
-              </Button>
-            </span>
-          </div>
-        </div>
-      </header>
-
-      {isServerRebornFiveDraftMode() ? (
-        <div
-          role="note"
-          className="rounded-2xl border border-[#E8E8E8] bg-white px-4 py-3 text-xs font-bold leading-relaxed text-[#5E5F5E]"
-        >
-          {REBORN_FIVE_CONTRACT_HINT_FA}
-        </div>
+  const recoveryAlerts = (
+    <>
+      <HeroStudioContractNote />
+      {draftLoad === "error" && loadErrorFa ? (
+        <DraftLoadErrorAlert
+          loadErrorFa={loadErrorFa}
+          loadBlockedByLocalEdits={loadBlockedByLocalEdits}
+          discardReloadConfirmPending={discardReloadConfirmPending}
+          onRequestDiscard={() => requestDiscardReloadConfirmation()}
+          onConfirmDiscard={() => void confirmDiscardAndReloadServerDraft()}
+          onCancelDiscard={() => cancelDiscardReloadConfirmation()}
+          onRetry={() => void reloadServerDraft()}
+        />
       ) : null}
+      {draftSave === "conflict" ? (
+        <HeroStudioDraftConflictBanner onReloadClick={handleConflictReload} />
+      ) : null}
+    </>
+  );
+
+  const chrome = (
+    <>
+      <HeroStudioToolbar
+        mode={workspaceMode}
+        draftSave={draftSave}
+        canSaveDraft={canSaveDraft}
+        onSaveDraft={() => void saveDraft()}
+      />
+      <HeroStudioStatusPanel
+        draftLoad={draftLoad}
+        draftSave={draftSave}
+        dirty={dirty}
+        issues={issues}
+        publishedState={publishedState}
+      />
+      {recoveryAlerts}
+    </>
+  );
+
+  if (workspaceMode === "dock") {
+    return (
+      <div
+        className="flex min-h-[calc(100vh-7.5rem)] flex-col gap-3"
+        data-testid="hero-studio-dock-workspace"
+      >
+        {chrome}
+        <HeroDockManager onBack={() => setWorkspaceMode("edit")} />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      dir="rtl"
+      className="flex min-h-[calc(100vh-7.5rem)] flex-col gap-3"
+      data-testid="hero-studio-v2-workspace"
+    >
+      {chrome}
 
       <div
-        role="status"
-        className="rounded-2xl border border-[#E8E8E8] bg-[#FAFAFA] px-4 py-3 text-xs font-bold leading-relaxed text-[#1A1A1A]"
+        className="flex min-h-0 flex-1 flex-col gap-3 min-[1680px]:flex-row min-[1680px]:items-stretch"
+        data-testid="hero-studio-workspace-grid"
       >
-        ذخیرهٔ پیش‌نویس روی سرور (نسخه‌دار) فعال است. انتشار روی سایت هنوز غیرفعال است و به تأیید جداگانه نیاز دارد.
-      </div>
+        <HeroSlideRail
+          draftSaveLabel={draftSaveLabel}
+          onOpenDock={() => setWorkspaceMode("dock")}
+        />
 
-      {draftLoad === "error" && loadErrorFa ? (
-        <div
-          role="alert"
-          className="rounded-2xl border border-[#D02327]/30 bg-[#FFF5F5] px-4 py-3 text-xs font-bold leading-relaxed text-[#D02327]"
+        <section
+          className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 min-[1680px]:min-w-[min(100%,42rem)]"
+          data-testid="hero-studio-preview-column"
         >
-          <p>{loadErrorFa}</p>
-          {loadBlockedByLocalEdits ? (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {!discardReloadConfirmPending ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => requestDiscardReloadConfirmation()}
-                >
-                  بارگذاری مجدد از سرور (حذف تغییرات محلی)
-                </Button>
-              ) : (
-                <>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => void confirmDiscardAndReloadServerDraft()}
-                  >
-                    بله، حذف تغییرات محلی و بارگذاری مجدد
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => cancelDiscardReloadConfirmation()}
-                  >
-                    انصراف — نگه‌داشتن تغییرات محلی
-                  </Button>
-                </>
-              )}
-            </div>
-          ) : (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="mt-2"
-              onClick={() => void reloadServerDraft()}
-            >
-              تلاش دوباره
-            </Button>
-          )}
-        </div>
-      ) : null}
-
-      {draftSave === "conflict" ? (
-        <div className="rounded-2xl border border-amber-400/80 bg-amber-50 px-4 py-3 text-xs font-bold leading-relaxed text-amber-950">
-          نسخهٔ پیش‌نویس روی سرور جدیدتر است. اگر بارگذاری مجدد کنید، تغییرات ذخیره‌نشدهٔ محلی از بین می‌رود.
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="ms-2"
-            onClick={() => {
-              if (dirty && !reloadAfterConflictRef.current) {
-                reloadAfterConflictRef.current = true;
-                toast.message("برای بارگذاری مجدد دوباره کلیک کنید — تغییرات محلی پاک می‌شود");
-                return;
-              }
-              reloadAfterConflictRef.current = false;
-              void reloadServerDraft({ force: true });
-            }}
-          >
-            بارگذاری مجدد از سرور
-          </Button>
-        </div>
-      ) : null}
-
-      {!legacyFilePublishEnabled ? (
-        <div
-          role="status"
-          className="rounded-2xl border border-amber-300/80 bg-amber-50 px-4 py-3 text-xs font-bold leading-relaxed text-amber-950"
-        >
-          {LEGACY_HERO_FILE_PUBLISH_DISABLED_FA}
-        </div>
-      ) : null}
-
-      {phase === "slides" ? (
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <HeroSlidePicker
-            onEnter={() => setPhase("edit")}
-            onOpenDock={() => setPhase("dock")}
-          />
-        </div>
-      ) : null}
-
-      {phase === "dock" ? (
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <HeroDockManager onBack={() => setPhase("slides")} />
-        </div>
-      ) : null}
-
-      {phase === "edit" ? (
-        <>
           {project.previewDevice === "mobile" && activeSlide && !activeSlide.isPlaceholder ? (
             <div className="rounded-2xl border border-[#E8E8E8] bg-card p-3 shadow-sm">
-              <div className="mb-2 flex items-baseline justify-between gap-2 px-1">
-                <h2 className="text-xs font-black text-[#1A1A1A]">قالب موبایل این اسلاید</h2>
-                <span className="text-[10px] text-[#5E5F5E]">
-                  فقط متن و دکمه — چیدمان از قالب
-                </span>
-              </div>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {MOBILE_COMPOSE_PRESETS.map((p) => {
-                  const selected = activeMobilePreset === p.id;
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => store.setSlideMobilePreset(activeSlide.id, p.id)}
-                      className={cn(
-                        "rounded-xl px-3 py-2.5 text-start transition ring-1 ring-inset",
-                        selected
-                          ? "bg-[#D02327] text-white ring-[#D02327]"
-                          : "bg-[#F5F5F5] text-[#1A1A1A] ring-[#E8E8E8] hover:bg-[#EFEFEF]",
-                      )}
-                    >
-                      <div className="text-[11px] font-black">{p.label}</div>
-                      <div
-                        className={cn(
-                          "mt-0.5 text-[9px] leading-snug",
-                          selected ? "text-white/80" : "text-[#5E5F5E]",
-                        )}
-                      >
-                        {p.hint}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
+              <MobilePresetPicker
+                activeMobilePreset={activeMobilePreset}
+                slideId={activeSlide.id}
+              />
             </div>
           ) : null}
 
-          <div className="flex gap-2 overflow-x-auto pb-1">
-            {[...project.slides]
-              .sort((a, b) => a.sortOrder - b.sortOrder)
-              .map((slide, i) => (
-                <button
-                  key={slide.id}
-                  type="button"
-                  onClick={() => {
-                    if (slide.isPlaceholder) {
-                      toast.message("این اسلات خالی است — از تب اسلایدها پر کنید");
-                      setPhase("slides");
+          <div className="flex min-h-[28rem] flex-1 flex-col overflow-x-hidden overflow-y-auto rounded-[1.5rem] bg-[linear-gradient(165deg,#ececec,#f7f7f7)] p-3 shadow-sm ring-1 ring-inset ring-[#E0E0E0] sm:p-4">
+            <div
+              className="mx-auto w-full max-w-full transition-all duration-300"
+              style={{ width: frameWidth, maxWidth: "100%" }}
+            >
+              <div
+                style={{ aspectRatio: frameAspect }}
+                className="w-full min-h-[12rem] overflow-hidden rounded-2xl"
+                data-testid="hero-studio-preview-frame"
+              >
+                <HeroPreview
+                  className="!h-full !min-h-0 rounded-2xl"
+                  config={config}
+                  selectedLayerId={store.selectedLayerId}
+                  showGrid={project.showGrid && project.previewDevice === "desktop" && !contractLocked}
+                  gridSize={project.gridSize}
+                  lockDrag={previewLockDrag}
+                  useMobileBackground={useMobileHeroArt}
+                  mobilePreset={
+                    project.previewDevice === "mobile" ? activeMobilePreset : null
+                  }
+                  featuredOrbs={project.categoryDock?.categories
+                    ?.filter((c) => c.featuredOrder != null)
+                    .sort((a, b) => (a.featuredOrder ?? 0) - (b.featuredOrder ?? 0))
+                    .map((c) => ({ key: c.key, name: c.name, icon: c.icon }))}
+                  activeOrbIndex={featuredIndexForSlide(activeSlide, project.categoryDock)}
+                  onSelectOrb={(orbKey) => {
+                    const linked = project.slides.find(
+                      (s) => s.config.linkedOrbKey === orbKey && !s.isPlaceholder,
+                    );
+                    if (linked) {
+                      store.selectSlide(linked.id);
                       return;
                     }
-                    store.selectSlide(slide.id);
+                    toast.message("این پاور به اسلایدی وصل نیست — از داک وصل کنید");
                   }}
-                  className={cn(
-                    "shrink-0 rounded-xl px-3 py-2 text-xs font-bold",
-                    project.activeSlideId === slide.id
-                      ? "bg-[#D02327] text-white"
-                      : "border border-[#E8E8E8] bg-card text-[#1A1A1A]",
-                    slide.isPlaceholder && "border-dashed opacity-60",
-                    !slide.isActive && !slide.isPlaceholder && "opacity-60",
-                  )}
-                >
-                  {i + 1}. {slide.isPlaceholder ? "خالی" : slide.name}
-                  {slide.config.linkedOrbKey ? (
-                    <span className="ms-1 text-[9px] opacity-70">· داک</span>
-                  ) : null}
-                </button>
-              ))}
-          </div>
-
-          <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_min(380px,34vw)]">
-            <div className="flex min-h-0 flex-col overflow-auto rounded-[1.5rem] bg-[linear-gradient(165deg,#ececec,#f7f7f7)] p-4 shadow-sm ring-1 ring-inset ring-[#E0E0E0]">
-              <div
-                className="mx-auto my-auto w-full transition-all duration-300"
-                style={{ width: frameWidth, maxWidth: "100%" }}
-              >
-                <div style={{ aspectRatio: frameAspect }} className="w-full overflow-hidden rounded-2xl">
-                  <HeroPreview
-                    className="!h-full !min-h-0 rounded-2xl"
-                    config={config}
-                    selectedLayerId={store.selectedLayerId}
-                    showGrid={project.showGrid && project.previewDevice !== "mobile"}
-                    gridSize={project.gridSize}
-                    lockDrag={project.previewDevice === "mobile"}
-                    mobilePreset={
-                      project.previewDevice === "mobile" ? activeMobilePreset : null
-                    }
-                    featuredOrbs={project.categoryDock?.categories
-                      ?.filter((c) => c.featuredOrder != null)
-                      .sort((a, b) => (a.featuredOrder ?? 0) - (b.featuredOrder ?? 0))
-                      .map((c) => ({ key: c.key, name: c.name, icon: c.icon }))}
-                    activeOrbIndex={featuredIndexForSlide(
-                      activeSlide,
-                      project.categoryDock,
-                    )}
-                    onSelectOrb={(orbKey) => {
-                      const linked = project.slides.find(
-                        (s) => s.config.linkedOrbKey === orbKey && !s.isPlaceholder,
-                      );
-                      if (linked) {
-                        store.selectSlide(linked.id);
-                        return;
-                      }
-                      toast.message("این پاور به اسلایدی وصل نیست — از تب داک وصل کنید");
-                    }}
-                    onSelectLayer={store.selectLayer}
-                    onMoveLayer={store.moveLayer}
-                  />
-                </div>
+                  onSelectLayer={store.selectLayer}
+                  onMoveLayer={store.moveLayer}
+                />
               </div>
-              <p className="mt-3 text-center text-[11px] text-[#5E5F5E]">
-                پیش‌نمایش: کلیک روی پاور، اسلاید متصل را نشان می‌دهد (در سایت زنده، پاور به صفحهٔ دسته می‌رود)
-              </p>
             </div>
-
-            <aside className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[1.5rem] border border-[#E8E8E8] bg-card p-3 shadow-sm">
-              <div className="mb-2 shrink-0 px-1 text-xs font-bold text-[#5E5F5E]">
-                {project.previewDevice === "mobile"
-                  ? "موبایل · متن و دکمه‌ها"
-                  : "تنظیمات اسلاید فعال"}
-              </div>
-              <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain pe-1">
-                <HeroSettingsSidebar />
-              </div>
-            </aside>
+            <p className="mt-3 text-center text-[11px] font-bold text-[#5E5F5E]">
+              پیش‌نمایش سازنده — نه رندر نهایی فروشگاه
+            </p>
           </div>
-        </>
-      ) : null}
+        </section>
+
+        <HeroStudioSettingsColumn previewDevice={project.previewDevice} />
+      </div>
+    </div>
+  );
+}
+
+function HeroStudioSettingsColumn({ previewDevice }: { previewDevice: "desktop" | "tablet" | "mobile" }) {
+  return (
+    <aside
+      className={cn(
+        "flex min-h-0 w-full shrink-0 flex-col overflow-hidden rounded-[1.5rem] border border-[#E8E8E8] bg-card shadow-sm",
+        "max-[1679px]:max-h-[min(42vh,28rem)]",
+        "min-[1680px]:w-[min(22rem,24vw)]",
+      )}
+      data-testid="hero-studio-settings-column"
+    >
+      <div className="shrink-0 border-b border-[#E8E8E8] px-3 py-2">
+        <p className="text-xs font-bold text-[#5E5F5E]">
+          {previewDevice === "mobile" ? "ویرایش · موبایل (متن و CTA)" : "ویرایش اسلاید"}
+        </p>
+      </div>
+      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-3">
+        <HeroSettingsSidebar />
+      </div>
+    </aside>
+  );
+}
+
+function MobilePresetPicker({
+  activeMobilePreset,
+  slideId,
+}: {
+  activeMobilePreset: MobileComposePreset;
+  slideId: string;
+}) {
+  const store = useHeroBuilderStore();
+  return (
+    <>
+      <MobilePresetHeader />
+      <MobilePresetGrid
+        activeMobilePreset={activeMobilePreset}
+        onSelect={(id: MobileComposePreset) => store.setSlideMobilePreset(slideId, id)}
+      />
+    </>
+  );
+}
+
+function MobilePresetHeader() {
+  return (
+    <div className="mb-2 flex items-baseline justify-between gap-2 px-1">
+      <h2 className="text-xs font-black text-[#1A1A1A]">قالب موبایل این اسلاید</h2>
+      <span className="text-[10px] text-[#5E5F5E]">متن/CTA — چیدمان کمپین ثابت</span>
+    </div>
+  );
+}
+
+function MobilePresetGrid({
+  activeMobilePreset,
+  onSelect,
+}: {
+  activeMobilePreset: MobileComposePreset;
+  onSelect: (id: MobileComposePreset) => void;
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {MOBILE_COMPOSE_PRESETS.map((p) => {
+        const selected = activeMobilePreset === p.id;
+        return (
+          <button
+            key={p.id}
+            type="button"
+            onClick={() => onSelect(p.id)}
+            className={cn(
+              "rounded-xl px-3 py-2.5 text-start transition ring-1 ring-inset",
+              selected
+                ? "bg-[#D02327] text-white ring-[#D02327]"
+                : "bg-[#F5F5F5] text-[#1A1A1A] ring-[#E8E8E8] hover:bg-[#EFEFEF]",
+            )}
+          >
+            <div className="text-[11px] font-black">{p.label}</div>
+            <div
+              className={cn(
+                "mt-0.5 text-[9px] leading-snug",
+                selected ? "text-white/80" : "text-[#5E5F5E]",
+              )}
+            >
+              {p.hint}
+            </div>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function DraftLoadErrorAlert({
+  loadErrorFa,
+  loadBlockedByLocalEdits,
+  discardReloadConfirmPending,
+  onRequestDiscard,
+  onConfirmDiscard,
+  onCancelDiscard,
+  onRetry,
+}: {
+  loadErrorFa: string;
+  loadBlockedByLocalEdits: boolean;
+  discardReloadConfirmPending: boolean;
+  onRequestDiscard: () => void;
+  onConfirmDiscard: () => void;
+  onCancelDiscard: () => void;
+  onRetry: () => void;
+}) {
+  return (
+    <div
+      role="alert"
+      data-testid="hero-studio-draft-load-error"
+      className="rounded-2xl border border-[#D02327]/30 bg-[#FFF5F5] px-4 py-3 text-xs font-bold leading-relaxed text-[#D02327]"
+    >
+      <p>{loadErrorFa}</p>
+      {loadBlockedByLocalEdits ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {!discardReloadConfirmPending ? (
+            <Button type="button" size="sm" variant="outline" onClick={onRequestDiscard}>
+              بارگذاری مجدد از سرور (حذف تغییرات محلی)
+            </Button>
+          ) : (
+            <>
+              <Button type="button" size="sm" variant="outline" onClick={onConfirmDiscard}>
+                بله، حذف تغییرات محلی و بارگذاری مجدد
+              </Button>
+              <Button type="button" size="sm" variant="ghost" onClick={onCancelDiscard}>
+                انصراف
+              </Button>
+            </>
+          )}
+        </div>
+      ) : (
+        <Button type="button" size="sm" variant="outline" className="mt-2" onClick={onRetry}>
+          تلاش دوباره
+        </Button>
+      )}
     </div>
   );
 }

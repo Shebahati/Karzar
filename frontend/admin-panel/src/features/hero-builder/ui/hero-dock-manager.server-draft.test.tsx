@@ -5,17 +5,11 @@ import { createDefaultProject, useHeroBuilderStore } from "@/entities/hero";
 
 import { HeroDockManager } from "./hero-dock-manager";
 
-const publishHeroPack = vi.fn();
-
 vi.mock("@/features/catalog/queries", () => ({
   useCategories: () => ({
     data: [{ id: 99, name: "L1 Cat", parent_id: null }],
     isLoading: false,
   }),
-}));
-
-vi.mock("../lib/publish-hero", () => ({
-  publishHeroPack: (...args: unknown[]) => publishHeroPack(...args),
 }));
 
 vi.mock("../lib/reborn-five-contract", () => ({
@@ -79,12 +73,10 @@ describe("HeroDockManager server-draft safety", () => {
     });
   });
 
-  it("blocks legacy publish from dock manager", async () => {
+  it("shows disabled publish control in dock manager", async () => {
     render(<HeroDockManager onBack={() => undefined} />);
-    const publishBtn = screen.getAllByRole("button", { name: "انتشار روی سایت" })[0];
+    const publishBtn = screen.getAllByRole("button", { name: "انتشار (غیرفعال)" })[0];
     expect((publishBtn as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(publishBtn);
-    expect(publishHeroPack).not.toHaveBeenCalled();
   });
 
   it("blocks structural dock sync actions", async () => {
