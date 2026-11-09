@@ -13,7 +13,11 @@ After successful **Publish** or **Rollback**, `syncDraftAfterPublication()`:
 
 An operator with **unsaved local edits** can still press **Save** after publication. The save may target a **stale baseline** relative to the new server `lock_version` / pack content, or apply local deltas onto a baseline that no longer matches what was published.
 
-## Required fix (separate PR)
+## Fix
+
+Implemented in PR **Admin ETag safety** (`feat/hero-studio-admin-etag-safety`). See `audit/hero-studio-admin-etag-safety/DELIVERABLES.md`.
+
+## Original requirements (separate PR)
 
 1. When dirty after publish/rollback sync, set `saveBlockedReason` (e.g. `server_revision_advanced`).
 2. Disable **Save** until explicit **Reload from server** or **Discard local edits**.

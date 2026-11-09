@@ -23,6 +23,12 @@ import { HeroRevisionHistoryPanel } from "./hero-revision-history-panel";
 import type { HeroRevisionSummaryDto } from "../lib/hero-publication-types";
 import { isServerRebornFiveDraftMode } from "../lib/reborn-five-contract";
 import { stablePackJson } from "../lib/pack-serialization";
+import {
+  HERO_PUBLICATION_SUCCESS_DB_ONLY_FA,
+  HERO_STOREFRONT_UNCHANGED_FA,
+} from "../lib/hero-publication-config";
+import { releaseHeroDraftMutation } from "../lib/hero-draft-mutation-lock";
+import { runPostPublicationWorkspaceRefresh } from "../lib/post-publication-workspace-refresh";
 import { HeroDockManager } from "./hero-dock-manager";
 import { HeroPreview } from "./hero-preview";
 import { HeroSettingsSidebar } from "./hero-settings-sidebar";
@@ -31,6 +37,7 @@ import { HeroStudioStatusPanel } from "./hero-studio-status-panel";
 import {
   HeroStudioContractNote,
   HeroStudioDraftConflictBanner,
+  HeroStudioPostPublicationBanner,
   HeroStudioToolbar,
 } from "./hero-studio-chrome";
 
@@ -63,6 +70,8 @@ export function HeroBuilderShell() {
     getPublishablePack,
     syncDraftAfterPublication,
     packBaselineTick,
+    saveBlockedReason,
+    publicationSyncBusy,
   } = draft;
 
   const { state: publishedState, reload: reloadPublished } = useHeroPublishedSummary();
@@ -88,6 +97,8 @@ export function HeroBuilderShell() {
     publicationUi &&
     draftLoad === "ready" &&
     !dirty &&
+    !saveBlockedReason &&
+    !publicationSyncBusy &&
     draftSave !== "saving" &&
     draftSave !== "conflict" &&
     publishablePackJson !== null;
@@ -103,19 +114,30 @@ export function HeroBuilderShell() {
     publicationUi &&
     draftLoad === "ready" &&
     !dirty &&
+    !saveBlockedReason &&
+    !publicationSyncBusy &&
     draftSave !== "saving" &&
     draftSave !== "conflict" &&
     issues.length === 0 &&
     serverValidationReady;
 
   const refreshAfterPublication = async () => {
-    await reloadPublished();
-    await reloadRevisions();
-    const sync = await syncDraftAfterPublication();
-    if (sync.kind === "failed") {
-      toast.error(sync.message);
+    try {
+      const sync = await runPostPublicationWorkspaceRefresh({
+        reloadPublished,
+        reloadRevisions,
+        syncDraftAfterPublication,
+      });
+      if (sync.kind === "failed") {
+        toast.error(sync.message);
+        return;
+      }
+      toast.success(HERO_PUBLICATION_SUCCESS_DB_ONLY_FA);
+      toast.message(HERO_STOREFRONT_UNCHANGED_FA);
+      await serverValidation.runValidate();
+    } finally {
+      releaseHeroDraftMutation("publication");
     }
-    await serverValidation.runValidate();
   };
 
   const requestRollback = (revision: HeroRevisionSummaryDto) => {
@@ -123,8 +145,12 @@ export function HeroBuilderShell() {
       toast.error("قبل از بازگشت نسخه، پیش‌نویس را ذخیره کنید یا تغییرات ذخیره‌نشده را مدیریت کنید.");
       return;
     }
-    if (draftLoad !== "ready" || draftSave === "saving") {
+    if (draftLoad !== "ready" || draftSave === "saving" || publicationSyncBusy) {
       toast.error("تا پایان بارگذاری یا ذخیرهٔ پیش‌نویس، بازگشت نسخه ممکن نیست.");
+      return;
+    }
+    if (saveBlockedReason) {
+      toast.error("ابتدا تعارض پیش‌نویس پس از انتشار را با بارگذاری مجدد حل کنید.");
       return;
     }
     if (!publishedRevisionId) {
@@ -205,6 +231,15 @@ export function HeroBuilderShell() {
           onRetry={() => void reloadServerDraft()}
         />
       ) : null}
+      {saveBlockedReason ? (
+        <HeroStudioPostPublicationBanner
+          reason={saveBlockedReason}
+          confirmPending={discardReloadConfirmPending}
+          onRequestDiscard={() => requestDiscardReloadConfirmation()}
+          onConfirmDiscard={() => void confirmDiscardAndReloadServerDraft()}
+          onCancelDiscard={() => cancelDiscardReloadConfirmation()}
+        />
+      ) : null}
       {draftSave === "conflict" ? (
         <HeroStudioDraftConflictBanner onReloadClick={handleConflictReload} />
       ) : null}
@@ -234,7 +269,13 @@ export function HeroBuilderShell() {
         publishedRevisionId={publishedRevisionId}
         onReload={() => void reloadRevisions()}
         onRequestRollback={requestRollback}
-        rollbackBlocked={dirty || draftLoad !== "ready" || draftSave === "saving"}
+        rollbackBlocked={
+          dirty ||
+          draftLoad !== "ready" ||
+          draftSave === "saving" ||
+          publicationSyncBusy ||
+          !!saveBlockedReason
+        }
       />
       <HeroPublishDialog
         open={publishOpen}
