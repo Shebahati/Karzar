@@ -5,8 +5,11 @@ import path from "node:path";
 const MOCK_PHONE = "09120000000";
 const MOCK_PASSWORD = "Admin@123456";
 
-const REPO_ROOT = path.resolve(__dirname, "../../..");
+const REPO_ROOT = process.env.HERO_STUDIO_SCREENSHOT_ROOT
+  ? path.resolve(process.env.HERO_STUDIO_SCREENSHOT_ROOT)
+  : path.resolve(__dirname, "../../..");
 const CAPTURE_LABEL = process.env.HERO_STUDIO_CAPTURE ?? "after";
+const IS_AFTER = CAPTURE_LABEL === "after";
 const SCREENSHOT_DIR = path.join(
   REPO_ROOT,
   "audit/hero-studio-v2-phase2a/screenshots",
@@ -29,12 +32,102 @@ async function loginAsMockAdmin(page: Page) {
   });
 }
 
+async function waitForFontsReady(page: Page) {
+  await page.evaluate(async () => {
+    if (document.fonts?.ready) {
+      await document.fonts.ready;
+    }
+  });
+}
+
 async function assertNoHorizontalOverflow(page: Page) {
   const overflow = await page.evaluate(() => {
     const doc = document.documentElement;
     return doc.scrollWidth - doc.clientWidth;
   });
   expect(overflow).toBeLessThanOrEqual(2);
+}
+
+async function assertNoAuthSkeleton(page: Page) {
+  const gateSkeleton = page.locator(".min-h-screen.flex-col.gap-4 .animate-pulse");
+  await expect(gateSkeleton).toHaveCount(0, { timeout: 5000 });
+}
+
+async function waitForHeroWorkspaceReady(page: Page) {
+  await assertNoAuthSkeleton(page);
+
+  if (IS_AFTER) {
+    await expect(page.getByTestId("hero-studio-v2-workspace")).toBeVisible({
+      timeout: 45_000,
+    });
+    await expect(page.getByTestId("hero-studio-v2-workspace")).toHaveAttribute("dir", "rtl");
+    await expect(page.getByTestId("hero-studio-toolbar")).toBeVisible();
+    await expect(page.getByTestId("hero-studio-save-draft")).toBeVisible();
+    await expect(page.getByTestId("hero-studio-publish-disabled")).toBeDisabled();
+    const rail = page.getByRole("navigation", { name: "اسلایدهای هیرو" });
+    await expect(rail).toBeVisible();
+    for (const slot of ["H01", "H02", "H03", "H04", "H05"]) {
+      await expect(rail.getByText(slot, { exact: true })).toBeVisible();
+    }
+    await expect(page.getByTestId("hero-studio-preview-column")).toBeVisible();
+    await expect(page.getByTestId("hero-studio-settings-column")).toBeVisible();
+  } else {
+    await expect(page.getByRole("navigation", { name: "مراحل هیرو" })).toBeVisible({
+      timeout: 45_000,
+    });
+    await expect(page.getByRole("button", { name: "اسلایدها" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /اسلاید ثابت/ })).toBeVisible();
+    const loadDefault = page.getByRole("button", { name: "بارگذاری پیش‌فرض" });
+    if (await loadDefault.isEnabled()) {
+      await loadDefault.click();
+    }
+    await page.getByRole("button", { name: "تنظیمات و پیش‌نمایش" }).click();
+    await expect(page.locator("[data-hero-stage]")).toBeVisible({ timeout: 30_000 });
+  }
+
+  await waitForFontsReady(page);
+}
+
+async function waitForStageImageLoaded(page: Page) {
+  const img = page.locator("[data-hero-stage] img").first();
+  await expect(img).toBeVisible({ timeout: 20_000 });
+  await expect
+    .poll(
+      async () =>
+        img.evaluate(
+          (el: HTMLImageElement) => el.complete && el.naturalWidth > 0 && el.naturalHeight > 0,
+        ),
+      { timeout: 20_000 },
+    )
+    .toBe(true);
+}
+
+async function assertHeroImagesDesktopAndMobile(page: Page) {
+  if (IS_AFTER) {
+    await page.getByTestId("hero-preview-device-switch").getByRole("button", { name: "دسکتاپ" }).click();
+  } else {
+    await page.getByRole("button", { name: "دسکتاپ" }).click();
+  }
+  await waitForStageImageLoaded(page);
+  const desktopSrc = await page.locator("[data-hero-stage] img").first().getAttribute("src");
+  expect(desktopSrc).toBeTruthy();
+
+  if (IS_AFTER) {
+    await page.getByTestId("hero-preview-device-switch").getByRole("button", { name: "موبایل" }).click();
+    await waitForStageImageLoaded(page);
+    const mobileSrc = await page.locator("[data-hero-stage] img").first().getAttribute("src");
+    expect(mobileSrc).toBeTruthy();
+    expect(mobileSrc).not.toBe(desktopSrc);
+    return;
+  }
+
+  await page.getByRole("button", { name: "موبایل" }).click();
+  await waitForStageImageLoaded(page);
+}
+
+async function gotoHeroDesignReady(page: Page) {
+  await page.goto("/cms/hero-design", { waitUntil: "networkidle" });
+  await waitForHeroWorkspaceReady(page);
 }
 
 test.describe("Hero Studio V2 visual smoke", () => {
@@ -44,8 +137,6 @@ test.describe("Hero Studio V2 visual smoke", () => {
 
   test("capture and verify hero-design workspace", async ({ page }) => {
     await loginAsMockAdmin(page);
-    await page.goto("/cms/hero-design");
-    await page.waitForLoadState("networkidle");
 
     const viewports: { name: string; width: number; height: number }[] = [
       { name: "1440x900", width: 1440, height: 900 },
@@ -55,9 +146,16 @@ test.describe("Hero Studio V2 visual smoke", () => {
 
     for (const vp of viewports) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
-      await page.goto("/cms/hero-design");
-      await page.waitForLoadState("domcontentloaded");
+      await gotoHeroDesignReady(page);
       await assertNoHorizontalOverflow(page);
+      await assertHeroImagesDesktopAndMobile(page);
+      await gotoHeroDesignReady(page);
+
+      const skeletons = page.locator('[data-testid="hero-studio-v2-workspace"] .animate-pulse');
+      if (IS_AFTER) {
+        await expect(skeletons).toHaveCount(0);
+      }
+
       await page.screenshot({
         path: path.join(SCREENSHOT_DIR, `hero-design-${vp.name}.png`),
         fullPage: true,
@@ -65,38 +163,7 @@ test.describe("Hero Studio V2 visual smoke", () => {
     }
 
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/cms/hero-design");
-    await page.waitForLoadState("networkidle");
-
-    const isV2 = await page.getByTestId("hero-studio-v2-workspace").isVisible().catch(() => false);
-
-    if (isV2 && CAPTURE_LABEL === "after") {
-      await expect(page.getByTestId("hero-studio-v2-workspace")).toHaveAttribute("dir", "rtl");
-      const rail = page.getByRole("navigation", { name: "اسلایدهای هیرو" });
-      await expect(rail).toBeVisible();
-      for (const slot of ["H01", "H02", "H03", "H04", "H05"]) {
-        await expect(rail.getByText(slot, { exact: true })).toBeVisible();
-      }
-      await expect(page.getByTestId("hero-studio-preview-column")).toBeVisible();
-      await expect(page.getByTestId("hero-studio-settings-column")).toBeVisible();
-      await expect(page.getByTestId("hero-studio-publish-disabled")).toBeDisabled();
-
-      const heroStage = page.locator("[data-hero-stage] img").first();
-      await expect(heroStage).toBeVisible();
-      const desktopSrc = await heroStage.getAttribute("src");
-      await page.getByTestId("hero-preview-device-switch").getByRole("button", { name: "موبایل" }).click();
-      await expect
-        .poll(async () => heroStage.getAttribute("src"))
-        .not.toBe(desktopSrc);
-      const mobileSrc = await heroStage.getAttribute("src");
-      expect(mobileSrc).toMatch(/mobile|1280|4x3|reborn-5/i);
-      const naturalWidth = await heroStage.evaluate((img: HTMLImageElement) => img.naturalWidth);
-      if (naturalWidth > 0) {
-        expect(naturalWidth).toBeGreaterThan(0);
-      }
-
-      await page.getByTestId("hero-preview-device-switch").getByRole("button", { name: "دسکتاپ" }).click();
-      await expect(page.getByTestId("hero-studio-save-draft")).toBeVisible();
-    }
+    await gotoHeroDesignReady(page);
+    await assertHeroImagesDesktopAndMobile(page);
   });
 });
