@@ -13,6 +13,7 @@ import {
   type MobileComposePreset,
 } from "@/entities/hero";
 import { HeroBadgeView } from "./hero-badge-view";
+import { resolveHeroPreviewMediaUrl } from "../lib/hero-preview-media-url";
 
 function overlayCss(config: HeroBuilderConfig): string {
   const o = config.overlay;
@@ -198,9 +199,11 @@ export function HeroPreview({
 
   const move = lockDrag || mobilePreset ? undefined : onMoveLayer;
 
-  const fallbackImage = "/images/hero/karzar-metrology-lab.jpg";
-  const desktopSrc = cfg.background.imageUrl || fallbackImage;
-  const mobileSrc = cfg.background.mobileImageUrl || desktopSrc;
+  const fallbackImage = resolveHeroPreviewMediaUrl("/images/hero/karzar-metrology-lab.jpg");
+  const desktopSrc =
+    resolveHeroPreviewMediaUrl(cfg.background.imageUrl) ?? fallbackImage ?? cfg.background.imageUrl;
+  const mobileSrc =
+    resolveHeroPreviewMediaUrl(cfg.background.mobileImageUrl) ?? desktopSrc;
   const stageImageSrc = useMobileBackground || mobilePreset ? mobileSrc : desktopSrc;
 
   const gridBg =

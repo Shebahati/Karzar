@@ -9,8 +9,11 @@ export function isHeroPublicationUiEnabled(): boolean {
   return env.HERO_STUDIO_PUBLICATION_UI;
 }
 
-export const HERO_PUBLICATION_SUCCESS_DB_ONLY_FA =
-  "نسخه در پایگاه داده به‌روز شد. فروشگاه زنده هنوز از منبع قبلی خود می‌خواند — تغییر صفحهٔ اصلی را جداگانه تأیید کنید.";
+export const HERO_PUBLICATION_SUCCESS_FA =
+  "انتشار موفق بود. فروشگاه در حالت API-read همان revision منتشرشده را از API می‌خواند.";
 
-export const HERO_STOREFRONT_UNCHANGED_FA =
-  "موفقیت API انتشار به‌معنای تغییر فوری فروشگاه نیست.";
+/** @deprecated alias — use HERO_PUBLICATION_SUCCESS_FA */
+export const HERO_PUBLICATION_SUCCESS_DB_ONLY_FA = HERO_PUBLICATION_SUCCESS_FA;
+
+export const HERO_DRAFT_NOT_LIVE_FA =
+  "پیش‌نویس ذخیره‌شده روی فروشگاه زنده دیده نمی‌شود تا انتشار رسمی انجام شود.";

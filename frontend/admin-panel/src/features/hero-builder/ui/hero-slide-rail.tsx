@@ -7,12 +7,13 @@ import {
   useHeroBuilderStore,
 } from "@/entities/hero";
 import { cn } from "@/lib/utils";
+import { resolveHeroPreviewMediaUrl } from "../lib/hero-preview-media-url";
 
 const SLOT_LABELS = ["H01", "H02", "H03", "H04", "H05"] as const;
 
 function slideThumbUrl(imageUrl?: string | null, mobileImageUrl?: string | null): string | null {
   const src = imageUrl || mobileImageUrl;
-  return src && src.length ? src : null;
+  return src ? resolveHeroPreviewMediaUrl(src) : null;
 }
 
 export function HeroSlideRail({

@@ -13,6 +13,8 @@ import {
 } from "@/entities/hero";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+
+import { resolveHeroPreviewMediaUrl } from "../lib/hero-preview-media-url";
 import { toast } from "sonner";
 import {
   isCanonicalRebornSlideId,
@@ -195,7 +197,7 @@ export function HeroSlidePicker({
                   {bg ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={bg}
+                      src={resolveHeroPreviewMediaUrl(bg) ?? bg}
                       alt=""
                       className="h-full w-full object-cover"
                       style={{ objectPosition: slide.config.background.focal || "center" }}

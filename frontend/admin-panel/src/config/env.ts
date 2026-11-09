@@ -8,6 +8,9 @@
  */
 export const env = {
   API_BASE_URL: process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api/v1",
+  /** Trusted origin for Storefront-served hero preview assets (Admin preview only). */
+  STOREFRONT_MEDIA_ORIGIN:
+    process.env.NEXT_PUBLIC_STOREFRONT_MEDIA_ORIGIN ?? "https://www.karzartools.com",
   // Default false: live API. Set NEXT_PUBLIC_USE_MOCK=true for offline mocks.
   USE_MOCK: (process.env.NEXT_PUBLIC_USE_MOCK ?? "false").toLowerCase() === "true",
   /** Simulated network latency (ms) for the mock layer. */

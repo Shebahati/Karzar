@@ -24,8 +24,7 @@ import type { HeroRevisionSummaryDto } from "../lib/hero-publication-types";
 import { isServerRebornFiveDraftMode } from "../lib/reborn-five-contract";
 import { stablePackJson } from "../lib/pack-serialization";
 import {
-  HERO_PUBLICATION_SUCCESS_DB_ONLY_FA,
-  HERO_STOREFRONT_UNCHANGED_FA,
+  HERO_PUBLICATION_SUCCESS_FA,
 } from "../lib/hero-publication-config";
 import { releaseHeroDraftMutation } from "../lib/hero-draft-mutation-lock";
 import { runPostPublicationWorkspaceRefresh } from "../lib/post-publication-workspace-refresh";
@@ -132,8 +131,7 @@ export function HeroBuilderShell() {
         toast.error(sync.message);
         return;
       }
-      toast.success(HERO_PUBLICATION_SUCCESS_DB_ONLY_FA);
-      toast.message(HERO_STOREFRONT_UNCHANGED_FA);
+      toast.success(HERO_PUBLICATION_SUCCESS_FA);
       await serverValidation.runValidate();
     } finally {
       releaseHeroDraftMutation("publication");
