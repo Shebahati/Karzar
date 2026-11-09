@@ -7,6 +7,13 @@ import { useHeroBuilderStore } from "@/entities/hero";
 import type { PublishedHeroPack } from "@/entities/hero";
 
 import * as heroDraftApi from "./hero-draft-api";
+import * as mutationLock from "./hero-draft-mutation-lock";
+import {
+  acquireHeroDraftMutation,
+  heroDraftMutationActive,
+  releaseHeroDraftMutation,
+  resetHeroDraftMutationLockForTests,
+} from "./hero-draft-mutation-lock";
 import { useServerHeroDraft } from "./use-server-hero-draft";
 
 vi.mock("@/config/env", () => ({
@@ -30,6 +37,7 @@ const draftReady = {
 describe("syncDraftAfterPublication", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    resetHeroDraftMutationLockForTests();
     vi.spyOn(heroDraftApi, "loadHeroDraft").mockResolvedValue(draftReady);
     useHeroBuilderStore.getState().importProject({
       version: 1,
@@ -98,5 +106,199 @@ describe("syncDraftAfterPublication", () => {
     await act(async () => result.current.saveDraft());
 
     expect(saveSpy).not.toHaveBeenCalled();
+  });
+
+  it("persists save block when mutation idle wait times out", async () => {
+    vi.spyOn(mutationLock, "waitForHeroDraftMutationIdle").mockResolvedValue(false);
+
+    const { result } = renderHook(() => useServerHeroDraft());
+    await waitFor(() => expect(result.current.draftLoad).toBe("ready"));
+
+    expect(acquireHeroDraftMutation("save")).toBe(true);
+    let syncResult: Awaited<ReturnType<typeof result.current.syncDraftAfterPublication>> | undefined;
+    try {
+      await act(async () => {
+        syncResult = await result.current.syncDraftAfterPublication();
+      });
+      expect(syncResult?.kind).toBe("failed");
+      expect(result.current.saveBlockedReason).toBe("post_publication_sync_failed");
+    } finally {
+      releaseHeroDraftMutation("save");
+    }
+  });
+
+  it("waits for in-flight save then completes sync", async () => {
+    let resolveSave!: (value: heroDraftApi.HeroDraftLoadResult) => void;
+    vi.spyOn(heroDraftApi, "saveHeroDraft").mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveSave = resolve;
+        }),
+    );
+
+    const { result } = renderHook(() => useServerHeroDraft());
+    await waitFor(() => expect(result.current.draftLoad).toBe("ready"));
+
+    let syncResult: Awaited<ReturnType<typeof result.current.syncDraftAfterPublication>> | undefined;
+
+    await act(async () => {
+      const savePromise = result.current.saveDraft();
+      const syncPromise = result.current.syncDraftAfterPublication();
+      resolveSave({
+        draft: { ...draftReady.draft, lock_version: 3 },
+        etag: '"hero-draft-3"',
+      });
+      await savePromise;
+      syncResult = await syncPromise;
+    });
+
+    expect(syncResult?.kind).toBe("reloaded");
+    expect(result.current.saveBlockedReason).toBeNull();
+  });
+
+  it("rejects save while publication sync holds the lock", async () => {
+    let resolveLoad!: (value: heroDraftApi.HeroDraftLoadResult) => void;
+    let loadCalls = 0;
+    vi.spyOn(heroDraftApi, "loadHeroDraft").mockImplementation(() => {
+      loadCalls += 1;
+      if (loadCalls === 1) {
+        return Promise.resolve(draftReady);
+      }
+      return new Promise((resolve) => {
+        resolveLoad = resolve;
+      });
+    });
+
+    const saveSpy = vi.spyOn(heroDraftApi, "saveHeroDraft");
+
+    const { result } = renderHook(() => useServerHeroDraft());
+    await waitFor(() => expect(result.current.draftLoad).toBe("ready"));
+
+    let syncPromise!: ReturnType<typeof result.current.syncDraftAfterPublication>;
+    act(() => {
+      syncPromise = result.current.syncDraftAfterPublication();
+    });
+    await waitFor(() => expect(result.current.publicationSyncBusy).toBe(true));
+
+    await act(async () => {
+      await result.current.saveDraft();
+    });
+    expect(saveSpy).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolveLoad(draftReady);
+      await syncPromise;
+    });
+  });
+
+  it("etag-blocks save when local edit happens while refresh is pending", async () => {
+    let resolveLoad!: (value: heroDraftApi.HeroDraftLoadResult) => void;
+    let loadCalls = 0;
+    vi.spyOn(heroDraftApi, "loadHeroDraft").mockImplementation(() => {
+      loadCalls += 1;
+      if (loadCalls === 1) {
+        return Promise.resolve(draftReady);
+      }
+      return new Promise((resolve) => {
+        resolveLoad = resolve;
+      });
+    });
+
+    const { result } = renderHook(() => useServerHeroDraft());
+    await waitFor(() => expect(result.current.draftLoad).toBe("ready"));
+
+    let syncPromise!: ReturnType<typeof result.current.syncDraftAfterPublication>;
+    act(() => {
+      syncPromise = result.current.syncDraftAfterPublication();
+    });
+    await waitFor(() => expect(result.current.publicationSyncBusy).toBe(true));
+
+    act(() => {
+      useHeroBuilderStore.getState().patchConfig({ minHeight: 910 });
+    });
+
+    let syncResult: Awaited<ReturnType<typeof result.current.syncDraftAfterPublication>> | undefined;
+    await act(async () => {
+      resolveLoad(draftReady);
+      syncResult = await syncPromise;
+    });
+
+    expect(syncResult?.kind).toBe("etag_blocked");
+    expect(result.current.saveBlockedReason).toBe("server_revision_advanced");
+    expect(result.current.canSaveDraft).toBe(false);
+  });
+
+  it("clears save block after confirmed discard reload", async () => {
+    let loadCalls = 0;
+    vi.spyOn(heroDraftApi, "loadHeroDraft").mockImplementation(() => {
+      loadCalls += 1;
+      return Promise.resolve({
+        ...draftReady,
+        etag: `"hero-draft-${loadCalls}"`,
+      });
+    });
+
+    const { result } = renderHook(() => useServerHeroDraft());
+    await waitFor(() => expect(result.current.draftLoad).toBe("ready"));
+
+    act(() => {
+      useHeroBuilderStore.getState().patchConfig({ minHeight: 900 });
+    });
+    await act(async () => result.current.syncDraftAfterPublication());
+    expect(result.current.saveBlockedReason).toBe("server_revision_advanced");
+    expect(heroDraftMutationActive()).toBeNull();
+
+    await act(async () => {
+      result.current.requestDiscardReloadConfirmation();
+      await result.current.confirmDiscardAndReloadServerDraft();
+    });
+
+    await waitFor(() => expect(result.current.saveBlockedReason).toBeNull());
+    expect(result.current.canSaveDraft).toBe(true);
+  });
+
+  it("keeps save blocked when authorized reload fails", async () => {
+    let loadCalls = 0;
+    vi.spyOn(heroDraftApi, "loadHeroDraft").mockImplementation(() => {
+      loadCalls += 1;
+      if (loadCalls === 1) {
+        return Promise.resolve(draftReady);
+      }
+      if (loadCalls === 2) {
+        return Promise.reject(new Error("network"));
+      }
+      return Promise.reject(new Error("network"));
+    });
+
+    const { result } = renderHook(() => useServerHeroDraft());
+    await waitFor(() => expect(result.current.draftLoad).toBe("ready"));
+
+    await act(async () => result.current.syncDraftAfterPublication());
+    expect(result.current.saveBlockedReason).toBe("post_publication_sync_failed");
+
+    await act(async () => {
+      result.current.requestDiscardReloadConfirmation();
+      await result.current.confirmDiscardAndReloadServerDraft();
+    });
+
+    expect(result.current.saveBlockedReason).toBe("post_publication_sync_failed");
+    expect(result.current.canSaveDraft).toBe(false);
+  });
+
+  it("fails sync when another mutation cannot nest", async () => {
+    const { result } = renderHook(() => useServerHeroDraft());
+    await waitFor(() => expect(result.current.draftLoad).toBe("ready"));
+
+    expect(acquireHeroDraftMutation("draft_reload")).toBe(true);
+    let syncResult: Awaited<ReturnType<typeof result.current.syncDraftAfterPublication>> | undefined;
+    try {
+      await act(async () => {
+        syncResult = await result.current.syncDraftAfterPublication();
+      });
+      expect(syncResult?.kind).toBe("failed");
+      expect(result.current.saveBlockedReason).toBe("post_publication_sync_failed");
+    } finally {
+      releaseHeroDraftMutation("draft_reload");
+    }
   });
 });

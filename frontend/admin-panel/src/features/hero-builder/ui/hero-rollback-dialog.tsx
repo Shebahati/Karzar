@@ -15,11 +15,11 @@ import {
 } from "@/components/ui/dialog";
 
 import { rollbackHeroToRevision } from "../lib/hero-publication-api";
-import {
-  HERO_PUBLICATION_SUCCESS_DB_ONLY_FA,
-  HERO_STOREFRONT_UNCHANGED_FA,
-} from "../lib/hero-publication-config";
 import { heroPublicationErrorMessageFa } from "../lib/hero-publication-errors";
+import {
+  acquireHeroDraftMutation,
+  releaseHeroDraftMutation,
+} from "../lib/hero-draft-mutation-lock";
 import type { HeroRevisionSummaryDto } from "../lib/hero-publication-types";
 
 export function HeroRollbackDialog({
@@ -33,7 +33,7 @@ export function HeroRollbackDialog({
   onOpenChange: (open: boolean) => void;
   target: HeroRevisionSummaryDto | null;
   currentPublishedRevisionId: string | null;
-  onRolledBack: () => void;
+  onRolledBack: () => void | Promise<void>;
 }) {
   const [stepUpOpen, setStepUpOpen] = useState(false);
   const [pending, setPending] = useState(false);
@@ -45,7 +45,13 @@ export function HeroRollbackDialog({
       toast.error("نسخهٔ منتشرشده مشخص نیست.");
       return;
     }
+    if (pending) return;
+    if (!acquireHeroDraftMutation("publication")) {
+      toast.error("عملیات دیگری در حال انجام است — لطفاً صبر کنید.");
+      return;
+    }
     setPending(true);
+    let publicationCommitted = false;
     try {
       await rollbackHeroToRevision(
         {
@@ -54,15 +60,17 @@ export function HeroRollbackDialog({
         },
         stepUpToken,
       );
-      toast.success(HERO_PUBLICATION_SUCCESS_DB_ONLY_FA);
-      toast.message(HERO_STOREFRONT_UNCHANGED_FA);
+      publicationCommitted = true;
       setStepUpOpen(false);
       onOpenChange(false);
-      onRolledBack();
+      await onRolledBack();
     } catch (err) {
       toast.error(heroPublicationErrorMessageFa(err));
     } finally {
       setPending(false);
+      if (!publicationCommitted) {
+        releaseHeroDraftMutation("publication");
+      }
     }
   }
 
@@ -88,6 +96,7 @@ export function HeroRollbackDialog({
               type="button"
               variant="outline"
               data-testid="hero-studio-rollback-confirm"
+              disabled={pending}
               onClick={() => setStepUpOpen(true)}
             >
               تأیید با PIN

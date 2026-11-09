@@ -23,6 +23,12 @@ import { HeroRevisionHistoryPanel } from "./hero-revision-history-panel";
 import type { HeroRevisionSummaryDto } from "../lib/hero-publication-types";
 import { isServerRebornFiveDraftMode } from "../lib/reborn-five-contract";
 import { stablePackJson } from "../lib/pack-serialization";
+import {
+  HERO_PUBLICATION_SUCCESS_DB_ONLY_FA,
+  HERO_STOREFRONT_UNCHANGED_FA,
+} from "../lib/hero-publication-config";
+import { releaseHeroDraftMutation } from "../lib/hero-draft-mutation-lock";
+import { runPostPublicationWorkspaceRefresh } from "../lib/post-publication-workspace-refresh";
 import { HeroDockManager } from "./hero-dock-manager";
 import { HeroPreview } from "./hero-preview";
 import { HeroSettingsSidebar } from "./hero-settings-sidebar";
@@ -116,16 +122,22 @@ export function HeroBuilderShell() {
     serverValidationReady;
 
   const refreshAfterPublication = async () => {
-    if (publicationSyncBusy || draftSave === "saving") {
-      return;
+    try {
+      const sync = await runPostPublicationWorkspaceRefresh({
+        reloadPublished,
+        reloadRevisions,
+        syncDraftAfterPublication,
+      });
+      if (sync.kind === "failed") {
+        toast.error(sync.message);
+        return;
+      }
+      toast.success(HERO_PUBLICATION_SUCCESS_DB_ONLY_FA);
+      toast.message(HERO_STOREFRONT_UNCHANGED_FA);
+      await serverValidation.runValidate();
+    } finally {
+      releaseHeroDraftMutation("publication");
     }
-    await reloadPublished();
-    await reloadRevisions();
-    const sync = await syncDraftAfterPublication();
-    if (sync.kind === "failed") {
-      toast.error(sync.message);
-    }
-    await serverValidation.runValidate();
   };
 
   const requestRollback = (revision: HeroRevisionSummaryDto) => {

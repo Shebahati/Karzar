@@ -17,11 +17,11 @@ import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 
 import { publishHeroFromDraft } from "../lib/hero-publication-api";
-import {
-  HERO_PUBLICATION_SUCCESS_DB_ONLY_FA,
-  HERO_STOREFRONT_UNCHANGED_FA,
-} from "../lib/hero-publication-config";
 import { heroPublicationErrorMessageFa } from "../lib/hero-publication-errors";
+import {
+  acquireHeroDraftMutation,
+  releaseHeroDraftMutation,
+} from "../lib/hero-draft-mutation-lock";
 
 export function HeroPublishDialog({
   open,
@@ -34,14 +34,20 @@ export function HeroPublishDialog({
   onOpenChange: (open: boolean) => void;
   publishedRevisionId: string | null;
   draftSummary: string;
-  onPublished: () => void;
+  onPublished: () => void | Promise<void>;
 }) {
   const [comment, setComment] = useState("");
   const [stepUpOpen, setStepUpOpen] = useState(false);
   const [pending, setPending] = useState(false);
 
   async function handleStepUp(stepUpToken: string) {
+    if (pending) return;
+    if (!acquireHeroDraftMutation("publication")) {
+      toast.error("عملیات دیگری در حال انجام است — لطفاً صبر کنید.");
+      return;
+    }
     setPending(true);
+    let publicationCommitted = false;
     try {
       await publishHeroFromDraft(
         {
@@ -50,16 +56,18 @@ export function HeroPublishDialog({
         },
         stepUpToken,
       );
-      toast.success(HERO_PUBLICATION_SUCCESS_DB_ONLY_FA);
-      toast.message(HERO_STOREFRONT_UNCHANGED_FA);
+      publicationCommitted = true;
       setStepUpOpen(false);
       onOpenChange(false);
       setComment("");
-      onPublished();
+      await onPublished();
     } catch (err) {
       toast.error(heroPublicationErrorMessageFa(err));
     } finally {
       setPending(false);
+      if (!publicationCommitted) {
+        releaseHeroDraftMutation("publication");
+      }
     }
   }
 
@@ -103,6 +111,7 @@ export function HeroPublishDialog({
               type="button"
               className="bg-[#D02327] hover:bg-[#B81E22]"
               data-testid="hero-studio-publish-confirm"
+              disabled={pending}
               onClick={() => setStepUpOpen(true)}
             >
               ادامه با تأیید مرحله‌دوم

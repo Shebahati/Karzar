@@ -16,7 +16,17 @@ import {
   resolveSaveCompletion,
   shouldApplyServerDraftLoad,
 } from "./draft-lifecycle";
-import type { DraftSaveBlockReason } from "./draft-post-publication-safety";
+import type {
+  DraftPublicationSyncResult,
+  DraftSaveBlockReason,
+} from "./draft-post-publication-safety";
+import {
+  acquireHeroDraftMutation,
+  heroDraftMutationActive,
+  heroDraftMutationBusy,
+  releaseHeroDraftMutation,
+  waitForHeroDraftMutationIdle,
+} from "./hero-draft-mutation-lock";
 import {
   hydrateProjectFromServerPack,
   serializeServerDraftPack,
@@ -34,7 +44,6 @@ export function useServerHeroDraft() {
   const [serverBaselineReady, setServerBaselineReady] = useState(env.USE_MOCK);
 
   const loadEpochRef = useRef(0);
-  const saveInFlightRef = useRef(false);
   const baselinePackRef = useRef<PublishedHeroPack | null>(null);
   const skipCategoryDockSyncRef = useRef(!env.USE_MOCK);
   const reloadAfterConflictRef = useRef(false);
@@ -66,7 +75,12 @@ export function useServerHeroDraft() {
         editGenerationAtLoadStart: session.editGenerationAtStart,
       });
       if (decision !== "apply") {
-        return false;
+        const allowForced =
+          options?.forceApply &&
+          (decision === "ignore_local_edits" || decision === "ignore_stale_epoch");
+        if (!allowForced) {
+          return false;
+        }
       }
       baselinePackRef.current = structuredClone(pack);
       state.importServerDraft(hydrateProjectFromServerPack(pack));
@@ -170,10 +184,25 @@ export function useServerHeroDraft() {
   const confirmDiscardAndReloadServerDraft = useCallback(async () => {
     if (env.USE_MOCK) return false;
     setDiscardReloadConfirmPending(false);
+    if (heroDraftMutationBusy()) {
+      const idle = await waitForHeroDraftMutationIdle(15_000);
+      if (!idle) {
+        toast.error("بارگذاری مجدد تا پایان عملیات جاری ممکن نیست — دوباره تلاش کنید.");
+        return false;
+      }
+    }
+    if (!acquireHeroDraftMutation("draft_reload")) {
+      toast.error("بارگذاری مجدد تا پایان عملیات جاری ممکن نیست — دوباره تلاش کنید.");
+      return false;
+    }
     const epoch = nextLoadEpoch(loadEpochRef.current);
     loadEpochRef.current = epoch;
-    await fetchAndApplyDraft(epoch, { forceApply: true });
-    return useHeroBuilderStore.getState().getEditGeneration() >= 0;
+    try {
+      await fetchAndApplyDraft(epoch, { forceApply: true });
+      return useHeroBuilderStore.getState().getEditGeneration() >= 0;
+    } finally {
+      releaseHeroDraftMutation("draft_reload");
+    }
   }, [fetchAndApplyDraft]);
 
   const saveDraft = useCallback(async () => {
@@ -181,7 +210,7 @@ export function useServerHeroDraft() {
       toast.error("ذخیرهٔ پیش‌نویس سرور در حالت mock فعال نیست");
       return;
     }
-    if (saveInFlightRef.current || publicationSyncBusy) {
+    if (publicationSyncBusy) {
       return;
     }
     if (saveBlockedReason) {
@@ -206,11 +235,14 @@ export function useServerHeroDraft() {
       return;
     }
 
+    if (!acquireHeroDraftMutation("save")) {
+      return;
+    }
+
     const editAtSaveStart = state.getEditGeneration();
     const pack = serializeServerDraftPack(state.project, baseline);
     const submittedJson = stablePackJson(pack);
 
-    saveInFlightRef.current = true;
     setDraftSave("saving");
     try {
       const { etag } = await saveHeroDraft(pack, draftEtag);
@@ -248,7 +280,7 @@ export function useServerHeroDraft() {
       setDraftSave("error");
       toast.error(err instanceof Error ? err.message : "ذخیرهٔ پیش‌نویس ناموفق بود");
     } finally {
-      saveInFlightRef.current = false;
+      releaseHeroDraftMutation("save");
     }
   }, [draftEtag, bumpPackBaseline, publicationSyncBusy, saveBlockedReason]);
 
@@ -264,10 +296,31 @@ export function useServerHeroDraft() {
     if (env.USE_MOCK) {
       return { kind: "reloaded" };
     }
-    if (saveInFlightRef.current) {
-      return { kind: "failed", message: "ذخیره در حال انجام است — همگام‌سازی به تعویق افتاد" };
+
+    const failBlocked = (message: string): DraftPublicationSyncResult => {
+      setSaveBlockedReason("post_publication_sync_failed");
+      return { kind: "failed", message };
+    };
+
+    if (heroDraftMutationBusy()) {
+      const active = heroDraftMutationActive();
+      if (active === "save" || active === "publication" || active === "publication_sync") {
+        if (!(await waitForHeroDraftMutationIdle())) {
+          return failBlocked(
+            "همگام‌سازی پیش‌نویس پس از انتشار متوقف شد — عملیات دیگر در حال انجام بود",
+          );
+        }
+      } else {
+        return failBlocked("همگام‌سازی پیش‌نویس هم‌زمان با عملیات دیگر ممکن نیست");
+      }
     }
+
+    if (!acquireHeroDraftMutation("publication_sync")) {
+      return failBlocked("همگام‌سازی پیش‌نویس هم‌زمان با عملیات دیگر ممکن نیست");
+    }
+
     setPublicationSyncBusy(true);
+    const editAtSyncStart = useHeroBuilderStore.getState().getEditGeneration();
     try {
       const { draft, etag } = await loadHeroDraft();
       const dirty = useHeroBuilderStore.getState().dirty;
@@ -282,24 +335,19 @@ export function useServerHeroDraft() {
       }
       const epoch = nextLoadEpoch(loadEpochRef.current);
       loadEpochRef.current = epoch;
-      const session = beginDraftLoadSession(
-        epoch,
-        useHeroBuilderStore.getState().getEditGeneration(),
-      );
+      const session = beginDraftLoadSession(epoch, editAtSyncStart);
       const applied = applyLoadedDraft(draft.draft_json, etag, session, { forceApply: true });
       if (!applied) {
-        setSaveBlockedReason("post_publication_sync_failed");
-        return { kind: "failed", message: "همگام‌سازی پیش‌نویس پس از انتشار ناموفق بود" };
+        return failBlocked("همگام‌سازی پیش‌نویس پس از انتشار ناموفق بود");
       }
       return { kind: "reloaded" };
     } catch (err) {
-      setSaveBlockedReason("post_publication_sync_failed");
-      return {
-        kind: "failed",
-        message: err instanceof Error ? err.message : "بارگذاری پیش‌نویس پس از انتشار ناموفق بود",
-      };
+      return failBlocked(
+        err instanceof Error ? err.message : "بارگذاری پیش‌نویس پس از انتشار ناموفق بود",
+      );
     } finally {
       setPublicationSyncBusy(false);
+      releaseHeroDraftMutation("publication_sync");
     }
   }, [applyLoadedDraft, bumpPackBaseline]);
 
@@ -329,10 +377,8 @@ export function useServerHeroDraft() {
     packBaselineTick,
     saveBlockedReason,
     publicationSyncBusy,
+    heroDraftMutationBusy: publicationSyncBusy || draftSave === "saving",
   };
 }
 
-export type DraftPublicationSyncResult =
-  | { kind: "reloaded" }
-  | { kind: "etag_blocked"; saveBlocked: true }
-  | { kind: "failed"; message: string };
+export type { DraftPublicationSyncResult } from "./draft-post-publication-safety";

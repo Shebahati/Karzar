@@ -11,8 +11,8 @@ After Publish/Rollback, dirty workspaces refreshed server ETag **and baseline**,
 | Clean workspace | Full `applyLoadedDraft` after publication |
 | Dirty workspace | Update `draftEtag` only; **do not** replace `baselinePackRef`; set `saveBlockedReason=server_revision_advanced` |
 | Sync failure | `saveBlockedReason=post_publication_sync_failed`; Save disabled |
-| Resolution | Operator confirms **Reload from server (discard local)** — existing discard/reload flow |
-| Concurrency | `publicationSyncBusy` + save in-flight guard Save/Publish/Rollback/sync |
+| Resolution | Operator confirms **Reload from server (discard local)** — existing discard/reload flow; `forceApply` honors discard |
+| Concurrency | Module `hero-draft-mutation-lock` (save / publication / publication_sync / draft_reload); post-publish refresh never skips sync; success toasts after sync |
 
 Server validation disabled while `saveBlockedReason` or `publicationSyncBusy` is set.
 
