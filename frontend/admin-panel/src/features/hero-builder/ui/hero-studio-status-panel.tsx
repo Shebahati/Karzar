@@ -2,6 +2,7 @@
 
 import type { DraftLoadState, DraftSaveState } from "../lib/use-server-hero-draft";
 import type { PublishedSummaryState } from "../lib/use-hero-published-summary";
+import type { HeroServerValidationState } from "../lib/use-hero-server-validation";
 import {
   HERO_PREVIEW_APPROXIMATION_FA,
   HERO_PUBLISH_DISABLED_EXPLANATION_FA,
@@ -28,16 +29,24 @@ export function HeroStudioStatusPanel({
   dirty,
   issues,
   publishedState,
+  serverValidation,
 }: {
   draftLoad: DraftLoadState;
   draftSave: DraftSaveState;
   dirty: boolean;
   issues: HeroProjectIssue[];
   publishedState: PublishedSummaryState;
+  serverValidation?: HeroServerValidationState;
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <DraftStatusBadges draftLoad={draftLoad} draftSave={draftSave} dirty={dirty} issues={issues} />
+      <DraftStatusBadges
+        draftLoad={draftLoad}
+        draftSave={draftSave}
+        dirty={dirty}
+        issues={issues}
+        serverValidation={serverValidation}
+      />
 
       <PublishedSummaryCard state={publishedState} />
 
@@ -70,11 +79,13 @@ function DraftStatusBadges({
   draftSave,
   dirty,
   issues,
+  serverValidation,
 }: {
   draftLoad: DraftLoadState;
   draftSave: DraftSaveState;
   dirty: boolean;
   issues: HeroProjectIssue[];
+  serverValidation?: HeroServerValidationState;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#E8E8E8] bg-card px-3 py-2 shadow-sm">
@@ -96,6 +107,16 @@ function DraftStatusBadges({
         </Badge>
       ) : draftLoad === "ready" ? (
         <Badge tone="ok">اعتبارسنجی محلی OK</Badge>
+      ) : null}
+      {serverValidation?.status === "checking" ? (
+        <Badge tone="muted">اعتبارسنجی سرور…</Badge>
+      ) : null}
+      {serverValidation?.status === "valid" ? <Badge tone="ok">اعتبارسنجی سرور OK</Badge> : null}
+      {serverValidation?.status === "invalid" ? (
+        <Badge tone="danger">رد اعتبارسنجی سرور</Badge>
+      ) : null}
+      {serverValidation?.status === "error" ? (
+        <Badge tone="danger">خطای اعتبارسنجی سرور</Badge>
       ) : null}
     </div>
   );
@@ -128,6 +149,11 @@ function PublishedSummaryCard({ state }: { state: PublishedSummaryState }) {
           <Row label="profile" value={state.summary.profile} dir="ltr" />
           <Row label="schema" value={String(state.summary.schemaVersion)} />
           <Row label="منتشر" value={formatPublishedAt(state.summary.publishedAt)} />
+          <Row
+            label="توضیح"
+            value={state.summary.publishComment ?? "—"}
+            className="sm:col-span-2"
+          />
           <Row label="اسلاید فعال" value={`${state.summary.activeSlideCount}/${state.summary.slideCount}`} />
           {state.summary.packSha256Short ? (
             <Row label="pack sha" value={state.summary.packSha256Short} dir="ltr" className="sm:col-span-2" />

@@ -12,4 +12,7 @@ export const env = {
   USE_MOCK: (process.env.NEXT_PUBLIC_USE_MOCK ?? "false").toLowerCase() === "true",
   /** Simulated network latency (ms) for the mock layer. */
   MOCK_LATENCY_MS: Number(process.env.NEXT_PUBLIC_MOCK_LATENCY_MS ?? 650),
+  /** Phase 2B: show publish/rollback workflow in Admin (still respects API 403 when backend gate off). */
+  HERO_STUDIO_PUBLICATION_UI:
+    (process.env.NEXT_PUBLIC_HERO_STUDIO_PUBLICATION_UI ?? "false").toLowerCase() === "true",
 } as const;
