@@ -11,6 +11,7 @@ vi.mock("@/config/env", () => ({
 
 vi.mock("@/features/catalog/queries", () => ({
   useCategories: () => ({ data: [], isLoading: false }),
+  useVerifyPin: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
 vi.mock("../lib/reborn-five-contract", () => ({

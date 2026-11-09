@@ -41,6 +41,11 @@ export function useServerHeroDraft() {
 
   const [loadBlockedByLocalEdits, setLoadBlockedByLocalEdits] = useState(false);
   const [discardReloadConfirmPending, setDiscardReloadConfirmPending] = useState(false);
+  const [packBaselineTick, setPackBaselineTick] = useState(0);
+
+  const bumpPackBaseline = useCallback(() => {
+    setPackBaselineTick((n) => n + 1);
+  }, []);
 
   const applyLoadedDraft = useCallback(
     (
@@ -68,9 +73,10 @@ export function useServerHeroDraft() {
       setLoadBlockedByLocalEdits(false);
       setDiscardReloadConfirmPending(false);
       skipCategoryDockSyncRef.current = true;
+      bumpPackBaseline();
       return true;
     },
-    [],
+    [bumpPackBaseline],
   );
 
   const fetchAndApplyDraft = useCallback(
@@ -209,6 +215,7 @@ export function useServerHeroDraft() {
       });
       setDraftEtag(etag);
       baselinePackRef.current = structuredClone(pack);
+      bumpPackBaseline();
       if (completion.markClean) {
         after.markClean(editAtSaveStart);
         setDraftSave("saved");
@@ -234,7 +241,50 @@ export function useServerHeroDraft() {
     } finally {
       saveInFlightRef.current = false;
     }
-  }, [draftEtag]);
+  }, [draftEtag, bumpPackBaseline]);
+
+  const getPublishablePack = useCallback((): PublishedHeroPack | null => {
+    const baseline = baselinePackRef.current;
+    if (!baseline || draftLoad !== "ready") {
+      return null;
+    }
+    return serializeServerDraftPack(useHeroBuilderStore.getState().project, baseline);
+  }, [draftLoad, packBaselineTick]);
+
+  const syncDraftAfterPublication = useCallback(async (): Promise<DraftPublicationSyncResult> => {
+    if (env.USE_MOCK) {
+      return { kind: "reloaded" };
+    }
+    try {
+      const { draft, etag } = await loadHeroDraft();
+      const dirty = useHeroBuilderStore.getState().dirty;
+      setDraftEtag(etag);
+      baselinePackRef.current = structuredClone(draft.draft_json);
+      bumpPackBaseline();
+      if (dirty) {
+        toast.message(
+          "نسخهٔ پیش‌نویس روی سرور به‌روز شد (ETag جدید). تغییرات محلی شما حفظ شده است — قبل از ذخیره، صفحه را بازبینی کنید.",
+        );
+        return { kind: "etag_refreshed" };
+      }
+      const epoch = nextLoadEpoch(loadEpochRef.current);
+      loadEpochRef.current = epoch;
+      const session = beginDraftLoadSession(
+        epoch,
+        useHeroBuilderStore.getState().getEditGeneration(),
+      );
+      const applied = applyLoadedDraft(draft.draft_json, etag, session, { forceApply: true });
+      if (!applied) {
+        return { kind: "failed", message: "همگام‌سازی پیش‌نویس پس از انتشار ناموفق بود" };
+      }
+      return { kind: "reloaded" };
+    } catch (err) {
+      return {
+        kind: "failed",
+        message: err instanceof Error ? err.message : "بارگذاری پیش‌نویس پس از انتشار ناموفق بود",
+      };
+    }
+  }, [applyLoadedDraft, bumpPackBaseline]);
 
   const canSaveDraft = !env.USE_MOCK && serverBaselineReady && draftLoad === "ready";
 
@@ -252,5 +302,13 @@ export function useServerHeroDraft() {
     requestDiscardReloadConfirmation,
     cancelDiscardReloadConfirmation,
     confirmDiscardAndReloadServerDraft,
+    getPublishablePack,
+    syncDraftAfterPublication,
+    packBaselineTick,
   };
 }
+
+export type DraftPublicationSyncResult =
+  | { kind: "reloaded" }
+  | { kind: "etag_refreshed" }
+  | { kind: "failed"; message: string };

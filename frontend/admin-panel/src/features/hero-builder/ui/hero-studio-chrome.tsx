@@ -5,6 +5,7 @@ import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { useHeroBuilderStore } from "@/entities/hero";
 import type { DraftSaveState } from "../lib/use-server-hero-draft";
+import { isHeroPublicationUiEnabled } from "../lib/hero-publication-config";
 import { HERO_PUBLISH_DISABLED_EXPLANATION_FA } from "../lib/hero-published-api";
 import {
   isServerRebornFiveDraftMode,
@@ -16,12 +17,17 @@ export function HeroStudioToolbar({
   draftSave,
   canSaveDraft,
   onSaveDraft,
+  onPublishClick,
+  canPublish,
 }: {
   mode: "edit" | "dock";
   draftSave: DraftSaveState;
   canSaveDraft: boolean;
   onSaveDraft: () => void;
+  onPublishClick?: () => void;
+  canPublish?: boolean;
 }) {
+  const publicationUi = isHeroPublicationUiEnabled();
   const store = useHeroBuilderStore();
   const { project } = store;
   const contractLocked = isServerRebornFiveDraftMode();
@@ -89,16 +95,29 @@ export function HeroStudioToolbar({
           >
             {draftSave === "saving" ? "در حال ذخیره…" : "ذخیرهٔ پیش‌نویس"}
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled
-            data-testid="hero-studio-publish-disabled"
-            title={HERO_PUBLISH_DISABLED_EXPLANATION_FA}
-          >
-            انتشار (غیرفعال)
-          </Button>
+          {publicationUi ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              data-testid="hero-studio-publish-active"
+              disabled={!canPublish}
+              onClick={onPublishClick}
+            >
+              انتشار (پایگاه داده)
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled
+              data-testid="hero-studio-publish-disabled"
+              title={HERO_PUBLISH_DISABLED_EXPLANATION_FA}
+            >
+              انتشار (غیرفعال)
+            </Button>
+          )}
         </div>
       </div>
     </header>
