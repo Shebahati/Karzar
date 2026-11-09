@@ -64,6 +64,8 @@ export default async function HomePage() {
     etag: heroDesignRead.etag,
     revisionId: heroDesignRead.revisionId,
     packSha256: heroDesignRead.packSha256,
+    readStatus: heroDesignRead.readStatus,
+    staleCache: heroDesignRead.staleCache,
   } as const;
 
   // Pass brands/tree as props so BrandStrip / CategoryOrbsGrid SSR markup matches

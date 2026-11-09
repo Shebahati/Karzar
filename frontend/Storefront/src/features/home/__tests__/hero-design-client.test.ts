@@ -4,9 +4,10 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 const publishedPath = path.join(process.cwd(), "public", "hero-design.json");
-const fetchMock = vi.fn();
 
 describe("fetchHeroDesignPack (BFF)", () => {
+  const fetchMock = vi.fn();
+
   beforeEach(() => {
     vi.stubGlobal("fetch", fetchMock);
     fetchMock.mockReset();
@@ -24,6 +25,7 @@ describe("fetchHeroDesignPack (BFF)", () => {
         JSON.stringify({
           source: "static",
           etag: "etag-static",
+          readStatus: "ok",
           pack: packBody,
         }),
         {
@@ -31,6 +33,7 @@ describe("fetchHeroDesignPack (BFF)", () => {
           headers: {
             ETag: '"etag-static"',
             "X-Hero-Design-Source": "static",
+            "X-Hero-Read-Status": "ok",
           },
         },
       ),
@@ -42,6 +45,7 @@ describe("fetchHeroDesignPack (BFF)", () => {
       expect.objectContaining({ cache: "no-store" }),
     );
     expect(result.source).toBe("static");
+    expect(result.readStatus).toBe("ok");
     expect(result.pack?.slides.length).toBe(pack.slides.length);
   });
 
@@ -51,7 +55,11 @@ describe("fetchHeroDesignPack (BFF)", () => {
     fetchMock.mockResolvedValueOnce(
       new Response(null, {
         status: 304,
-        headers: { ETag: '"etag-1"', "X-Hero-Design-Source": "api" },
+        headers: {
+          ETag: '"etag-1"',
+          "X-Hero-Design-Source": "api",
+          "X-Hero-Read-Status": "not_modified",
+        },
       }),
     );
 
@@ -66,7 +74,7 @@ describe("fetchHeroDesignPack (BFF)", () => {
     expect(result.source).toBe("api");
   });
 
-  it("does not swap to static when API BFF errors with api fallback meta", async () => {
+  it("does not swap to static when API BFF errors without stale meta", async () => {
     const packBody = JSON.parse(readFileSync(publishedPath, "utf8")) as unknown;
     const pack = parseDesignedHeroPack(packBody)!;
     fetchMock.mockResolvedValueOnce(new Response("fail", { status: 503 }));
@@ -77,6 +85,7 @@ describe("fetchHeroDesignPack (BFF)", () => {
     });
 
     expect(result.source).toBe("api");
-    expect(result.pack).toBe(pack);
+    expect(result.pack).toBeNull();
+    expect(result.readStatus).toBe("unavailable");
   });
 });

@@ -19,8 +19,10 @@
 
 - Browser reads **`GET /api/storefront/hero-design`** (same-origin BFF) only.
 - React Query key includes `source` + `revisionId` so static/API payloads never mix.
-- API failures: reuse last **verified API** in-process cache only — **no static fallback**.
-- `304`: BFF + client preserve prior pack via etag + fallback meta.
+- API failures: reuse last **verified API** in-process cache only for **transient** errors (timeout, 429, 5xx) within **`VERIFIED_API_HERO_CACHE_MAX_AGE_MS` (5m)** — **no static fallback**; 404/4xx clears cache.
+- `304` without local verified cache → unconditional upstream fetch (multi-instance safe).
+- BFF exposes `readStatus`, `staleCache`, `staleCacheAgeMs`, `apiErrorStatus` + `X-Hero-Read-Status` headers.
+- API mode with no pack: **`HeroDesignUnavailable`** — not the legacy orb carousel.
 
 ## Safety (production today)
 

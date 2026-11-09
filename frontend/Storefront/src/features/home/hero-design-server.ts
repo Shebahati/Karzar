@@ -4,17 +4,19 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { parseDesignedHeroPack } from "@/features/home/hero-design";
 import {
+  isPermanentHeroApiFailure,
+  isTransientHeroApiFailure,
   resolveHeroDesignReadSource,
+  VERIFIED_API_HERO_CACHE_MAX_AGE_MS,
   type HeroDesignReadMeta,
   type HeroDesignReadSource,
+  type HeroDesignReadStatus,
 } from "@/features/home/hero-design-source";
 import type { DesignedHeroPack } from "@/types/hero-design";
 
 export type PublishedHeroDesignRead = HeroDesignReadMeta & {
   pack: DesignedHeroPack | null;
   loadedAtMs: number | null;
-  /** Set when API mode could not return a pack and no verified in-process cache exists. */
-  apiErrorStatus?: number;
 };
 
 export type HeroDesignPackApiFetchResult = {
@@ -25,6 +27,7 @@ export type HeroDesignPackApiFetchResult = {
   revisionId?: string;
   packSha256?: string;
   pack?: DesignedHeroPack | null;
+  invalidPack?: boolean;
 };
 
 type StorefrontHeroDesignApiBody = {
@@ -39,6 +42,7 @@ type VerifiedApiHeroCache = {
   etag: string;
   revisionId?: string;
   packSha256?: string;
+  verifiedAtMs: number;
 };
 
 const DEFAULT_API_TIMEOUT_MS = 8_000;
@@ -76,6 +80,55 @@ function staticHeroDesignPath(): string {
 async function sha256FileHex(filePath: string): Promise<string> {
   const bytes = await fs.readFile(filePath);
   return createHash("sha256").update(bytes).digest("hex");
+}
+
+function cacheStillFresh(cache: VerifiedApiHeroCache): boolean {
+  return Date.now() - cache.verifiedAtMs <= VERIFIED_API_HERO_CACHE_MAX_AGE_MS;
+}
+
+function tryStaleVerifiedCache(
+  apiErrorStatus: number,
+): (PublishedHeroDesignRead & { notModified?: boolean }) | null {
+  if (!verifiedApiHeroCache || !isTransientHeroApiFailure(apiErrorStatus)) {
+    return null;
+  }
+  if (!cacheStillFresh(verifiedApiHeroCache)) {
+    return null;
+  }
+  const ageMs = Date.now() - verifiedApiHeroCache.verifiedAtMs;
+  return {
+    source: "api",
+    pack: verifiedApiHeroCache.pack,
+    loadedAtMs: Date.now(),
+    etag: verifiedApiHeroCache.etag,
+    revisionId: verifiedApiHeroCache.revisionId,
+    packSha256: verifiedApiHeroCache.packSha256,
+    readStatus: "stale_verified_cache",
+    staleCache: true,
+    staleCacheAgeMs: ageMs,
+    apiErrorStatus,
+  };
+}
+
+function clearVerifiedApiCache(): void {
+  verifiedApiHeroCache = null;
+  lastStorefrontHeroEtag = undefined;
+}
+
+function storeVerifiedApiCache(
+  pack: DesignedHeroPack,
+  etag: string,
+  revisionId?: string,
+  packSha256?: string,
+): void {
+  lastStorefrontHeroEtag = etag;
+  verifiedApiHeroCache = {
+    pack,
+    etag,
+    revisionId,
+    packSha256,
+    verifiedAtMs: Date.now(),
+  };
 }
 
 /** Revision-aware read against FastAPI `GET /storefront/hero-design`. */
@@ -117,6 +170,16 @@ export async function fetchHeroDesignPackFromApi(
     const pack = parseDesignedHeroPack(body.pack ?? body);
     const mergedEtag = responseEtag ?? normalizeEtag(body.etag);
 
+    if (!pack || !mergedEtag) {
+      return {
+        ok: false,
+        status: 422,
+        invalidPack: true,
+        etag: mergedEtag,
+        revisionId: body.revision_id,
+      };
+    }
+
     return {
       ok: true,
       status: response.status,
@@ -146,9 +209,10 @@ async function readPublishedHeroDesignPackFromFile(): Promise<PublishedHeroDesig
       loadedAtMs: pack ? loadedAtMs : null,
       etag: fileEtag,
       packSha256: fileEtag,
+      readStatus: pack ? "ok" : "unavailable",
     };
   } catch {
-    return { source, pack: null, loadedAtMs: null };
+    return { source, pack: null, loadedAtMs: null, readStatus: "unavailable" };
   }
 }
 
@@ -157,14 +221,84 @@ export type ReadPublishedHeroDesignOptions = {
   ifNoneMatch?: string;
 };
 
-function buildFromVerifiedCache(): PublishedHeroDesignRead {
+function buildFromVerifiedCache(
+  status: HeroDesignReadStatus = "ok",
+): PublishedHeroDesignRead {
+  const cache = verifiedApiHeroCache!;
   return {
     source: "api",
-    pack: verifiedApiHeroCache!.pack,
+    pack: cache.pack,
     loadedAtMs: Date.now(),
-    etag: verifiedApiHeroCache!.etag,
-    revisionId: verifiedApiHeroCache!.revisionId,
-    packSha256: verifiedApiHeroCache!.packSha256,
+    etag: cache.etag,
+    revisionId: cache.revisionId,
+    packSha256: cache.packSha256,
+    readStatus: status,
+    staleCache: status === "stale_verified_cache",
+    staleCacheAgeMs:
+      status === "stale_verified_cache"
+        ? Date.now() - cache.verifiedAtMs
+        : undefined,
+  };
+}
+
+async function readApiModePack(
+  options: ReadPublishedHeroDesignOptions,
+): Promise<PublishedHeroDesignRead & { notModified?: boolean }> {
+  const baseUrl = resolveHeroDesignApiBaseUrl();
+  const clientEtag = normalizeEtag(options.ifNoneMatch);
+  const conditionalEtag = clientEtag ?? lastStorefrontHeroEtag;
+
+  let apiResult = await fetchHeroDesignPackFromApi(baseUrl, conditionalEtag);
+
+  if (apiResult.notModified) {
+    const etag = apiResult.etag;
+    if (verifiedApiHeroCache && etag && verifiedApiHeroCache.etag === etag) {
+      return { ...buildFromVerifiedCache("ok"), notModified: true };
+    }
+    apiResult = await fetchHeroDesignPackFromApi(baseUrl, undefined);
+  }
+
+  if (apiResult.ok && apiResult.pack && apiResult.etag) {
+    storeVerifiedApiCache(
+      apiResult.pack,
+      apiResult.etag,
+      apiResult.revisionId,
+      apiResult.packSha256,
+    );
+    return {
+      source: "api",
+      pack: apiResult.pack,
+      loadedAtMs: Date.now(),
+      etag: apiResult.etag,
+      revisionId: apiResult.revisionId,
+      packSha256: apiResult.packSha256,
+      readStatus: "ok",
+    };
+  }
+
+  const status = apiResult.status;
+  if (isPermanentHeroApiFailure(status) || apiResult.invalidPack) {
+    clearVerifiedApiCache();
+    return {
+      source: "api",
+      pack: null,
+      loadedAtMs: null,
+      readStatus: "unavailable",
+      apiErrorStatus: status,
+    };
+  }
+
+  const stale = tryStaleVerifiedCache(status);
+  if (stale) {
+    return stale;
+  }
+
+  return {
+    source: "api",
+    pack: null,
+    loadedAtMs: null,
+    readStatus: "error",
+    apiErrorStatus: status,
   };
 }
 
@@ -185,59 +319,12 @@ export async function readPublishedHeroDesignPack(
         loadedAtMs: Date.now(),
         etag: staticFileEtag,
         packSha256: staticFileEtag,
+        readStatus: "not_modified",
         notModified: true,
       };
     }
     return readPublishedHeroDesignPackFromFile();
   }
 
-  const clientEtag = normalizeEtag(options.ifNoneMatch);
-  const apiEtag = clientEtag ?? lastStorefrontHeroEtag;
-  const apiResult = await fetchHeroDesignPackFromApi(
-    resolveHeroDesignApiBaseUrl(),
-    apiEtag,
-  );
-
-  if (apiResult.notModified) {
-    const etag = apiResult.etag;
-    if (verifiedApiHeroCache && etag && verifiedApiHeroCache.etag === etag) {
-      return { ...buildFromVerifiedCache(), notModified: true };
-    }
-    return {
-      source: "api",
-      pack: null,
-      loadedAtMs: null,
-      etag,
-      apiErrorStatus: 304,
-    };
-  }
-
-  if (apiResult.ok && apiResult.pack && apiResult.etag) {
-    lastStorefrontHeroEtag = apiResult.etag;
-    verifiedApiHeroCache = {
-      pack: apiResult.pack,
-      etag: apiResult.etag,
-      revisionId: apiResult.revisionId,
-      packSha256: apiResult.packSha256,
-    };
-    return {
-      source: "api",
-      pack: apiResult.pack,
-      loadedAtMs: Date.now(),
-      etag: apiResult.etag,
-      revisionId: apiResult.revisionId,
-      packSha256: apiResult.packSha256,
-    };
-  }
-
-  if (verifiedApiHeroCache) {
-    return buildFromVerifiedCache();
-  }
-
-  return {
-    source: "api",
-    pack: null,
-    loadedAtMs: null,
-    apiErrorStatus: apiResult.status,
-  };
+  return readApiModePack(options);
 }
