@@ -4,7 +4,7 @@
 
 ## UI changes
 
-- RTL three-column workspace on `/cms/hero-design`: slide rail (right), preview (center), edit panel (left).
+- RTL workspace on `/cms/hero-design`: slide rail, center preview, edit panel. Below 1680px viewport width the settings column stacks under the preview (full content width) so the preview stays readable at 1280/1440; three columns from 1680px+.
 - Legacy **انتشار روی سایت** removed from main flow; replaced with disabled **انتشار (غیرفعال)** + explanation.
 - Draft state badges, static-JSON storefront warning, published pointer summary (read-only API).
 - Mobile preview uses `mobileImageUrl` when device mode is mobile.

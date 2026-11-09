@@ -180,13 +180,19 @@ export function HeroBuilderShell() {
     >
       {chrome}
 
-      <div className="flex min-h-0 flex-1 flex-col gap-3 xl:flex-row">
+      <div
+        className="flex min-h-0 flex-1 flex-col gap-3 min-[1680px]:flex-row min-[1680px]:items-stretch"
+        data-testid="hero-studio-workspace-grid"
+      >
         <HeroSlideRail
           draftSaveLabel={draftSaveLabel}
           onOpenDock={() => setWorkspaceMode("dock")}
         />
 
-        <section className="flex min-h-0 min-w-0 flex-1 flex-col gap-3" data-testid="hero-studio-preview-column">
+        <section
+          className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 min-[1680px]:min-w-[min(100%,42rem)]"
+          data-testid="hero-studio-preview-column"
+        >
           {project.previewDevice === "mobile" && activeSlide && !activeSlide.isPlaceholder ? (
             <div className="rounded-2xl border border-[#E8E8E8] bg-card p-3 shadow-sm">
               <MobilePresetPicker
@@ -196,12 +202,16 @@ export function HeroBuilderShell() {
             </div>
           ) : null}
 
-          <div className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto rounded-[1.5rem] bg-[linear-gradient(165deg,#ececec,#f7f7f7)] p-3 shadow-sm ring-1 ring-inset ring-[#E0E0E0] sm:p-4">
+          <div className="flex min-h-[28rem] flex-1 flex-col overflow-x-hidden overflow-y-auto rounded-[1.5rem] bg-[linear-gradient(165deg,#ececec,#f7f7f7)] p-3 shadow-sm ring-1 ring-inset ring-[#E0E0E0] sm:p-4">
             <div
-              className="mx-auto w-full transition-all duration-300"
+              className="mx-auto w-full max-w-full transition-all duration-300"
               style={{ width: frameWidth, maxWidth: "100%" }}
             >
-              <div style={{ aspectRatio: frameAspect }} className="w-full overflow-hidden rounded-2xl">
+              <div
+                style={{ aspectRatio: frameAspect }}
+                className="w-full min-h-[12rem] overflow-hidden rounded-2xl"
+                data-testid="hero-studio-preview-frame"
+              >
                 <HeroPreview
                   className="!h-full !min-h-0 rounded-2xl"
                   config={config}
@@ -239,21 +249,31 @@ export function HeroBuilderShell() {
           </div>
         </section>
 
-        <aside
-          className="flex min-h-0 w-full shrink-0 flex-col overflow-hidden rounded-[1.5rem] border border-[#E8E8E8] bg-card shadow-sm xl:w-[min(24rem,34vw)]"
-          data-testid="hero-studio-settings-column"
-        >
-          <div className="shrink-0 border-b border-[#E8E8E8] px-3 py-2">
-            <p className="text-xs font-bold text-[#5E5F5E]">
-              {project.previewDevice === "mobile" ? "ویرایش · موبایل (متن و CTA)" : "ویرایش اسلاید"}
-            </p>
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-3">
-            <HeroSettingsSidebar />
-          </div>
-        </aside>
+        <HeroStudioSettingsColumn previewDevice={project.previewDevice} />
       </div>
     </div>
+  );
+}
+
+function HeroStudioSettingsColumn({ previewDevice }: { previewDevice: "desktop" | "tablet" | "mobile" }) {
+  return (
+    <aside
+      className={cn(
+        "flex min-h-0 w-full shrink-0 flex-col overflow-hidden rounded-[1.5rem] border border-[#E8E8E8] bg-card shadow-sm",
+        "max-[1679px]:max-h-[min(42vh,28rem)]",
+        "min-[1680px]:w-[min(22rem,24vw)]",
+      )}
+      data-testid="hero-studio-settings-column"
+    >
+      <div className="shrink-0 border-b border-[#E8E8E8] px-3 py-2">
+        <p className="text-xs font-bold text-[#5E5F5E]">
+          {previewDevice === "mobile" ? "ویرایش · موبایل (متن و CTA)" : "ویرایش اسلاید"}
+        </p>
+      </div>
+      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-3">
+        <HeroSettingsSidebar />
+      </div>
+    </aside>
   );
 }
 

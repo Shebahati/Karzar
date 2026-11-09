@@ -398,7 +398,10 @@ export function HeroPreview({
 
       {/* Desktop dock preview only — mobile Storefront has categories outside the hero */}
       {featuredOrbs.length && !mobilePreset ? (
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-40 pb-3 pt-16">
+        <div
+          data-hero-dock-preview
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-40 pb-3 pt-16"
+        >
           <div
             aria-hidden
             className="absolute inset-x-0 bottom-0 h-28 bg-[linear-gradient(to_top,rgba(0,0,0,0.5),transparent)]"

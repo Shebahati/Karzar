@@ -40,6 +40,48 @@ async function waitForFontsReady(page: Page) {
   });
 }
 
+async function setPreviewDeviceForViewport(
+  page: Page,
+  viewportWidth: number,
+): Promise<"desktop" | "mobile"> {
+  if (!IS_AFTER) {
+    return viewportWidth <= 480 ? "mobile" : "desktop";
+  }
+  const target = viewportWidth <= 480 ? "موبایل" : "دسکتاپ";
+  await page.getByTestId("hero-preview-device-switch").getByRole("button", { name: target }).click();
+  return viewportWidth <= 480 ? "mobile" : "desktop";
+}
+
+async function assertPreviewStageUsable(page: Page, device: "desktop" | "mobile", viewportWidth: number) {
+  const frame = page.getByTestId("hero-studio-preview-frame");
+  await expect(frame).toBeVisible();
+  const box = await frame.boundingBox();
+  expect(box).toBeTruthy();
+  if (device === "desktop" && viewportWidth >= 1200) {
+    expect(box!.width).toBeGreaterThan(520);
+  }
+  if (device === "mobile") {
+    expect(box!.width).toBeGreaterThan(300);
+    await expect(page.locator("[data-hero-stage]").getByText(/موبایل ·/)).toBeVisible();
+  }
+
+  if (device === "desktop") {
+    const separated = await page.evaluate(() => {
+      const stage = document.querySelector("[data-hero-stage]");
+      if (!stage) return false;
+      const title = stage.querySelector("h2");
+      const dock = stage.querySelector("[data-hero-dock-preview]");
+      if (!title || !dock) return true;
+      const t = title.getBoundingClientRect();
+      const d = dock.getBoundingClientRect();
+      const titleBottom = t.bottom;
+      const dockTop = d.top;
+      return dockTop - titleBottom >= 8;
+    });
+    expect(separated).toBe(true);
+  }
+}
+
 async function assertNoHorizontalOverflow(page: Page) {
   const overflow = await page.evaluate(() => {
     const doc = document.documentElement;
@@ -147,9 +189,12 @@ test.describe("Hero Studio V2 visual smoke", () => {
     for (const vp of viewports) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await gotoHeroDesignReady(page);
+      const device = await setPreviewDeviceForViewport(page, vp.width);
       await assertNoHorizontalOverflow(page);
+      await assertPreviewStageUsable(page, device, vp.width);
       await assertHeroImagesDesktopAndMobile(page);
       await gotoHeroDesignReady(page);
+      await setPreviewDeviceForViewport(page, vp.width);
 
       const skeletons = page.locator('[data-testid="hero-studio-v2-workspace"] .animate-pulse');
       if (IS_AFTER) {

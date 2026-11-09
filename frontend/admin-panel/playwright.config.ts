@@ -3,6 +3,8 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "./e2e",
   globalSetup: process.env.HERO_STUDIO_E2E === "1" ? "./e2e/hero-studio-global-setup.ts" : undefined,
+  globalTeardown:
+    process.env.HERO_STUDIO_E2E === "1" ? "./e2e/hero-studio-global-teardown.ts" : undefined,
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,

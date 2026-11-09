@@ -30,7 +30,12 @@ export function HeroSlideRail({
   );
 
   return (
-    <aside className="flex min-h-0 w-full shrink-0 flex-col gap-3 lg:w-[15.5rem] xl:w-[17rem]">
+    <aside
+      className={cn(
+        "flex min-h-0 w-full shrink-0 flex-col gap-3 min-[1680px]:w-[17rem]",
+      )}
+      data-testid="hero-studio-slide-rail"
+    >
       <div className="rounded-2xl border border-[#E8E8E8] bg-card px-3 py-3 shadow-sm">
         <p className="text-[10px] font-bold text-[#5E5F5E]">ناوبری اسلاید</p>
         <h2 className="mt-0.5 text-sm font-black text-[#1A1A1A]">پنج اسلات هیرو</h2>
@@ -41,7 +46,11 @@ export function HeroSlideRail({
 
       <nav
         aria-label="اسلایدهای هیرو"
-        className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto rounded-2xl border border-[#E8E8E8] bg-card p-2 shadow-sm"
+        className={cn(
+          "flex gap-2 rounded-2xl border border-[#E8E8E8] bg-card p-2 shadow-sm",
+          "max-[1679px]:snap-x max-[1679px]:flex-row max-[1679px]:overflow-x-auto",
+          "min-[1680px]:min-h-0 min-[1680px]:flex-1 min-[1680px]:flex-col min-[1680px]:overflow-y-auto",
+        )}
       >
         {slides.map((slide, index) => {
           const label = SLOT_LABELS[index] ?? `H0${index + 1}`;
@@ -59,7 +68,9 @@ export function HeroSlideRail({
                 if (!slide.isPlaceholder) selectSlide(slide.id);
               }}
               className={cn(
-                "flex w-full items-center gap-2 rounded-xl border px-2 py-2 text-start transition",
+                "flex items-center gap-2 rounded-xl border px-2 py-2 text-start transition",
+                "max-[1679px]:w-[min(17rem,78vw)] max-[1679px]:shrink-0 snap-start",
+                "min-[1680px]:w-full",
                 selected
                   ? "border-[#D02327] bg-[#D02327]/8 ring-1 ring-[#D02327]/30"
                   : "border-[#E8E8E8] bg-[#FAFAFA] hover:bg-[#F5F5F5]",
