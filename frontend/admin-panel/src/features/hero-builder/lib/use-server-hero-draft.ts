@@ -16,6 +16,7 @@ import {
   resolveSaveCompletion,
   shouldApplyServerDraftLoad,
 } from "./draft-lifecycle";
+import type { DraftSaveBlockReason } from "./draft-post-publication-safety";
 import {
   hydrateProjectFromServerPack,
   serializeServerDraftPack,
@@ -42,6 +43,9 @@ export function useServerHeroDraft() {
   const [loadBlockedByLocalEdits, setLoadBlockedByLocalEdits] = useState(false);
   const [discardReloadConfirmPending, setDiscardReloadConfirmPending] = useState(false);
   const [packBaselineTick, setPackBaselineTick] = useState(0);
+  const [saveBlockedReason, setSaveBlockedReason] =
+    useState<DraftSaveBlockReason | null>(null);
+  const [publicationSyncBusy, setPublicationSyncBusy] = useState(false);
 
   const bumpPackBaseline = useCallback(() => {
     setPackBaselineTick((n) => n + 1);
@@ -72,6 +76,7 @@ export function useServerHeroDraft() {
       setServerBaselineReady(true);
       setLoadBlockedByLocalEdits(false);
       setDiscardReloadConfirmPending(false);
+      setSaveBlockedReason(null);
       skipCategoryDockSyncRef.current = true;
       bumpPackBaseline();
       return true;
@@ -176,7 +181,11 @@ export function useServerHeroDraft() {
       toast.error("ذخیرهٔ پیش‌نویس سرور در حالت mock فعال نیست");
       return;
     }
-    if (saveInFlightRef.current) {
+    if (saveInFlightRef.current || publicationSyncBusy) {
+      return;
+    }
+    if (saveBlockedReason) {
+      toast.error("ذخیره موقتاً غیرفعال است — ابتدا وضعیت پیش‌نویس را با سرور هماهنگ کنید.");
       return;
     }
     if (!draftEtag) {
@@ -241,7 +250,7 @@ export function useServerHeroDraft() {
     } finally {
       saveInFlightRef.current = false;
     }
-  }, [draftEtag, bumpPackBaseline]);
+  }, [draftEtag, bumpPackBaseline, publicationSyncBusy, saveBlockedReason]);
 
   const getPublishablePack = useCallback((): PublishedHeroPack | null => {
     const baseline = baselinePackRef.current;
@@ -255,17 +264,21 @@ export function useServerHeroDraft() {
     if (env.USE_MOCK) {
       return { kind: "reloaded" };
     }
+    if (saveInFlightRef.current) {
+      return { kind: "failed", message: "ذخیره در حال انجام است — همگام‌سازی به تعویق افتاد" };
+    }
+    setPublicationSyncBusy(true);
     try {
       const { draft, etag } = await loadHeroDraft();
       const dirty = useHeroBuilderStore.getState().dirty;
-      setDraftEtag(etag);
-      baselinePackRef.current = structuredClone(draft.draft_json);
-      bumpPackBaseline();
       if (dirty) {
+        setDraftEtag(etag);
+        setSaveBlockedReason("server_revision_advanced");
+        bumpPackBaseline();
         toast.message(
-          "نسخهٔ پیش‌نویس روی سرور به‌روز شد (ETag جدید). تغییرات محلی شما حفظ شده است — قبل از ذخیره، صفحه را بازبینی کنید.",
+          "ETag پیش‌نویس سرور به‌روز شد. تغییرات محلی حفظ شده‌اند؛ برای ذخیره، ابتدا بارگذاری مجدد یا حذف تغییرات محلی را تأیید کنید.",
         );
-        return { kind: "etag_refreshed" };
+        return { kind: "etag_blocked", saveBlocked: true };
       }
       const epoch = nextLoadEpoch(loadEpochRef.current);
       loadEpochRef.current = epoch;
@@ -275,18 +288,27 @@ export function useServerHeroDraft() {
       );
       const applied = applyLoadedDraft(draft.draft_json, etag, session, { forceApply: true });
       if (!applied) {
+        setSaveBlockedReason("post_publication_sync_failed");
         return { kind: "failed", message: "همگام‌سازی پیش‌نویس پس از انتشار ناموفق بود" };
       }
       return { kind: "reloaded" };
     } catch (err) {
+      setSaveBlockedReason("post_publication_sync_failed");
       return {
         kind: "failed",
         message: err instanceof Error ? err.message : "بارگذاری پیش‌نویس پس از انتشار ناموفق بود",
       };
+    } finally {
+      setPublicationSyncBusy(false);
     }
   }, [applyLoadedDraft, bumpPackBaseline]);
 
-  const canSaveDraft = !env.USE_MOCK && serverBaselineReady && draftLoad === "ready";
+  const canSaveDraft =
+    !env.USE_MOCK &&
+    serverBaselineReady &&
+    draftLoad === "ready" &&
+    !saveBlockedReason &&
+    !publicationSyncBusy;
 
   return {
     draftLoad,
@@ -305,10 +327,12 @@ export function useServerHeroDraft() {
     getPublishablePack,
     syncDraftAfterPublication,
     packBaselineTick,
+    saveBlockedReason,
+    publicationSyncBusy,
   };
 }
 
 export type DraftPublicationSyncResult =
   | { kind: "reloaded" }
-  | { kind: "etag_refreshed" }
+  | { kind: "etag_blocked"; saveBlocked: true }
   | { kind: "failed"; message: string };

@@ -11,6 +11,10 @@ import {
   isServerRebornFiveDraftMode,
   REBORN_FIVE_CONTRACT_HINT_FA,
 } from "../lib/reborn-five-contract";
+import {
+  DRAFT_SAVE_BLOCK_MESSAGES_FA,
+  type DraftSaveBlockReason,
+} from "../lib/draft-post-publication-safety";
 
 export function HeroStudioToolbar({
   mode,
@@ -132,6 +136,46 @@ export function HeroStudioContractNote() {
       className="rounded-2xl border border-[#E8E8E8] bg-white px-4 py-2 text-[11px] font-bold leading-relaxed text-[#5E5F5E]"
     >
       {REBORN_FIVE_CONTRACT_HINT_FA}
+    </div>
+  );
+}
+
+export function HeroStudioPostPublicationBanner({
+  reason,
+  confirmPending,
+  onRequestDiscard,
+  onConfirmDiscard,
+  onCancelDiscard,
+}: {
+  reason: DraftSaveBlockReason;
+  confirmPending: boolean;
+  onRequestDiscard: () => void;
+  onConfirmDiscard: () => void;
+  onCancelDiscard: () => void;
+}) {
+  return (
+    <div
+      role="alert"
+      data-testid="hero-studio-post-publication-save-block"
+      className="rounded-2xl border border-[#D02327]/35 bg-[#FFF5F5] px-4 py-3 text-xs font-bold leading-relaxed text-[#B81E22]"
+    >
+      <p>{DRAFT_SAVE_BLOCK_MESSAGES_FA[reason]}</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {!confirmPending ? (
+          <Button type="button" size="sm" variant="outline" onClick={onRequestDiscard}>
+            بارگذاری مجدد از سرور (حذف تغییرات محلی)
+          </Button>
+        ) : (
+          <>
+            <Button type="button" size="sm" variant="outline" onClick={onConfirmDiscard}>
+              بله، حذف تغییرات محلی و بارگذاری مجدد
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={onCancelDiscard}>
+              انصراف
+            </Button>
+          </>
+        )}
+      </div>
     </div>
   );
 }

@@ -17,9 +17,20 @@ const packFixture = JSON.parse(
   readFileSync(resolve(__dirname, "../../../../../../tests/fixtures/hero_design_r0.json"), "utf-8"),
 ) as PublishedHeroPack;
 
+const draftReady = {
+  draft: {
+    base_revision_id: "r0",
+    draft_json: packFixture,
+    lock_version: 2,
+    updated_at: "",
+  },
+  etag: '"hero-draft-2"',
+};
+
 describe("syncDraftAfterPublication", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.spyOn(heroDraftApi, "loadHeroDraft").mockResolvedValue(draftReady);
     useHeroBuilderStore.getState().importProject({
       version: 1,
       activeSlideId: "slide_h01_special_offers",
@@ -33,42 +44,59 @@ describe("syncDraftAfterPublication", () => {
     });
   });
 
-  it("refreshes etag without applying when local edits exist", async () => {
-    vi.spyOn(heroDraftApi, "loadHeroDraft")
-      .mockResolvedValueOnce({
-        draft: { base_revision_id: "r0", draft_json: packFixture, lock_version: 2, updated_at: "" },
-        etag: '"hero-draft-2"',
-      })
-      .mockResolvedValueOnce({
-        draft: { base_revision_id: "r0", draft_json: packFixture, lock_version: 3, updated_at: "" },
-        etag: '"hero-draft-3"',
-      });
-
+  it("blocks save and refreshes ETag only when local edits exist", async () => {
     const { result } = renderHook(() => useServerHeroDraft());
     await waitFor(() => expect(result.current.draftLoad).toBe("ready"));
 
-    const baseState = useHeroBuilderStore.getState();
-    vi.spyOn(useHeroBuilderStore, "getState").mockReturnValue({
-      ...baseState,
-      dirty: true,
+    act(() => {
+      useHeroBuilderStore.getState().patchConfig({ minHeight: 900 });
     });
 
     const syncResult = await act(async () => result.current.syncDraftAfterPublication());
 
-    expect(syncResult.kind).toBe("etag_refreshed");
+    expect(syncResult).toEqual({ kind: "etag_blocked", saveBlocked: true });
+    expect(result.current.saveBlockedReason).toBe("server_revision_advanced");
+    expect(result.current.canSaveDraft).toBe(false);
   });
 
   it("reloads draft when workspace is clean", async () => {
-    vi.spyOn(heroDraftApi, "loadHeroDraft").mockResolvedValue({
-      draft: { base_revision_id: "r0", draft_json: packFixture, lock_version: 4, updated_at: "" },
-      etag: '"hero-draft-4"',
-    });
-
     const { result } = renderHook(() => useServerHeroDraft());
     await waitFor(() => expect(result.current.draftLoad).toBe("ready"));
 
     const syncResult = await act(async () => result.current.syncDraftAfterPublication());
 
     expect(syncResult.kind).toBe("reloaded");
+    expect(result.current.saveBlockedReason).toBeNull();
+  });
+
+  it("blocks save when post-publication sync fails", async () => {
+    vi.spyOn(heroDraftApi, "loadHeroDraft")
+      .mockResolvedValueOnce(draftReady)
+      .mockRejectedValueOnce(new Error("network"));
+
+    const { result } = renderHook(() => useServerHeroDraft());
+    await waitFor(() => expect(result.current.draftLoad).toBe("ready"));
+
+    const syncResult = await act(async () => result.current.syncDraftAfterPublication());
+
+    expect(syncResult.kind).toBe("failed");
+    expect(result.current.saveBlockedReason).toBe("post_publication_sync_failed");
+    expect(result.current.canSaveDraft).toBe(false);
+  });
+
+  it("saveDraft does not call API while save is blocked", async () => {
+    const saveSpy = vi.spyOn(heroDraftApi, "saveHeroDraft");
+
+    const { result } = renderHook(() => useServerHeroDraft());
+    await waitFor(() => expect(result.current.draftLoad).toBe("ready"));
+
+    act(() => {
+      useHeroBuilderStore.getState().patchConfig({ minHeight: 900 });
+    });
+    await act(async () => result.current.syncDraftAfterPublication());
+
+    await act(async () => result.current.saveDraft());
+
+    expect(saveSpy).not.toHaveBeenCalled();
   });
 });
