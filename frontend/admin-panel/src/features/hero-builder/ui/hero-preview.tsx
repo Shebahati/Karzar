@@ -13,7 +13,10 @@ import {
   type MobileComposePreset,
 } from "@/entities/hero";
 import { HeroBadgeView } from "./hero-badge-view";
-import { resolveHeroPreviewMediaUrl } from "../lib/hero-preview-media-url";
+import {
+  HERO_PREVIEW_SAFE_FALLBACK_PATH,
+  resolveHeroPreviewMediaUrl,
+} from "../lib/hero-preview-media-url";
 
 function overlayCss(config: HeroBuilderConfig): string {
   const o = config.overlay;
@@ -199,11 +202,9 @@ export function HeroPreview({
 
   const move = lockDrag || mobilePreset ? undefined : onMoveLayer;
 
-  const fallbackImage = resolveHeroPreviewMediaUrl("/images/hero/karzar-metrology-lab.jpg");
-  const desktopSrc =
-    resolveHeroPreviewMediaUrl(cfg.background.imageUrl) ?? fallbackImage ?? cfg.background.imageUrl;
-  const mobileSrc =
-    resolveHeroPreviewMediaUrl(cfg.background.mobileImageUrl) ?? desktopSrc;
+  const fallbackImage = resolveHeroPreviewMediaUrl(HERO_PREVIEW_SAFE_FALLBACK_PATH);
+  const desktopSrc = resolveHeroPreviewMediaUrl(cfg.background.imageUrl) ?? fallbackImage;
+  const mobileSrc = resolveHeroPreviewMediaUrl(cfg.background.mobileImageUrl) ?? desktopSrc;
   const stageImageSrc = useMobileBackground || mobilePreset ? mobileSrc : desktopSrc;
 
   const gridBg =
@@ -229,7 +230,7 @@ export function HeroPreview({
       <div className="absolute inset-0 overflow-hidden">
         {cfg.background.mode === "color" ? (
           <div className="h-full w-full" style={{ background: cfg.background.color }} />
-        ) : (
+        ) : stageImageSrc ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={stageImageSrc}
@@ -240,6 +241,8 @@ export function HeroPreview({
             }}
             draggable={false}
           />
+        ) : (
+          <div className="h-full w-full bg-[#1a1a1a]" aria-hidden data-testid="hero-preview-image-placeholder" />
         )}
       </div>
 

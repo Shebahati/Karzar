@@ -46,14 +46,20 @@ Authenticated ETag/draft load was not re-run in this pass (no session export). O
 3. Update Farsi status/publication copy for API-read; single success toast after publish.
 4. Optional build arg at Admin image build: `NEXT_PUBLIC_STOREFRONT_MEDIA_ORIGIN=https://www.karzartools.com` (matches default in `env.ts`).
 
+## PR status
+
+- **PR:** https://github.com/Shebahati/Karzar/pull/593 (Admin-only)
+- **Branch:** `fix/hero-studio-admin-preview-media-origin`
+- **State:** safety-patched; ready for Owner merge review (no auto-merge/deploy)
+
 ## Local verification
 
 | Gate | Result |
 |------|--------|
 | `npm run typecheck` (admin-panel) | pass |
 | `npm run lint` (admin-panel) | 0 errors (pre-existing warnings) |
-| Vitest `src/features/hero-builder/**` | **67 passed** |
-| Authenticated Playwright | not run (no credentials in agent environment; run Owner tunnel / `e2e/hero-studio-*.spec.ts` before deploy) |
+| Vitest `src/features/hero-builder/**` | see PR HEAD (media URL + UI guard tests) |
+| Authenticated Playwright | **pending** — run `e2e/hero-studio-v2-visual.spec.ts` after Admin deploy |
 
 ## Affected paths (Admin-only PR)
 

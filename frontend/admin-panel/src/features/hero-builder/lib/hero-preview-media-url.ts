@@ -6,9 +6,8 @@ const BACKEND_UPLOAD_PREFIX = "/static/uploads/";
 const DEFAULT_STOREFRONT_ORIGIN = "https://www.karzartools.com";
 const DEFAULT_BACKEND_ORIGIN = "http://localhost:8000";
 
-function isAbsoluteHttpUrl(value: string): boolean {
-  return /^https?:\/\//i.test(value);
-}
+/** Bundled on Admin; resolved via Storefront origin for preview when slide art is missing/invalid. */
+export const HERO_PREVIEW_SAFE_FALLBACK_PATH = "/images/hero/karzar-metrology-lab.jpg" as const;
 
 function isAllowedAbsoluteUrl(value: string): boolean {
   return /^https:\/\//i.test(value) || /^http:\/\//i.test(value);
@@ -49,6 +48,9 @@ export function resolveHeroPreviewMediaUrl(pathOrUrl: string | null | undefined)
     return null;
   }
   const trimmed = pathOrUrl.trim();
+  if (trimmed.startsWith("//")) {
+    return null;
+  }
   if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) {
     return isAllowedAbsoluteUrl(trimmed) ? trimmed : null;
   }

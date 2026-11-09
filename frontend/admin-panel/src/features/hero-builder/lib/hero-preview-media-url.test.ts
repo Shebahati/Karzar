@@ -26,7 +26,7 @@ vi.mock("@/config/env", () => ({
 const R0_DESKTOP =
   "/images/hero/reborn-5/photo-20261021-v2/H01-special-offers-desktop-16x9.webp";
 const R0_MOBILE =
-  "/images/hero/reborn-5/photo-20261021-v2/H01-special-offers-mobile-4x5.webp";
+  "/images/hero/reborn-5/photo-20261021-v2/H01-special-offers-mobile-4x3.webp";
 const UPLOAD =
   "/static/uploads/hero-studio/slide-a/desktop/abc123.webp";
 
@@ -57,6 +57,10 @@ describe("resolveHeroPreviewMediaUrl", () => {
   it("rejects non-http(s) absolute URLs", () => {
     expect(resolveHeroPreviewMediaUrl("javascript:alert(1)")).toBeNull();
     expect(resolveHeroPreviewMediaUrl("data:image/png;base64,abc")).toBeNull();
+  });
+
+  it("rejects protocol-relative URLs", () => {
+    expect(resolveHeroPreviewMediaUrl("//evil.example/image.webp")).toBeNull();
   });
 
   it("does not rewrite unrelated Admin-local paths", () => {
