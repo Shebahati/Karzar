@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { ApiError } from "@/lib/api-client";
 
 import {
+  heroPublicationMockListRevisions,
   heroPublicationMockPublish,
   heroPublicationMockRollback,
   resetHeroPublicationMock,
@@ -34,6 +35,31 @@ describe("heroPublicationMock", () => {
     expect(() =>
       heroPublicationMockPublish({ expected_parent_revision_id: "11111111-1111-1111-1111-111111111111" }, "t"),
     ).toThrow(ApiError);
+  });
+
+  it("rejects missing step-up", () => {
+    resetHeroPublicationMock("default");
+    expect(() =>
+      heroPublicationMockPublish(
+        { expected_parent_revision_id: "11111111-1111-1111-1111-111111111111" },
+        null,
+      ),
+    ).toThrow(ApiError);
+  });
+
+  it("rejects validation_fail scenario on publish", () => {
+    resetHeroPublicationMock("validation_fail");
+    expect(() =>
+      heroPublicationMockPublish(
+        { expected_parent_revision_id: "11111111-1111-1111-1111-111111111111" },
+        "token",
+      ),
+    ).toThrow(ApiError);
+  });
+
+  it("rejects network_fail", () => {
+    resetHeroPublicationMock("network_fail");
+    expect(() => heroPublicationMockListRevisions()).toThrow(ApiError);
   });
 
   it("rollback protects stale current revision", () => {

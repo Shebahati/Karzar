@@ -26,11 +26,13 @@ export function HeroRevisionHistoryPanel({
   publishedRevisionId,
   onReload,
   onRequestRollback,
+  rollbackBlocked,
 }: {
   state: HeroRevisionsState;
   publishedRevisionId: string | null;
   onReload: () => void;
   onRequestRollback: (revision: HeroRevisionSummaryDto) => void;
+  rollbackBlocked?: boolean;
 }) {
   const uiEnabled = isHeroPublicationUiEnabled();
 
@@ -78,6 +80,7 @@ export function HeroRevisionHistoryPanel({
                 <RevisionRowActions
                   live={live}
                   uiEnabled={uiEnabled}
+                  rollbackBlocked={rollbackBlocked}
                   onRollback={() => onRequestRollback(item)}
                 />
               </li>
@@ -92,10 +95,12 @@ export function HeroRevisionHistoryPanel({
 function RevisionRowActions({
   live,
   uiEnabled,
+  rollbackBlocked,
   onRollback,
 }: {
   live: boolean;
   uiEnabled: boolean;
+  rollbackBlocked?: boolean;
   onRollback: () => void;
 }) {
   if (live) {
@@ -111,7 +116,7 @@ function RevisionRowActions({
       size="sm"
       variant="outline"
       className="mt-1 h-7 text-[9px]"
-      disabled={!uiEnabled}
+      disabled={!uiEnabled || rollbackBlocked}
       data-testid="hero-studio-rollback-revision"
       onClick={onRollback}
     >

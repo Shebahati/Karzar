@@ -33,4 +33,24 @@ describe("heroPublicationErrorMessageFa", () => {
     const err = new ApiError({ status: 0, code: "INTERNAL_ERROR", message: "x" });
     expect(heroPublicationErrorMessageFa(err)).toMatch(/ارتباط/);
   });
+
+  it("maps 401 auth", () => {
+    const err = new ApiError({ status: 401, code: "UNAUTHORIZED", message: "auth" });
+    expect(classifyHeroPublicationError(err)).toBe("auth");
+  });
+
+  it("maps 412 draft lock stale", () => {
+    const err = new ApiError({ status: 412, code: "PRECONDITION_FAILED", message: "etag" });
+    expect(classifyHeroPublicationError(err)).toBe("stale");
+  });
+
+  it("maps 422 validation", () => {
+    const err = new ApiError({
+      status: 422,
+      code: "VALIDATION_ERROR",
+      message: "invalid",
+      fieldErrors: { pack: "bad" },
+    });
+    expect(classifyHeroPublicationError(err)).toBe("validation");
+  });
 });

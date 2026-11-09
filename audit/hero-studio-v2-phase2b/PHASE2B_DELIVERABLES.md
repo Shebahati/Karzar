@@ -6,7 +6,8 @@
 
 - Revision history panel (`hero-revision-history-panel.tsx`)
 - Published revision summary with timestamp + `publish_comment`
-- Server validation status (`POST /cms/hero-design/validate`) when live UI gate on
+- Server validation against **publishable pack** (`serializeServerDraftPack` + `stablePackJson`); stale/disabled when draft dirty or ETag out of date
+- Post-publish/rollback: refresh published + revisions + server draft ETag (`syncDraftAfterPublication`)
 - Publish confirmation + step-up (`hero-publish-dialog.tsx`)
 - Rollback selection + stale revision guards (`hero-rollback-dialog.tsx`)
 - Persian error mapping (`hero-publication-errors.ts`) for 401/403/409/412/422/network

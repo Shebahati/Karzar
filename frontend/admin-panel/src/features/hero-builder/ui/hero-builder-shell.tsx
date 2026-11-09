@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   featuredIndexForSlide,
@@ -22,6 +22,7 @@ import { HeroRollbackDialog } from "./hero-rollback-dialog";
 import { HeroRevisionHistoryPanel } from "./hero-revision-history-panel";
 import type { HeroRevisionSummaryDto } from "../lib/hero-publication-types";
 import { isServerRebornFiveDraftMode } from "../lib/reborn-five-contract";
+import { stablePackJson } from "../lib/pack-serialization";
 import { HeroDockManager } from "./hero-dock-manager";
 import { HeroPreview } from "./hero-preview";
 import { HeroSettingsSidebar } from "./hero-settings-sidebar";
@@ -59,6 +60,9 @@ export function HeroBuilderShell() {
     requestDiscardReloadConfirmation,
     cancelDiscardReloadConfirmation,
     confirmDiscardAndReloadServerDraft,
+    getPublishablePack,
+    syncDraftAfterPublication,
+    packBaselineTick,
   } = draft;
 
   const { state: publishedState, reload: reloadPublished } = useHeroPublishedSummary();
@@ -74,15 +78,60 @@ export function HeroBuilderShell() {
   const activeMobilePreset = resolveSlidePreset(activeSlide, project.mobilePreset);
   const issues = store.validationIssues();
   const contractLocked = isServerRebornFiveDraftMode();
-  const serverValidation = useHeroServerValidation(null, !env.USE_MOCK && publicationUi && draftLoad === "ready");
+  const publishablePackJson = useMemo(() => {
+    void packBaselineTick;
+    const pack = getPublishablePack();
+    return pack ? stablePackJson(pack) : null;
+  }, [getPublishablePack, packBaselineTick, project]);
+
+  const validationEnabled =
+    publicationUi &&
+    draftLoad === "ready" &&
+    !dirty &&
+    draftSave !== "saving" &&
+    draftSave !== "conflict" &&
+    publishablePackJson !== null;
+
+  const serverValidation = useHeroServerValidation(publishablePackJson, validationEnabled);
+
   const publishedRevisionId =
     publishedState.status === "ready" ? publishedState.summary.revisionId : null;
-  const canPublish =
-    publicationUi && draftLoad === "ready" && !dirty && draftSave !== "saving" && issues.length === 0;
 
-  const refreshPublicationViews = () => {
-    void reloadPublished();
-    void reloadRevisions();
+  const serverValidationReady = serverValidation.state.status === "valid";
+
+  const canPublish =
+    publicationUi &&
+    draftLoad === "ready" &&
+    !dirty &&
+    draftSave !== "saving" &&
+    draftSave !== "conflict" &&
+    issues.length === 0 &&
+    serverValidationReady;
+
+  const refreshAfterPublication = async () => {
+    await reloadPublished();
+    await reloadRevisions();
+    const sync = await syncDraftAfterPublication();
+    if (sync.kind === "failed") {
+      toast.error(sync.message);
+    }
+    await serverValidation.runValidate();
+  };
+
+  const requestRollback = (revision: HeroRevisionSummaryDto) => {
+    if (dirty) {
+      toast.error("قبل از بازگشت نسخه، پیش‌نویس را ذخیره کنید یا تغییرات ذخیره‌نشده را مدیریت کنید.");
+      return;
+    }
+    if (draftLoad !== "ready" || draftSave === "saving") {
+      toast.error("تا پایان بارگذاری یا ذخیرهٔ پیش‌نویس، بازگشت نسخه ممکن نیست.");
+      return;
+    }
+    if (!publishedRevisionId) {
+      toast.error("نسخهٔ منتشرشدهٔ فعلی مشخص نیست — تاریخچه را به‌روز کنید.");
+      return;
+    }
+    setRollbackTarget(revision);
   };
 
   useEffect(() => {
@@ -184,14 +233,15 @@ export function HeroBuilderShell() {
         state={revisionsState}
         publishedRevisionId={publishedRevisionId}
         onReload={() => void reloadRevisions()}
-        onRequestRollback={(revision) => setRollbackTarget(revision)}
+        onRequestRollback={requestRollback}
+        rollbackBlocked={dirty || draftLoad !== "ready" || draftSave === "saving"}
       />
       <HeroPublishDialog
         open={publishOpen}
         onOpenChange={setPublishOpen}
         publishedRevisionId={publishedRevisionId}
         draftSummary={`${project.slides.filter((s) => !s.isPlaceholder).length} اسلاید فعال · کمپین reborn-5`}
-        onPublished={refreshPublicationViews}
+        onPublished={() => void refreshAfterPublication()}
       />
       <HeroRollbackDialog
         open={rollbackTarget != null}
@@ -200,7 +250,7 @@ export function HeroBuilderShell() {
         }}
         target={rollbackTarget}
         currentPublishedRevisionId={publishedRevisionId}
-        onRolledBack={refreshPublicationViews}
+        onRolledBack={() => void refreshAfterPublication()}
       />
       {recoveryAlerts}
     </>

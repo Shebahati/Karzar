@@ -18,8 +18,7 @@ export function classifyHeroPublicationError(err: unknown): HeroPublicationError
     if (err.code === "STEP_UP_REQUIRED" || err.code === "STEP_UP_MISMATCH") return "step_up";
     return "forbidden";
   }
-  if (err.status === 409) return "stale";
-  if (err.status === 412) return "stale";
+  if (err.status === 409 || err.status === 412) return "stale";
   if (err.status === 422) return "validation";
   if (err.status === 0) return "network";
   return "unknown";

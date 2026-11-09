@@ -3,9 +3,11 @@
 import type { DraftLoadState, DraftSaveState } from "../lib/use-server-hero-draft";
 import type { PublishedSummaryState } from "../lib/use-hero-published-summary";
 import type { HeroServerValidationState } from "../lib/use-hero-server-validation";
+import { isHeroPublicationUiEnabled } from "../lib/hero-publication-config";
 import {
   HERO_PREVIEW_APPROXIMATION_FA,
   HERO_PUBLISH_DISABLED_EXPLANATION_FA,
+  HERO_PUBLISH_UI_TEST_ENV_FA,
   STOREFRONT_STATIC_HERO_JSON_FA,
 } from "../lib/hero-published-api";
 import type { HeroProjectIssue } from "@/entities/hero";
@@ -68,7 +70,9 @@ export function HeroStudioStatusPanel({
         role="status"
         className="rounded-2xl border border-[#E8E8E8] bg-white px-4 py-3 text-[11px] font-bold leading-relaxed text-[#1A1A1A]"
       >
-        {HERO_PUBLISH_DISABLED_EXPLANATION_FA}
+        {isHeroPublicationUiEnabled()
+          ? HERO_PUBLISH_UI_TEST_ENV_FA
+          : HERO_PUBLISH_DISABLED_EXPLANATION_FA}
       </div>
     </div>
   );
@@ -117,6 +121,9 @@ function DraftStatusBadges({
       ) : null}
       {serverValidation?.status === "error" ? (
         <Badge tone="danger">خطای اعتبارسنجی سرور</Badge>
+      ) : null}
+      {serverValidation?.status === "stale" ? (
+        <Badge tone="warn">اعتبارسنجی قدیمی — در حال به‌روزرسانی</Badge>
       ) : null}
     </div>
   );

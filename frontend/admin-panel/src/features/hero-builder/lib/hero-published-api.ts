@@ -94,5 +94,8 @@ export const STOREFRONT_STATIC_HERO_JSON_FA =
 export const HERO_PUBLISH_DISABLED_EXPLANATION_FA =
   "انتشار امن از طریق API سرور (با step-up) هنوز فعال نشده است. در این فاز فقط پیش‌نویس سرور قابل ذخیره است.";
 
+export const HERO_PUBLISH_UI_TEST_ENV_FA =
+  "کنترل‌های انتشار DB در این محیط مجاز است؛ بک‌اند باید HERO_STUDIO_API_PUBLISH را هم فعال کند. فروشگاه زنده همچنان از منبع جدا (فایل/API خود) می‌خواند — انتشار DB به‌تنهایی سایت را عوض نمی‌کند.";
+
 export const HERO_PREVIEW_APPROXIMATION_FA =
   "پیش‌نمایش سازنده تقریبی است — در سایت، کمپین reborn-5 چیدمان ثابت، تصویر موبایل جدا و داک دسته زیر هیرو دارد.";
