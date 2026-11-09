@@ -52,6 +52,22 @@ async function setPreviewDeviceForViewport(
   return viewportWidth <= 480 ? "mobile" : "desktop";
 }
 
+async function assertWideThreeColumnLayout(page: Page, viewportWidth: number) {
+  if (!IS_AFTER || viewportWidth < 1680) {
+    return;
+  }
+  const grid = page.getByTestId("hero-studio-workspace-grid");
+  const flexDirection = await grid.evaluate((el) => getComputedStyle(el).flexDirection);
+  expect(flexDirection).toBe("row");
+
+  const preview = await page.getByTestId("hero-studio-preview-column").boundingBox();
+  const settings = await page.getByTestId("hero-studio-settings-column").boundingBox();
+  expect(preview).toBeTruthy();
+  expect(settings).toBeTruthy();
+  const rowDelta = Math.abs((preview!.y + preview!.height / 2) - (settings!.y + settings!.height / 2));
+  expect(rowDelta).toBeLessThan(120);
+}
+
 async function assertPreviewStageUsable(page: Page, device: "desktop" | "mobile", viewportWidth: number) {
   const frame = page.getByTestId("hero-studio-preview-frame");
   await expect(frame).toBeVisible();
@@ -178,9 +194,11 @@ test.describe("Hero Studio V2 visual smoke", () => {
   });
 
   test("capture and verify hero-design workspace", async ({ page }) => {
+    test.setTimeout(120_000);
     await loginAsMockAdmin(page);
 
     const viewports: { name: string; width: number; height: number }[] = [
+      { name: "1920x1080", width: 1920, height: 1080 },
       { name: "1440x900", width: 1440, height: 900 },
       { name: "1280x800", width: 1280, height: 800 },
       { name: "390x844", width: 390, height: 844 },
@@ -192,6 +210,7 @@ test.describe("Hero Studio V2 visual smoke", () => {
       const device = await setPreviewDeviceForViewport(page, vp.width);
       await assertNoHorizontalOverflow(page);
       await assertPreviewStageUsable(page, device, vp.width);
+      await assertWideThreeColumnLayout(page, vp.width);
       await assertHeroImagesDesktopAndMobile(page);
       await gotoHeroDesignReady(page);
       await setPreviewDeviceForViewport(page, vp.width);

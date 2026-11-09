@@ -28,11 +28,12 @@
 
 | Viewport | Before (`7feb2f10`) | After (PR #588) |
 |----------|---------------------|-----------------|
+| 1920×1080 | — | `screenshots/after/hero-design-1920x1080.png` |
 | 1440×900 | `screenshots/before/hero-design-1440x900.png` | `screenshots/after/hero-design-1440x900.png` |
 | 1280×800 | `screenshots/before/hero-design-1280x800.png` | `screenshots/after/hero-design-1280x800.png` |
 | 390×844 | `screenshots/before/hero-design-390x844.png` | `screenshots/after/hero-design-390x844.png` |
 
-**Asset mapping (test-only):** `e2e/hero-studio-global-setup.ts` symlinks `Storefront/public/images/hero/reborn-5` into Admin `public/` when `HERO_STUDIO_E2E=1` (Playwright `globalSetup`). Screenshots wait for workspace hydration, fonts, and hero images (`complete` + `naturalWidth > 0`); after-capture also asserts desktop vs mobile `src`.
+**Asset mapping (test-only):** `hero-studio-e2e-asset-link.ts` + Playwright `globalSetup`/`globalTeardown` when `HERO_STUDIO_E2E=1`. Reuses an existing correct symlink without an ownership marker; creates marker only for links this run created; teardown unlinks only when marker and symlink target both match. Vitest: `hero-studio-e2e-asset-link.test.ts`.
 
 ## Dock mode UX (Phase 2A review)
 
