@@ -89,7 +89,7 @@ export async function loadHeroPublishedSummary(): Promise<HeroPublishedSummary |
 }
 
 export const STOREFRONT_STATIC_HERO_JSON_FA =
-  "فروشگاه زنده در حالت API-read است: پس از انتشار موفق، نسخهٔ منتشرشده از GET /storefront/hero-design خوانده می‌شود (بدون استقرار مجدد Storefront).";
+  "ذخیرهٔ پیش‌نویس فروشگاه را عوض نمی‌کند. انتشار، revision منتشرشده را در API ثبت می‌کند؛ فروشگاه API-read (نه فایل استاتیک) همان revision را پس از تازه‌سازی کش از GET /storefront/hero-design می‌خواند.";
 
 export const HERO_PUBLISH_DISABLED_EXPLANATION_FA =
   "کنترل‌های انتشار در این محیط پنهان است. پیش‌نویس سرور قابل ذخیره است؛ انتشار زنده نیازمند HERO_STUDIO_API_PUBLISH روی API و فعال‌سازی UI است.";

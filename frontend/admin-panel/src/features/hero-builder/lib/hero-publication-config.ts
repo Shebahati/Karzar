@@ -10,10 +10,10 @@ export function isHeroPublicationUiEnabled(): boolean {
 }
 
 export const HERO_PUBLICATION_SUCCESS_FA =
-  "انتشار موفق بود. فروشگاه در حالت API-read همان revision منتشرشده را از API می‌خواند.";
+  "انتشار موفق بود. revision منتشرشده در API به‌روز شد؛ فروشگاه API-read پس از تازه‌سازی کش همان نسخه را می‌خواند.";
 
 /** @deprecated alias — use HERO_PUBLICATION_SUCCESS_FA */
 export const HERO_PUBLICATION_SUCCESS_DB_ONLY_FA = HERO_PUBLICATION_SUCCESS_FA;
 
 export const HERO_DRAFT_NOT_LIVE_FA =
-  "پیش‌نویس ذخیره‌شده روی فروشگاه زنده دیده نمی‌شود تا انتشار رسمی انجام شود.";
+  "ذخیرهٔ پیش‌نویس فقط سرور را به‌روز می‌کند؛ فروشگاه زنده تا انتشار رسمی تغییر نمی‌کند.";

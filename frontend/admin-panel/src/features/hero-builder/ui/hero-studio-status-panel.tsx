@@ -137,8 +137,8 @@ function PublishedSummaryCard({ state }: { state: PublishedSummaryState }) {
     >
       <h3 className="text-[11px] font-black text-[#1A1A1A]">وضعیت انتشار در پایگاه داده</h3>
       <p className="mt-1 text-[10px] font-bold leading-relaxed text-[#5E5F5E]">
-        خلاصهٔ نسخهٔ منتشرشده از API (فقط خواندنی). فروشگاه زنده در حالت API-read همین revision را می‌خواند؛
-        پیش‌نویس جاری ممکن است متفاوت باشد.
+        خلاصهٔ revision منتشرشده در API (فقط خواندنی). فروشگاه API-read پس از انتشار و تازه‌سازی کش
+        همین revision را می‌خواند؛ پیش‌نویس جاری تا انتشار روی سایت اعمال نمی‌شود.
       </p>
       {state.status === "loading" || state.status === "idle" ? (
         <p className="mt-2 text-[10px] text-[#5E5F5E]">در حال دریافت…</p>

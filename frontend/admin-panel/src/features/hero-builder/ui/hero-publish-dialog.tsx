@@ -78,8 +78,9 @@ export function HeroPublishDialog({
           <DialogHeader>
             <DialogTitle>تأیید انتشار در پایگاه داده</DialogTitle>
             <DialogDescription>
-              پیش‌نویس سرور با نسخهٔ منتشرشده مقایسه می‌شود. این عمل فروشگاه زنده را به‌تنهایی عوض
-              نمی‌کند.
+              پیش‌نویس با revision منتشرشدهٔ فعلی مقایسه می‌شود. انتشار موفق، revision منتشرشده را در
+              API به‌روز می‌کند؛ فروشگاه API-read پس از تازه‌سازی کش همان نسخه را می‌خواند (پیش‌نویس
+              ذخیره‌شدهٔ بدون انتشار روی سایت نیست).
             </DialogDescription>
           </DialogHeader>
           <dl className="space-y-2 rounded-xl bg-[#FAFAFA] p-3 text-[11px] font-bold text-[#1A1A1A]">
