@@ -32,6 +32,7 @@ import {
 import { useHomeLayoutPack } from "@/features/home/use-home-layout";
 import { defaultHomeLayoutPack } from "@/types/home-layout";
 import type { Brand, CategoryTreeNode } from "@/types/category";
+import type { HeroDesignReadMeta } from "@/features/home/hero-design-source";
 import type { DesignedHeroPack } from "@/types/hero-design";
 
 /** Client island for the home page — hydrated from RSC prefetch. */
@@ -40,11 +41,13 @@ export function HomeView({
   initialCategoryTree = [],
   initialDesignedHeroPack = null,
   initialDesignedHeroPackUpdatedAt,
+  initialHeroDesignMeta,
 }: {
   initialBrands?: Brand[];
   initialCategoryTree?: CategoryTreeNode[];
   initialDesignedHeroPack?: DesignedHeroPack | null;
   initialDesignedHeroPackUpdatedAt?: number;
+  initialHeroDesignMeta?: HeroDesignReadMeta;
 }) {
   const layoutQuery = useHomeLayoutPack();
   const sections =
@@ -117,6 +120,7 @@ export function HomeView({
         <Hero
           initialDesignedHeroPack={initialDesignedHeroPack}
           initialDesignedHeroPackUpdatedAt={initialDesignedHeroPackUpdatedAt}
+          initialHeroDesignMeta={initialHeroDesignMeta}
         />
       </div>
 

@@ -1,0 +1,112 @@
+{
+  "static_file_path": "/home/shebahati/Projects/Karzar/frontend/Storefront/public/hero-design.json",
+  "api_url": "https://api.karzartools.com/api/v1/storefront/hero-design",
+  "api_revision_id": "207a6fce-cf9a-4301-b5db-7bdd61e6c8af",
+  "api_etag": "1d4e7aa46f2d6f3aa04578be67af18bbb9672e337ef1b1ad8eeaa16acbdae674",
+  "api_pack_sha256": "1d4e7aa46f2d6f3aa04578be67af18bbb9672e337ef1b1ad8eeaa16acbdae674",
+  "static_file_sha256": "1d4e7aa46f2d6f3aa04578be67af18bbb9672e337ef1b1ad8eeaa16acbdae674",
+  "static_canonical_sha256": "25dbd932de4764f2f1e2c295dfdda00ace16b4d2e153277ea5254b210eb754a5",
+  "api_canonical_sha256": "25dbd932de4764f2f1e2c295dfdda00ace16b4d2e153277ea5254b210eb754a5",
+  "active_slide_count_static": 5,
+  "active_slide_count_api": 5,
+  "slide_ids_static": [
+    "slide_h01_special_offers",
+    "slide_h02_measuring",
+    "slide_h03_inserts",
+    "slide_h04_endmills",
+    "slide_h05_machines"
+  ],
+  "slide_ids_api": [
+    "slide_h01_special_offers",
+    "slide_h02_measuring",
+    "slide_h03_inserts",
+    "slide_h04_endmills",
+    "slide_h05_machines"
+  ],
+  "slides_summary_static": [
+    {
+      "id": "slide_h01_special_offers",
+      "linkedOrbKey": "discounts",
+      "desktopImageUrl": "/images/hero/reborn-5/photo-20261021-v2/H01-special-offers-desktop-16x9.webp",
+      "mobileImageUrl": "/images/hero/reborn-5/photo-20261021-v2/H01-special-offers-mobile-4x3.webp"
+    },
+    {
+      "id": "slide_h02_measuring",
+      "linkedOrbKey": "metrology",
+      "desktopImageUrl": "/images/hero/reborn-5/photo-20261021-v2/H02-measuring-tools-desktop-16x9.webp",
+      "mobileImageUrl": "/images/hero/reborn-5/photo-20261021-v2/H02-measuring-tools-mobile-4x3.webp"
+    },
+    {
+      "id": "slide_h03_inserts",
+      "linkedOrbKey": "inserts",
+      "desktopImageUrl": "/images/hero/reborn-5/photo-20261021-v2/H03-inserts-turning-tools-desktop-16x9.webp",
+      "mobileImageUrl": "/images/hero/reborn-5/photo-20261021-v2/H03-inserts-turning-tools-mobile-4x3.webp"
+    },
+    {
+      "id": "slide_h04_endmills",
+      "linkedOrbKey": "endmills",
+      "desktopImageUrl": "/images/hero/reborn-5/photo-20261021-v2/H04-end-mills-desktop-16x9.webp",
+      "mobileImageUrl": "/images/hero/reborn-5/photo-20261021-v2/H04-end-mills-mobile-4x3.webp"
+    },
+    {
+      "id": "slide_h05_machines",
+      "linkedOrbKey": "industrial-machines",
+      "desktopImageUrl": "/images/hero/reborn-5/photo-20261021-v2/H05-industrial-machines-desktop-16x9.webp",
+      "mobileImageUrl": "/images/hero/reborn-5/photo-20261021-v2/H05-industrial-machines-mobile-4x3.webp"
+    }
+  ],
+  "slides_summary_api": [
+    {
+      "id": "slide_h01_special_offers",
+      "linkedOrbKey": "discounts",
+      "desktopImageUrl": "/images/hero/reborn-5/photo-20261021-v2/H01-special-offers-desktop-16x9.webp",
+      "mobileImageUrl": "/images/hero/reborn-5/photo-20261021-v2/H01-special-offers-mobile-4x3.webp"
+    },
+    {
+      "id": "slide_h02_measuring",
+      "linkedOrbKey": "metrology",
+      "desktopImageUrl": "/images/hero/reborn-5/photo-20261021-v2/H02-measuring-tools-desktop-16x9.webp",
+      "mobileImageUrl": "/images/hero/reborn-5/photo-20261021-v2/H02-measuring-tools-mobile-4x3.webp"
+    },
+    {
+      "id": "slide_h03_inserts",
+      "linkedOrbKey": "inserts",
+      "desktopImageUrl": "/images/hero/reborn-5/photo-20261021-v2/H03-inserts-turning-tools-desktop-16x9.webp",
+      "mobileImageUrl": "/images/hero/reborn-5/photo-20261021-v2/H03-inserts-turning-tools-mobile-4x3.webp"
+    },
+    {
+      "id": "slide_h04_endmills",
+      "linkedOrbKey": "endmills",
+      "desktopImageUrl": "/images/hero/reborn-5/photo-20261021-v2/H04-end-mills-desktop-16x9.webp",
+      "mobileImageUrl": "/images/hero/reborn-5/photo-20261021-v2/H04-end-mills-mobile-4x3.webp"
+    },
+    {
+      "id": "slide_h05_machines",
+      "linkedOrbKey": "industrial-machines",
+      "desktopImageUrl": "/images/hero/reborn-5/photo-20261021-v2/H05-industrial-machines-desktop-16x9.webp",
+      "mobileImageUrl": "/images/hero/reborn-5/photo-20261021-v2/H05-industrial-machines-mobile-4x3.webp"
+    }
+  ],
+  "dock_keys_static": [
+    "discounts",
+    "metrology",
+    "inserts",
+    "endmills",
+    "industrial-machines"
+  ],
+  "dock_keys_api": [
+    "discounts",
+    "metrology",
+    "inserts",
+    "endmills",
+    "industrial-machines"
+  ],
+  "parity": {
+    "slide_ids_match": true,
+    "dock_keys_match": true,
+    "canonical_sha256_match": true,
+    "api_pack_sha256_matches_api_canonical": false,
+    "static_file_sha256_matches_api_etag": true,
+    "content_parity": true
+  }
+}

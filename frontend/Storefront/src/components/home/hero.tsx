@@ -37,6 +37,7 @@ import {
 import { orderedTaxonomyRoots, NAV_GROUPS } from "@/config/nav-groups";
 import { useCategoryTree, useHeroSlides, useNavGroupDefs } from "@/features/catalog/queries";
 import { useDesignedHeroPack } from "@/features/home/use-hero-design";
+import type { HeroDesignReadMeta } from "@/features/home/hero-design-source";
 import type { DesignedHeroPack } from "@/types/hero-design";
 import { HERO_IMAGE_QUALITY, lcpImageProps } from "@/lib/cwv";
 import { cn } from "@/lib/utils";
@@ -80,13 +81,16 @@ function buildOrbSlides(
 export function Hero({
   initialDesignedHeroPack = null,
   initialDesignedHeroPackUpdatedAt,
+  initialHeroDesignMeta,
 }: {
   initialDesignedHeroPack?: DesignedHeroPack | null;
   initialDesignedHeroPackUpdatedAt?: number;
+  initialHeroDesignMeta?: HeroDesignReadMeta;
 }) {
   const designQuery = useDesignedHeroPack(
     initialDesignedHeroPack,
     initialDesignedHeroPackUpdatedAt,
+    initialHeroDesignMeta,
   );
   const cmsQuery = useHeroSlides();
   const treeQuery = useCategoryTree();

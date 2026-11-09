@@ -59,6 +59,12 @@ export default async function HomePage() {
   ]);
   const initialDesignedHeroPack = heroDesignRead.pack;
   const initialDesignedHeroPackUpdatedAt = heroDesignRead.loadedAtMs ?? undefined;
+  const initialHeroDesignMeta = {
+    source: heroDesignRead.source,
+    etag: heroDesignRead.etag,
+    revisionId: heroDesignRead.revisionId,
+    packSha256: heroDesignRead.packSha256,
+  } as const;
 
   // Pass brands/tree as props so BrandStrip / CategoryOrbsGrid SSR markup matches
   // client first paint even when the Provider QueryClient is a separate server instance.
@@ -73,6 +79,7 @@ export default async function HomePage() {
         initialCategoryTree={initialCategoryTree}
         initialDesignedHeroPack={initialDesignedHeroPack}
         initialDesignedHeroPackUpdatedAt={initialDesignedHeroPackUpdatedAt}
+        initialHeroDesignMeta={initialHeroDesignMeta}
       />
     </HydrationBoundary>
   );

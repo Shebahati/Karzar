@@ -1,0 +1,50 @@
+# Hero Studio V2 Phase 2C — Unified Storefront hero read
+
+## Audit: sources before 2C
+
+| Layer | Mechanism |
+|-------|-----------|
+| **SSR** (`page.tsx`) | `readPublishedHeroDesignPack()` — static file or API when `HERO_STOREFRONT_API_READ=1` |
+| **Hydration** | `initialDesignedHeroPack` props into `Hero` |
+| **Client refetch** | `useDesignedHeroPack` → **`fetch("/hero-design.json")`** (always static) |
+
+**Defect:** API mode SSR could show DB-backed pack while React Query refetch replaced it with static JSON.
+
+## Phase 2C contract
+
+| Mode | Selector | SSR + BFF + client |
+|------|----------|-------------------|
+| Default | `HERO_STOREFRONT_API_READ` unset / `0` | `public/hero-design.json` (file SHA256 etag) |
+| API | `HERO_STOREFRONT_API_READ=1` | `GET /api/v1/storefront/hero-design` (revision etag) |
+
+- Browser reads **`GET /api/storefront/hero-design`** (same-origin BFF) only.
+- React Query key includes `source` + `revisionId` so static/API payloads never mix.
+- API failures: reuse last **verified API** in-process cache only — **no static fallback**.
+- `304`: BFF + client preserve prior pack via etag + fallback meta.
+
+## Safety (production today)
+
+| Gate | Value |
+|------|-------|
+| `HERO_STOREFRONT_API_READ` | **0** (default) |
+| `HERO_STUDIO_API_PUBLISH` | **false** |
+| Admin `NEXT_PUBLIC_HERO_STUDIO_PUBLICATION_UI` | **false** |
+
+No cutover in this PR.
+
+## Cutover plan (Owner-only, later)
+
+1. Run parity audit (`scripts/ops/hero_design_parity_audit.py`) until `content_parity: true`.
+2. Rebuild **Storefront** image with `HERO_STOREFRONT_API_READ=1` (staging first).
+3. Verify SSR + client hero via BFF on staging; watch 404/5xx (hero null → legacy orb carousel).
+4. Enable on production Shop image only — **no** Admin/API publish flags required for read path.
+5. Rollback: redeploy previous Shop image with `HERO_STOREFRONT_API_READ=0` or prior tag.
+
+## Rollback (code)
+
+Revert Storefront Phase 2C deploy; static `hero-design.json` in image remains live.
+
+## Related
+
+- Parity evidence: `HERO_SOURCE_PARITY_REPORT.json`
+- Admin save gate: `ADMIN_DRAFT_ETAG_POST_PUBLISH.md`
