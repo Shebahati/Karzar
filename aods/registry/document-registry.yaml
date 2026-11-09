@@ -2780,6 +2780,26 @@ documents:
       Hero Studio V2 Phase 2B publication workflow UI (mock/test);
       step-up publish and rollback; production gates documented.
 
+  - id: HERO-STUDIO-V2-PHASE2C-20261109
+    path: audit/hero-studio-v2-phase2c/PHASE2C_DELIVERABLES.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    branch: feat/hero-studio-v2-phase2c
+    notes: >
+      Unified Storefront hero read (static default, API-ready BFF);
+      parity audit; cutover plan; Admin draft ETag defect documented.
+
+  - id: HERO-STUDIO-V2-PHASE2C-ADMIN-ETAG-20261109
+    path: audit/hero-studio-v2-phase2c/ADMIN_DRAFT_ETAG_POST_PUBLISH.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    branch: feat/hero-studio-v2-phase2c
+    notes: Tracked Admin defect — block save after publish until reload (separate PR).
+
   - id: PR563-BBP-CONCURRENCY-HANG-REMEDIATION-20261028
     path: audit/admin-v2-hero-integration-2026-10-27/PR563_BBP_CONCURRENCY_HANG_REMEDIATION.md
     class: EVIDENCE

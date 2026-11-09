@@ -37,6 +37,8 @@ import {
 import { orderedTaxonomyRoots, NAV_GROUPS } from "@/config/nav-groups";
 import { useCategoryTree, useHeroSlides, useNavGroupDefs } from "@/features/catalog/queries";
 import { useDesignedHeroPack } from "@/features/home/use-hero-design";
+import { HeroDesignUnavailable } from "@/components/home/hero-design-unavailable";
+import type { HeroDesignReadMeta } from "@/features/home/hero-design-source";
 import type { DesignedHeroPack } from "@/types/hero-design";
 import { HERO_IMAGE_QUALITY, lcpImageProps } from "@/lib/cwv";
 import { cn } from "@/lib/utils";
@@ -80,14 +82,19 @@ function buildOrbSlides(
 export function Hero({
   initialDesignedHeroPack = null,
   initialDesignedHeroPackUpdatedAt,
+  initialHeroDesignMeta,
 }: {
   initialDesignedHeroPack?: DesignedHeroPack | null;
   initialDesignedHeroPackUpdatedAt?: number;
+  initialHeroDesignMeta?: HeroDesignReadMeta;
 }) {
   const designQuery = useDesignedHeroPack(
     initialDesignedHeroPack,
     initialDesignedHeroPackUpdatedAt,
+    initialHeroDesignMeta,
   );
+  const heroReadSource =
+    designQuery.readSource ?? initialHeroDesignMeta?.source ?? "static";
   const cmsQuery = useHeroSlides();
   const treeQuery = useCategoryTree();
   const { data: navDefs = NAV_GROUPS } = useNavGroupDefs();
@@ -101,9 +108,10 @@ export function Hero({
   const [arrowSide, setArrowSide] = useState<"left" | "right" | null>(null);
   const regionRef = useRef<HTMLElement>(null);
 
-  const designedPack = designQuery.data;
+  const designedPack = designQuery.pack;
   const hasDesigned =
     !!designedPack?.slides?.filter((s) => s.isActive).length;
+  const apiHeroMode = heroReadSource === "api";
 
   const roots = useMemo(
     () => orderedTaxonomyRoots(treeQuery.data ?? [], navDefs),
@@ -209,12 +217,20 @@ export function Hero({
     return () => el.removeEventListener("keydown", onKey);
   }, [hasDesigned, menuOpen, goNext, goPrev]);
 
+  if (apiHeroMode && !hasDesigned && initialDesignedHeroPack === null) {
+    return <HeroDesignUnavailable />;
+  }
+
   if (isLoading) {
     return (
       <div className="relative h-[62svh] w-full overflow-hidden bg-secondary md:h-[100svh]">
         <Skeleton className="absolute inset-0 rounded-none" />
       </div>
     );
+  }
+
+  if (apiHeroMode && !hasDesigned) {
+    return <HeroDesignUnavailable />;
   }
 
   if (hasDesigned && designedPack) {
