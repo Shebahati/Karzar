@@ -41,7 +41,7 @@ Authenticated ETag/draft load was not re-run in this pass (no session export). O
 
 ## Minimal correction plan (implemented in repo, activation = new Admin image deploy)
 
-1. **`resolveHeroPreviewMediaUrl()`** (`hero-preview-media-url.ts`): prefix trusted paths (`/images/hero/`, `/static/uploads/…`) with `NEXT_PUBLIC_STOREFRONT_MEDIA_ORIGIN` (default `https://www.karzartools.com`). **Does not mutate** pack JSON saved to the server.
+1. **`resolveHeroPreviewMediaUrl()`** (`hero-preview-media-url.ts`): prefix `/images/hero/…` with `NEXT_PUBLIC_STOREFRONT_MEDIA_ORIGIN` (default `https://www.karzartools.com`); prefix `/static/uploads/…` with API origin derived from `NEXT_PUBLIC_API_BASE_URL` / `NEXT_PUBLIC_BACKEND_MEDIA_ORIGIN` (FastAPI `StaticFiles` on `api.karzartools.com`). **Does not mutate** pack JSON saved to the server.
 2. Wire resolver in `hero-preview.tsx`, `hero-slide-rail.tsx`, `hero-slide-picker.tsx`.
 3. Update Farsi status/publication copy for API-read; single success toast after publish.
 4. Optional build arg at Admin image build: `NEXT_PUBLIC_STOREFRONT_MEDIA_ORIGIN=https://www.karzartools.com` (matches default in `env.ts`).
