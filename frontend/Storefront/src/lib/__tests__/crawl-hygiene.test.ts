@@ -23,6 +23,7 @@ describe("isFacetedSearchParams", () => {
     expect(isFacetedSearchParams({ sort: "price_asc" })).toBe(true);
     expect(isFacetedSearchParams({ spec_grade: "A" })).toBe(true);
     expect(isFacetedSearchParams({ roots: "12,13" })).toBe(true);
+    expect(isFacetedSearchParams({ buyer_group: "KZ.CAT.BUYER_METROLOGY" })).toBe(true);
   });
 
   it("ignores empty facet values", () => {
