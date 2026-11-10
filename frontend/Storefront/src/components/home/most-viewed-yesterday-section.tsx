@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { SafeImage } from "@/components/ui/safe-image";
 import { ProductPlaceholder } from "@/components/ui/product-placeholder";
+import { ProductNameText } from "@/components/product/product-name-text";
 import { CONTENT_IMAGE_QUALITY } from "@/lib/cwv";
 import { toSafeNextImageSrc } from "@/lib/image-remote-patterns";
 import { productPath } from "@/lib/product-url";
@@ -145,7 +146,7 @@ function RankedProductRow({
               "transition-colors duration-300 group-hover:text-[#D02327]",
             )}
           >
-            {product.name}
+            <ProductNameText name={product.name} code={product.sku} />
           </span>
           {product.brand?.name ? (
             <span className="mt-0.5 block truncate text-[11px] font-medium text-steel/70">

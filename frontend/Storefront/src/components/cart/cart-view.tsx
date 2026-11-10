@@ -12,6 +12,7 @@ import { isLoggedIn } from "@/lib/api-client";
 import { productLineSavings } from "@/types/product";
 import { useCartStore, type CartLine } from "@/store/cart-store";
 import { MobileCartDock } from "@/components/cart/mobile-cart-dock";
+import { ProductNameText } from "@/components/product/product-name-text";
 import { CartProformaButton } from "@/components/cart/cart-proforma-button";
 import { PurchasePausedNotice } from "@/components/commerce/purchase-paused-notice";
 import { usePurchaseCheckoutStatus } from "@/features/commerce/use-purchase-checkout-status";
@@ -239,7 +240,9 @@ export function CartView({ mode }: { mode: Mode }) {
             <ul className="space-y-1 text-muted-foreground">
               {stockWarnings.map(({ line, issue }) => (
                 <li key={line.product.id} className="min-w-0 break-words">
-                  <span className="font-medium text-foreground">{line.product.name}</span>
+                  <span className="font-medium text-foreground">
+                    <ProductNameText name={line.product.name} code={line.product.sku} />
+                  </span>
                   {" — "}
                   {issue}
                 </li>
@@ -481,7 +484,7 @@ function CartRow({
                 href={productPath(product)}
                 className="line-clamp-2 break-words text-[13px] font-bold leading-snug text-foreground hover:text-primary sm:text-sm"
               >
-                {product.name}
+                <ProductNameText name={product.name} code={product.sku} />
               </Link>
               {metaBits.length > 0 && (
                 <p className="mt-1 truncate text-[11px] text-[#5E5F5E] sm:text-xs">

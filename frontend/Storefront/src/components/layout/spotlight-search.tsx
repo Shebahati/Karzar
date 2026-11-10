@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { Category, CloseSquare, Search, Buy } from "react-iconly";
 import { SafeImage } from "@/components/ui/safe-image";
+import { ProductNameText } from "@/components/product/product-name-text";
 import { CategoryVisualIcon } from "@/components/ui/category-visual-icon";
 import { useBrands, useCategoryTree, useProducts } from "@/features/catalog/queries";
 import { categoryHref } from "@/config/nav-groups";
@@ -424,7 +425,7 @@ export function SpotlightSearch({ open, onClose, initialQuery = "" }: SpotlightS
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-[13px] font-bold text-foreground sm:text-sm">
-                              {p.name}
+                              <ProductNameText name={p.name} code={p.sku} />
                             </span>
                             <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-steel">
                               {p.brand?.name ? <span>{p.brand.name}</span> : null}

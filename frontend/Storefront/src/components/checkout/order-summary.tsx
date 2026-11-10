@@ -1,6 +1,7 @@
 "use client";
 
 import { SafeImage } from "@/components/ui/safe-image";
+import { ProductNameText } from "@/components/product/product-name-text";
 import { formatToman, toPersianDigits } from "@/lib/utils";
 import type { CartLine } from "@/store/cart-store";
 
@@ -49,7 +50,7 @@ export function OrderSummary({
             <div className="min-w-0 flex-1">
               <div className="flex items-start justify-between gap-2">
                 <p className="line-clamp-2 text-sm font-bold leading-snug text-foreground">
-                  {line.product.name}
+                  <ProductNameText name={line.product.name} code={line.product.sku} />
                 </p>
                 <span
                   className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-[#D02327]/10 px-1.5 py-0.5 text-[11px] font-bold text-[#D02327] tnum"

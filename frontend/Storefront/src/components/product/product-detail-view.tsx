@@ -8,6 +8,7 @@ import { Container } from "@/components/ui/container";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ProductGallery } from "@/components/product/product-gallery";
+import { ProductNameText } from "@/components/product/product-name-text";
 import { TwoLaneActions } from "@/components/product/two-lane-actions";
 import { MobileStickyBuyBar } from "@/components/product/mobile-sticky-buy-bar";
 import { ProductSpecTabs } from "@/components/product/product-spec-tabs";
@@ -313,7 +314,7 @@ export function ProductDetailView({ id }: { id: number }) {
                 "[@media(max-height:800px)]:text-[1.2rem] [@media(max-height:800px)]:sm:text-[1.35rem]",
               )}
             >
-              {product.name}
+              <ProductNameText name={product.name} code={product.sku} />
             </h1>
 
             {product.short_description ? (
