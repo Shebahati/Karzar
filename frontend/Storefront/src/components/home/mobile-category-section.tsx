@@ -7,35 +7,31 @@ import {
   MobileCategoryCard,
   MobileCategoryCardSkeleton,
 } from "@/components/category/mobile-category-card";
-import { useCategoryTree, useNavGroupDefs } from "@/features/catalog/queries";
-import { resolveCategoryIconUrl } from "@/config/category-icons";
-import { categoryHref, NAV_GROUPS, orderedTaxonomyRoots } from "@/config/nav-groups";
+import { useCategoryTree } from "@/features/catalog/queries";
+import { buildBuyerNavigation } from "@/config/buyer-navigation";
+import { findCategoryInTree } from "@/components/navigation/buyer-group-entry-tile";
 import { cn } from "@/lib/utils";
 import type { CategoryTreeNode } from "@/types/category";
 
-/** Live L1 count is API-driven; skeleton placeholder count only. */
-const SKELETON_L1 = 13;
+const SKELETON_L1 = 7;
 
 /**
- * Mobile-only L1 category section for the home page.
- * Same soft-industrial card chrome as `/categories` — 2-col grid layout unchanged.
+ * Mobile-only buyer-group section for the home page (Phase-1 navigation).
  */
 export function MobileCategorySection({
   className,
   initialTree = [],
 }: {
   className?: string;
-  /** RSC prefetch seed — stable SSR/client first paint. */
   initialTree?: CategoryTreeNode[];
 }) {
   const { data, isLoading } = useCategoryTree();
-  const { data: navDefs = NAV_GROUPS } = useNavGroupDefs();
 
   const tree = useMemo(
     () => (data?.length ? data : initialTree) ?? [],
     [data, initialTree],
   );
-  const roots = useMemo(() => orderedTaxonomyRoots(tree, navDefs), [tree, navDefs]);
+  const model = useMemo(() => buildBuyerNavigation(tree), [tree]);
 
   const waiting = isLoading && tree.length === 0;
 
@@ -68,7 +64,7 @@ export function MobileCategorySection({
             </h2>
           </div>
           <p className="type-lede mt-1.5 ps-4 text-muted-foreground">
-            انتخاب سریع از دسته‌های اصلی
+            گروه‌های خریدارمحور Phase 1
           </p>
         </div>
 
@@ -78,35 +74,54 @@ export function MobileCategorySection({
             "group flex shrink-0 items-center gap-0.5 rounded-full pb-0.5",
             "px-2.5 py-1 text-xs font-bold text-primary",
             "bg-primary/[0.06] ring-1 ring-inset ring-primary/10",
-            "transition-[background-color,ring-color] duration-200",
-            "hover:bg-primary/[0.1] hover:ring-primary/18",
-            "active:scale-[0.97]",
           )}
         >
           همه
-          <ChevronLeft size="small" set="light" />
+          <ChevronLeft size="small" set="light" primaryColor="#D02327" />
         </Link>
       </div>
 
-      {waiting ? (
-        <div className="grid grid-cols-2 gap-3">
-          {Array.from({ length: SKELETON_L1 }).map((_, i) => (
-            <MobileCategoryCardSkeleton key={i} />
-          ))}
+      <div
+        className="grid grid-cols-2 gap-3 xs:gap-3.5"
+        data-testid="buyer-mobile-home-grid"
+      >
+        {waiting
+          ? Array.from({ length: SKELETON_L1 }).map((_, i) => (
+              <MobileCategoryCardSkeleton key={i} />
+            ))
+          : model.groups.map((group) => {
+              const iconNode = findCategoryInTree(tree, group.iconCategoryId);
+              return (
+                <MobileCategoryCard
+                  key={group.navigationKey}
+                  href={group.primaryHref}
+                  name={group.label}
+                  count={group.productCount}
+                  icon={iconNode?.icon ?? iconNode?.slug}
+                  className={group.highlight ? "ring-primary/25" : undefined}
+                />
+              );
+            })}
+      </div>
+
+      {model.legacyAccess.length > 0 ? (
+        <div className="mt-5 border-t border-border/50 pt-4">
+          <p className="mb-2 text-xs font-bold text-muted-foreground">سایر دسته‌های فعال</p>
+          <ul className="flex flex-wrap gap-2">
+            {model.legacyAccess.map((link) => (
+              <li key={link.navigationKey}>
+                <Link
+                  href={link.href}
+                  className="rounded-full bg-secondary px-3 py-1.5 text-xs font-semibold text-foreground"
+                  data-testid={`legacy-access-${link.categoryId}`}
+                >
+                  {link.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
-      ) : roots.length === 0 ? null : (
-        <div className="grid grid-cols-2 gap-3">
-          {roots.map((node) => (
-            <MobileCategoryCard
-              key={node.id}
-              name={node.name}
-              href={categoryHref(node)}
-              icon={resolveCategoryIconUrl(node) ?? node.icon}
-              count={node.product_count ?? 0}
-            />
-          ))}
-        </div>
-      )}
+      ) : null}
     </section>
   );
 }

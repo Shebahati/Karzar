@@ -1,0 +1,302 @@
+/**
+ * Phase-1 buyer-centric commerce navigation (presentation only).
+ * Group keys (KZ.CAT.BUYER_*) are not database category IDs.
+ * Links resolve to existing `/categories/{slug}` routes from frozen plan IDs.
+ */
+import plan from "@/config/phase1-buyer-navigation.json";
+import { env } from "@/config/env";
+import { categoryHref } from "@/config/nav-groups";
+import type { CategoryTreeNode } from "@/types/category";
+
+type PlanNode = (typeof plan.groups_and_links)[number];
+type LegacyRow = (typeof plan.legacy_access)[number];
+
+export const BUYER_GROUP_ORDER = plan.buyer_group_order as string[];
+
+export const EXPECTED_BUYER_GROUP_LABELS: Record<string, string> = Object.fromEntries(
+  plan.groups_and_links
+    .filter((n) => n.kind === "GROUP" && !n.parent_navigation_key)
+    .map((n) => [n.navigation_key, n.display_name]),
+);
+
+export const EXPECTED_METROLOGY_FAMILY_LABELS: Record<string, string> = Object.fromEntries(
+  plan.groups_and_links
+    .filter(
+      (n) =>
+        n.kind === "GROUP" && n.parent_navigation_key === "KZ.CAT.BUYER_METROLOGY",
+    )
+    .map((n) => [n.navigation_key, n.display_name]),
+);
+
+export interface BuyerNavLink {
+  navigationKey: string;
+  label: string;
+  href: string;
+  categoryId: number;
+  productCount: number;
+}
+
+export interface BuyerNavSection {
+  navigationKey: string;
+  label: string;
+  links: BuyerNavLink[];
+}
+
+export interface BuyerNavGroup {
+  navigationKey: string;
+  label: string;
+  highlight: boolean;
+  sections: BuyerNavSection[];
+  /** Real category IDs linked under this presentation group (for catalog active state). */
+  categoryIds: number[];
+  productCount: number;
+  primaryHref: string;
+  primaryCategoryId: number | null;
+  iconCategoryId: number | null;
+}
+
+export interface BuyerNavigationModel {
+  groups: BuyerNavGroup[];
+  legacyAccess: BuyerNavLink[];
+}
+
+const nodesByKey = new Map<string, PlanNode>(
+  plan.groups_and_links.map((n) => [n.navigation_key, n]),
+);
+
+const childrenByParent = new Map<string, PlanNode[]>();
+for (const node of plan.groups_and_links) {
+  const parent = node.parent_navigation_key || "";
+  const list = childrenByParent.get(parent) ?? [];
+  list.push(node);
+  childrenByParent.set(parent, list);
+}
+
+/** Deferred hubs surfaced inside presentation groups (still listed under legacy_access). */
+const DEFERRED_GROUP_SUPPLEMENT: Record<string, number[]> = {
+  "KZ.CAT.BUYER_FLUIDS": [156],
+  "KZ.CAT.BUYER_THREAD_REPAIR": [55],
+};
+
+function legacyRowForCategoryId(categoryId: number): LegacyRow | undefined {
+  return (plan.legacy_access as LegacyRow[]).find((r) => r.category_id === categoryId);
+}
+
+function supplementSections(
+  groupKey: string,
+  sections: BuyerNavSection[],
+  byId: Map<number, CategoryTreeNode>,
+): BuyerNavSection[] {
+  const ids = DEFERRED_GROUP_SUPPLEMENT[groupKey];
+  if (!ids?.length) return sections;
+  const links: BuyerNavLink[] = [];
+  for (const cid of ids) {
+    const row = legacyRowForCategoryId(cid);
+    const cat = byId.get(cid);
+    if (!row || !cat || (cat.product_count ?? 0) <= 0) continue;
+    links.push({
+      navigationKey: `supplement.${groupKey}.${cid}`,
+      label: row.name,
+      href: categoryHref(cat),
+      categoryId: cid,
+      productCount: cat.product_count ?? 0,
+    });
+  }
+  if (!links.length) return sections;
+  if (sections.length) {
+    return [...sections, { navigationKey: `${groupKey}.__deferred`, label: "", links }];
+  }
+  return [{ navigationKey: `${groupKey}.__deferred`, label: "", links }];
+}
+
+/** Mock/E2E: stub plan category IDs missing from in-memory tree (no production fiction). */
+function augmentTreeFromPlan(tree: CategoryTreeNode[]): CategoryTreeNode[] {
+  if (!env.USE_MOCK) return tree;
+  const byId = flattenCategoryTree(tree);
+  const extras: CategoryTreeNode[] = [];
+  for (const node of plan.groups_and_links) {
+    if (node.kind !== "EXISTING_CATEGORY_LINK" || node.source_category_id == null) continue;
+    if (byId.has(node.source_category_id)) continue;
+    const slug =
+      node.source_href?.replace(/^\/categories\//, "") ??
+      `category-${node.source_category_id}`;
+    extras.push({
+      id: node.source_category_id,
+      name: node.display_name,
+      slug,
+      parent_id: null,
+      product_count: 1,
+      subcategories: [],
+    });
+  }
+  for (const row of plan.legacy_access as LegacyRow[]) {
+    if (byId.has(row.category_id)) continue;
+    extras.push({
+      id: row.category_id,
+      name: row.name,
+      slug: row.slug,
+      parent_id: row.parent_id,
+      product_count: row.baseline_product_count ?? 1,
+      subcategories: [],
+    });
+  }
+  return extras.length ? [...tree, ...extras] : tree;
+}
+
+export function flattenCategoryTree(
+  tree: CategoryTreeNode[],
+): Map<number, CategoryTreeNode> {
+  const map = new Map<number, CategoryTreeNode>();
+  const walk = (node: CategoryTreeNode) => {
+    map.set(node.id, node);
+    for (const child of node.subcategories ?? []) walk(child);
+  };
+  for (const root of tree) walk(root);
+  return map;
+}
+
+function resolvePlanLink(
+  node: PlanNode,
+  byId: Map<number, CategoryTreeNode>,
+): BuyerNavLink | null {
+  const cid = node.source_category_id;
+  if (cid == null) return null;
+  const cat = byId.get(cid);
+  if (!cat) return null;
+  const count = cat.product_count ?? 0;
+  if (count <= 0) return null;
+  return {
+    navigationKey: node.navigation_key,
+    label: node.display_name,
+    href: categoryHref(cat),
+    categoryId: cid,
+    productCount: count,
+  };
+}
+
+function descendantLinks(parentKey: string, byId: Map<number, CategoryTreeNode>): BuyerNavLink[] {
+  const out: BuyerNavLink[] = [];
+  const stack = [...(childrenByParent.get(parentKey) ?? [])];
+  while (stack.length) {
+    const node = stack.pop()!;
+    if (node.kind === "EXISTING_CATEGORY_LINK") {
+      const link = resolvePlanLink(node, byId);
+      if (link) out.push(link);
+    } else {
+      stack.push(...(childrenByParent.get(node.navigation_key) ?? []));
+    }
+  }
+  return out.sort((a, b) => b.productCount - a.productCount || a.categoryId - b.categoryId);
+}
+
+function sectionsForBuyerGroup(
+  groupKey: string,
+  byId: Map<number, CategoryTreeNode>,
+): BuyerNavSection[] {
+  const children = childrenByParent.get(groupKey) ?? [];
+  const sections: BuyerNavSection[] = [];
+  const flatLinks: BuyerNavLink[] = [];
+
+  for (const child of children) {
+    if (child.kind === "EXISTING_CATEGORY_LINK") {
+      const link = resolvePlanLink(child, byId);
+      if (link) flatLinks.push(link);
+      continue;
+    }
+    const links = descendantLinks(child.navigation_key, byId);
+    if (links.length === 0) continue;
+    sections.push({
+      navigationKey: child.navigation_key,
+      label: child.display_name,
+      links,
+    });
+  }
+
+  if (flatLinks.length) {
+    sections.unshift({
+      navigationKey: `${groupKey}.__direct`,
+      label: "",
+      links: flatLinks.sort(
+        (a, b) => b.productCount - a.productCount || a.categoryId - b.categoryId,
+      ),
+    });
+  }
+
+  return sections;
+}
+
+function pickPrimary(sections: BuyerNavSection[]): BuyerNavLink | null {
+  let best: BuyerNavLink | null = null;
+  for (const section of sections) {
+    for (const link of section.links) {
+      if (!best || link.productCount > best.productCount) best = link;
+    }
+  }
+  return best;
+}
+
+export function buildBuyerNavigation(tree: CategoryTreeNode[]): BuyerNavigationModel {
+  const mergedTree = augmentTreeFromPlan(tree);
+  const byId = flattenCategoryTree(mergedTree);
+  const groups: BuyerNavGroup[] = [];
+
+  for (const key of BUYER_GROUP_ORDER) {
+    const meta = nodesByKey.get(key);
+    if (!meta) continue;
+    let sections = sectionsForBuyerGroup(key, byId);
+    sections = supplementSections(key, sections, byId);
+    const productCount = sections.reduce(
+      (sum, s) => sum + s.links.reduce((n, l) => n + l.productCount, 0),
+      0,
+    );
+    const primary = pickPrimary(sections);
+    const categoryIds = [
+      ...new Set(sections.flatMap((s) => s.links.map((l) => l.categoryId))),
+    ];
+    groups.push({
+      navigationKey: key,
+      label: meta.display_name,
+      highlight: key === "KZ.CAT.BUYER_METROLOGY",
+      sections,
+      categoryIds,
+      productCount,
+      primaryHref: primary?.href ?? "/catalog",
+      primaryCategoryId: primary?.categoryId ?? null,
+      iconCategoryId: primary?.categoryId ?? null,
+    });
+  }
+
+  const legacyAccess: BuyerNavLink[] = (plan.legacy_access as LegacyRow[])
+    .map((row) => {
+      const cat = byId.get(row.category_id);
+      if (!cat || (cat.product_count ?? 0) <= 0) return null;
+      return {
+        navigationKey: `legacy.category.${row.category_id}`,
+        label: row.name,
+        href: categoryHref(cat),
+        categoryId: row.category_id,
+        productCount: cat.product_count ?? 0,
+      };
+    })
+    .filter((x): x is BuyerNavLink => Boolean(x));
+
+  return { groups, legacyAccess };
+}
+
+export function filterBuyerNavigationByQuery(
+  model: BuyerNavigationModel,
+  activeGroupKey: string,
+  query: string,
+): BuyerNavGroup | null {
+  const group = model.groups.find((g) => g.navigationKey === activeGroupKey);
+  if (!group) return null;
+  const q = query.trim().toLowerCase();
+  if (!q) return group;
+  const sections = group.sections
+    .map((section) => ({
+      ...section,
+      links: section.links.filter((l) => l.label.toLowerCase().includes(q)),
+    }))
+    .filter((s) => s.links.length > 0);
+  return { ...group, sections };
+}

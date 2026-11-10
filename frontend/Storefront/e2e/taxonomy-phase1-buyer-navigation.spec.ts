@@ -1,0 +1,106 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const BUYER_GROUP_KEYS = [
+  "KZ.CAT.BUYER_CUTTING_TOOLS",
+  "KZ.CAT.BUYER_FLUIDS",
+  "KZ.CAT.BUYER_MACHINES",
+  "KZ.CAT.BUYER_METROLOGY",
+  "KZ.CAT.BUYER_THREAD_REPAIR",
+  "KZ.CAT.BUYER_TOOLHOLDING",
+  "KZ.CAT.BUYER_WORKHOLDING",
+];
+
+const METROLOGY_FAMILIES = [
+  "اندازه‌گیری دقیق",
+  "اندازه‌گیری و تنظیم CNC",
+  "تجهیزات آزمون و کنترل کیفیت",
+];
+
+test.describe.configure({ timeout: 90_000 });
+
+async function gotoReady(page: Page, path: string) {
+  await page.goto(path, { waitUntil: "domcontentloaded" });
+  await page.locator("#main-content, main").first().waitFor({ state: "visible" });
+}
+
+async function openMegaMenu(page: Page) {
+  const trigger = page.locator("#karzar-mega-menu-trigger");
+  await trigger.scrollIntoViewIfNeeded();
+  await trigger.hover();
+  await trigger.click();
+  await expect(page.locator("#karzar-mega-menu")).toBeVisible();
+  await expect(page.getByTestId("buyer-mega-menu-groups")).toBeVisible({ timeout: 15_000 });
+}
+
+test.describe("taxonomy phase 1 buyer navigation", () => {
+  test("desktop mega menu shows seven buyer groups", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await gotoReady(page, "/");
+    await openMegaMenu(page);
+    await expect(
+      page.getByTestId("buyer-mega-menu-groups").getByRole("button"),
+    ).toHaveCount(7);
+    for (const key of BUYER_GROUP_KEYS) {
+      await expect(page.getByTestId(`buyer-group-${key}`)).toBeAttached();
+    }
+  });
+
+  test("desktop mega menu shows metrology families and category links", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await gotoReady(page, "/");
+    await openMegaMenu(page);
+    await page.getByTestId("buyer-group-KZ.CAT.BUYER_METROLOGY").click();
+    const panel = page.getByTestId("buyer-mega-menu-panel");
+    await expect(panel).toHaveAttribute(
+      "data-active-buyer-group",
+      "KZ.CAT.BUYER_METROLOGY",
+    );
+    for (const key of [
+      "KZ.CAT.METROLOGY_FAMILY_PRECISION",
+      "KZ.CAT.METROLOGY_FAMILY_CNC",
+      "KZ.CAT.METROLOGY_FAMILY_LABORATORY",
+    ]) {
+      await expect(page.getByTestId(`buyer-section-${key}`)).toBeVisible();
+    }
+    const firstLink = panel.locator('a[href^="/categories/"]').first();
+    await expect(firstLink).toBeVisible();
+    expect(await firstLink.getAttribute("href")).toMatch(/^\/categories\//);
+  });
+
+  test("home desktop grid exposes buyer tiles", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await gotoReady(page, "/");
+    await expect(page.getByTestId("buyer-home-grid")).toBeVisible();
+    await expect(
+      page.getByTestId("buyer-home-tile-KZ.CAT.BUYER_METROLOGY"),
+    ).toBeVisible();
+  });
+
+  test("home mobile grid exposes buyer tiles", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await gotoReady(page, "/");
+    await expect(page.getByTestId("buyer-mobile-home-grid")).toBeVisible();
+    await expect(page.getByText("ابزار اندازه‌گیری", { exact: true })).toBeVisible();
+  });
+
+  test("catalog carousel uses buyer group labels", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await gotoReady(page, "/catalog");
+    const carousel = page.getByTestId("buyer-catalog-carousel");
+    await expect(carousel).toBeVisible();
+    await expect(carousel.getByText("ابزار برشی و براده‌برداری")).toBeVisible();
+    await expect(carousel.getByText("ابزار اندازه‌گیری")).toBeVisible();
+  });
+
+  test("legacy deferred category remains linked from mega menu", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await gotoReady(page, "/");
+    await openMegaMenu(page);
+    const legacy = page.getByTestId("legacy-access-55").first();
+    await expect(legacy).toBeVisible();
+    const href = await legacy.getAttribute("href");
+    expect(href).toMatch(/^\/categories\//);
+  });
+});

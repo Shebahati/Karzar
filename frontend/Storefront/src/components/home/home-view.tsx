@@ -22,6 +22,7 @@ import {
 } from "@/components/home/most-viewed-yesterday-section";
 import { SectionHeading } from "@/components/home/section-heading";
 import { HomeCategoryCarousel } from "@/components/home/home-category-carousel";
+import { CategoryGrid } from "@/components/home/category-grid";
 import { CATEGORY_ICON_BY_SLUG } from "@/config/category-icons";
 import { DISCOUNTS_CATALOG_HREF } from "@/config/l1-categories";
 import { useArticles, useCategoryTree, useProducts } from "@/features/catalog/queries";
@@ -131,6 +132,19 @@ export function HomeView({
             no separate orbs grid here (avoids duplication).
           */}
           <MobileCategorySection initialTree={initialCategoryTree} />
+
+          <section
+            className="hidden md:block"
+            aria-labelledby="home-buyer-groups-heading"
+          >
+            <SectionHeading
+              id="home-buyer-groups-heading"
+              title="دسته‌بندی محصولات"
+              subtitle="گروه‌های خریدارمحور Phase 1"
+              href="/catalog"
+            />
+            <CategoryGrid />
+          </section>
 
           {sections
             .filter((s) => s.enabled)

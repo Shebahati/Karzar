@@ -5,20 +5,15 @@ import { useMemo } from "react";
 import { motion } from "framer-motion";
 import * as Icons from "react-iconly";
 import { ChevronLeft } from "react-iconly";
-import { useCategoryTree, useNavGroupDefs } from "@/features/catalog/queries";
+import { useCategoryTree } from "@/features/catalog/queries";
 import { SafeImage } from "@/components/ui/safe-image";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  categoryHref,
-  isMetrologyRoot,
-  NAV_GROUPS,
-  orderedTaxonomyRoots,
-} from "@/config/nav-groups";
+import { buildBuyerNavigation, type BuyerNavGroup } from "@/config/buyer-navigation";
+import { buyerGroupImage, findCategoryInTree } from "@/components/navigation/buyer-group-entry-tile";
 import { CONTENT_IMAGE_QUALITY } from "@/lib/cwv";
 import { resolveCategoryImage } from "@/lib/category-images";
 import { cn, formatNumber } from "@/lib/utils";
 import { useMotionSafe } from "@/lib/use-motion-safe";
-import type { CategoryTreeNode } from "@/types/category";
 
 function CategoryIcon({ name }: { name?: string }) {
   const Cmp = (name && (Icons as Record<string, unknown>)[name]) || Icons.Category;
@@ -26,17 +21,18 @@ function CategoryIcon({ name }: { name?: string }) {
   return <Icon size="large" set="bold" primaryColor="#5E5F5E" />;
 }
 
-function CategoryTile({
-  node,
-  navDefs,
+function BuyerGroupTile({
+  group,
+  tree,
   index,
 }: {
-  node: CategoryTreeNode;
-  navDefs: typeof NAV_GROUPS;
+  group: BuyerNavGroup;
+  tree: import("@/types/category").CategoryTreeNode[];
   index: number;
 }) {
-  const highlight = isMetrologyRoot(node, navDefs);
-  const imageUrl = resolveCategoryImage(node);
+  const highlight = group.highlight;
+  const iconNode = findCategoryInTree(tree, group.iconCategoryId);
+  const imageUrl = buyerGroupImage(tree, group) ?? (iconNode ? resolveCategoryImage(iconNode) : undefined);
   const motionSafe = useMotionSafe();
 
   return (
@@ -47,7 +43,8 @@ function CategoryTile({
       transition={{ duration: 0.45, delay: Math.min(index * 0.04, 0.32), ease: "easeOut" }}
     >
       <Link
-        href={categoryHref(node)}
+        href={group.primaryHref}
+        data-testid={`buyer-home-tile-${group.navigationKey}`}
         className={cn(
           "group flex h-full flex-col overflow-hidden rounded-2xl border bg-card shadow-soft transition-all duration-300",
           "hover:-translate-y-1 hover:shadow-glass",
@@ -56,7 +53,6 @@ function CategoryTile({
             : "border-border/55 hover:border-steel/35",
         )}
       >
-        {/* Full-bleed visual plane — no text overlay on the photo */}
         <span
           className={cn(
             "relative block aspect-[4/3] w-full overflow-hidden sm:aspect-[5/4]",
@@ -74,13 +70,13 @@ function CategoryTile({
               unoptimized={imageUrl.startsWith("http")}
               fallback={
                 <span className="grid h-full w-full place-items-center">
-                  <CategoryIcon name={node.icon} />
+                  <CategoryIcon name={iconNode?.icon} />
                 </span>
               }
             />
           ) : (
             <span className="grid h-full w-full place-items-center">
-              <CategoryIcon name={node.icon} />
+              <CategoryIcon name={iconNode?.icon} />
             </span>
           )}
           <span
@@ -94,10 +90,10 @@ function CategoryTile({
             <span className="text-[10px] font-bold tracking-normal text-primary">اولویت کارگاه</span>
           )}
           <span className="line-clamp-2 text-sm font-bold leading-6 text-foreground sm:text-base sm:leading-7">
-            {node.name}
+            {group.label}
           </span>
           <span className="flex items-center justify-between gap-2 text-xs text-steel">
-            <span>{formatNumber(node.product_count ?? 0)} محصول</span>
+            <span>{formatNumber(group.productCount)} محصول</span>
             <span className="flex items-center gap-0.5 font-bold text-primary opacity-0 transition-opacity duration-300 group-hover:opacity-100">
               ورود
               <ChevronLeft size="small" set="light" primaryColor="#D02327" />
@@ -109,28 +105,30 @@ function CategoryTile({
   );
 }
 
-/** Ordered L1 roots — full-bleed image tiles with label band below. */
+/** Buyer-centric Phase-1 groups — links land on real category hubs. */
 export function CategoryGrid() {
-  const { data, isLoading } = useCategoryTree();
-  const { data: navDefs = NAV_GROUPS } = useNavGroupDefs();
-  const roots = useMemo(() => orderedTaxonomyRoots(data ?? [], navDefs), [data, navDefs]);
+  const { data: tree = [], isLoading } = useCategoryTree();
+  const model = useMemo(() => buildBuyerNavigation(tree), [tree]);
 
   if (isLoading) {
     return (
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
-        {Array.from({ length: 6 }).map((_, i) => (
+        {Array.from({ length: 7 }).map((_, i) => (
           <Skeleton key={i} className="aspect-[4/3] w-full rounded-2xl sm:min-h-[280px]" />
         ))}
       </div>
     );
   }
 
-  if (!roots.length) return null;
+  if (!model.groups.length) return null;
 
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
-      {roots.map((node, i) => (
-        <CategoryTile key={node.id} node={node} navDefs={navDefs} index={i} />
+    <div
+      className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3"
+      data-testid="buyer-home-grid"
+    >
+      {model.groups.map((group, i) => (
+        <BuyerGroupTile key={group.navigationKey} group={group} tree={tree} index={i} />
       ))}
     </div>
   );

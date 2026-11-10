@@ -7,8 +7,9 @@
  * - **All category UIs (megamenu, home, catalog, mobile) = live L1 from GET /categories/tree**
  *   via `orderedTaxonomyRoots` (sorted by FINAL_L1_CATEGORIES merchandising order).
  *
- * `NAV_GROUPS` / `buildNavGroups` remain only as legacy fallback for older tests;
- * megamenu no longer consumes them.
+ * `NAV_GROUPS` / `buildNavGroups` remain legacy fallback for older tests/hero.
+ * Commerce browse surfaces (mega menu, home grids, catalog carousel) use
+ * `buildBuyerNavigation` + Phase-1 presentation keys (`buyer-navigation.ts`).
  */
 
 import { FINAL_L1_CATEGORIES } from "@/config/l1-categories";
