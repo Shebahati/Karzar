@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import plan from "@/config/phase1-buyer-navigation.json";
 import {
   buildBuyerNavigation,
+  buyerGroupHref,
   BUYER_GROUP_ORDER,
   EXPECTED_BUYER_GROUP_LABELS,
   EXPECTED_METROLOGY_FAMILY_LABELS,
@@ -38,11 +39,12 @@ describe("buyer-navigation", () => {
     for (const group of model.groups) {
       expect(group.navigationKey.startsWith("KZ.CAT.BUYER_")).toBe(true);
       expect(group.label).toBe(EXPECTED_BUYER_GROUP_LABELS[group.navigationKey]);
-      if (group.productCount > 0) {
-        expect(group.primaryHref.startsWith("/categories/")).toBe(true);
-      } else {
-        expect(group.primaryHref).toBe("/catalog");
-      }
+      expect(group.primaryHref).toBe(buyerGroupHref(group.navigationKey));
+      expect(group.primaryHref).toContain("buyer_group=");
+      // A group key must never become the product API category_id.
+      expect(group.primaryCategoryId == null || group.primaryHref).not.toContain(
+        `category=${group.primaryCategoryId}`,
+      );
       for (const section of group.sections) {
         for (const link of section.links) {
           expect(link.href).toMatch(/^\/categories\//);
@@ -54,6 +56,17 @@ describe("buyer-navigation", () => {
     expect(metrology?.sections.map((s) => s.label).sort()).toEqual(
       Object.values(EXPECTED_METROLOGY_FAMILY_LABELS).sort(),
     );
+  });
+
+  it("keeps the group unfiltered until a real category link is selected", () => {
+    const model = buildBuyerNavigation(mockTree);
+    const group = model.groups.find((g) => g.navigationKey === "KZ.CAT.BUYER_METROLOGY");
+    expect(group?.primaryHref).toBe(
+      buyerGroupHref("KZ.CAT.BUYER_METROLOGY"),
+    );
+    const realLink = group?.sections.flatMap((section) => section.links)[0];
+    expect(realLink?.href).toMatch(/^\/categories\//);
+    expect(realLink?.categoryId).toBeGreaterThan(0);
   });
 
   it("preserves legacy deferred category links", () => {

@@ -43,6 +43,7 @@ export interface BuyerNavSection {
 }
 
 export interface BuyerNavGroup {
+  /** Presentation-only key; never a database category ID. */
   navigationKey: string;
   label: string;
   highlight: boolean;
@@ -63,6 +64,11 @@ export interface BuyerNavigationModel {
 const nodesByKey = new Map<string, PlanNode>(
   plan.groups_and_links.map((n) => [n.navigation_key, n]),
 );
+
+/** A buyer group is a catalog presentation state, not a category filter. */
+export function buyerGroupHref(navigationKey: string): string {
+  return `/catalog?buyer_group=${encodeURIComponent(navigationKey)}`;
+}
 
 const childrenByParent = new Map<string, PlanNode[]>();
 for (const node of plan.groups_and_links) {
@@ -260,7 +266,9 @@ export function buildBuyerNavigation(tree: CategoryTreeNode[]): BuyerNavigationM
       sections,
       categoryIds,
       productCount,
-      primaryHref: primary?.href ?? "/catalog",
+      // A group must not impersonate its most-populous real category.
+      // The actual category_id is only applied after the buyer selects a link.
+      primaryHref: buyerGroupHref(key),
       primaryCategoryId: primary?.categoryId ?? null,
       iconCategoryId: primary?.categoryId ?? null,
     });

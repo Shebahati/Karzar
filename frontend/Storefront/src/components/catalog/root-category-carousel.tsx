@@ -9,15 +9,17 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "react-iconly";
 import { useCatalogParams } from "@/components/catalog/use-catalog-params";
 import { CategoryVisualIcon } from "@/components/ui/category-visual-icon";
 import { Skeleton } from "@/components/ui/skeleton";
 import { resolveCategoryIconUrl } from "@/config/category-icons";
 import { useCategoryTree } from "@/features/catalog/queries";
-import { categoryHref } from "@/config/nav-groups";
-import { buildBuyerNavigation, type BuyerNavGroup } from "@/config/buyer-navigation";
+import {
+  buildBuyerNavigation,
+  type BuyerNavGroup,
+  type BuyerNavLink,
+} from "@/config/buyer-navigation";
 import { findCategoryInTree } from "@/components/navigation/buyer-group-entry-tile";
 import { readHorizontalScrollEdges } from "@/lib/scroll-edges";
 import { cn, formatNumber } from "@/lib/utils";
@@ -154,9 +156,8 @@ export function RootCategoryCarousel({
   /** RSC prefetch seed — keeps first paint stable across hydrate. */
   initialTree?: CategoryTreeNode[];
 } = {}) {
-  const router = useRouter();
   const { data, isLoading } = useCategoryTree();
-  const { params, setParams } = useCatalogParams();
+  const { params, raw, setParams } = useCatalogParams();
   const tree = useMemo(
     () => (data?.length ? data : initialTree) ?? [],
     [data, initialTree],
@@ -165,9 +166,17 @@ export function RootCategoryCarousel({
   const buyerGroups = buyerModel.groups;
 
   const selectedCategoryId = lockedCategoryId ?? params.category_id;
-  const activeBuyerKey = useMemo(
-    () => buyerGroupForCategory(selectedCategoryId, buyerGroups),
-    [selectedCategoryId, buyerGroups],
+  const activeBuyerKey = useMemo(() => {
+    const requested = raw.get("buyer_group");
+    if (requested && buyerGroups.some((group) => group.navigationKey === requested)) {
+      return requested;
+    }
+    return buyerGroupForCategory(selectedCategoryId, buyerGroups);
+  }, [raw, selectedCategoryId, buyerGroups]);
+
+  const activeBuyerGroup = useMemo(
+    () => buyerGroups.find((group) => group.navigationKey === activeBuyerKey) ?? null,
+    [activeBuyerKey, buyerGroups],
   );
 
   const trackRef = useRef<HTMLDivElement>(null);
@@ -305,19 +314,18 @@ export function RootCategoryCarousel({
   };
 
   const selectBuyerGroup = (group: BuyerNavGroup) => {
-  const targetId = group.primaryCategoryId;
-    if (targetId == null) return;
-    if (lockedCategoryId != null) {
-      if (activeBuyerKey === group.navigationKey) return;
-      const node = findCategoryInTree(tree, targetId);
-      if (node) router.push(categoryHref(node));
-      return;
-    }
-    if (activeBuyerKey === group.navigationKey) {
-      setParams({ category: null, roots: null });
-      return;
-    }
-    setParams({ category: targetId, roots: null });
+    if (lockedCategoryId != null || activeBuyerKey === group.navigationKey) return;
+    // A group is not a proxy for a category. It opens the real-category chooser
+    // below and keeps the product query unfiltered until a category is chosen.
+    setParams({ buyer_group: group.navigationKey, category: null, roots: null });
+  };
+
+  const selectRealCategory = (link: BuyerNavLink) => {
+    setParams({
+      buyer_group: activeBuyerKey ?? null,
+      category: link.categoryId,
+      roots: null,
+    });
   };
 
   // Only shimmer when neither RSC seed nor query data is available.
@@ -343,7 +351,7 @@ export function RootCategoryCarousel({
           <button
             type="button"
             className="text-xs font-bold text-primary transition-opacity hover:opacity-80"
-            onClick={() => setParams({ category: null, roots: null })}
+            onClick={() => setParams({ buyer_group: null, category: null, roots: null })}
           >
             پاک کردن
           </button>
@@ -420,6 +428,38 @@ export function RootCategoryCarousel({
           </>
         )}
       </div>
+      {activeBuyerGroup != null && lockedCategoryId == null ? (
+        <section
+          className="mt-3 rounded-xl border border-border/60 bg-card p-3 sm:p-4"
+          aria-label={`دسته‌های ${activeBuyerGroup.label}`}
+          data-testid="buyer-catalog-group-panel"
+          data-active-buyer-group={activeBuyerGroup.navigationKey}
+        >
+          <p className="mb-2 text-sm font-bold text-foreground">
+            دسته‌های «{activeBuyerGroup.label}»
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {activeBuyerGroup.sections.flatMap((section) =>
+              section.links.map((link) => (
+                <button
+                  key={link.navigationKey}
+                  type="button"
+                  onClick={() => selectRealCategory(link)}
+                  data-testid={`buyer-category-${link.categoryId}`}
+                  className={cn(
+                    "rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors",
+                    selectedCategoryId === link.categoryId
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border bg-secondary/60 text-foreground hover:border-primary/40",
+                  )}
+                >
+                  {link.label}
+                </button>
+              )),
+            )}
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

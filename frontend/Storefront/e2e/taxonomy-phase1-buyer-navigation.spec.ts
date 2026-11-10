@@ -85,13 +85,25 @@ test.describe("taxonomy phase 1 buyer navigation", () => {
     await expect(page.getByText("ابزار اندازه‌گیری", { exact: true })).toBeVisible();
   });
 
-  test("catalog carousel uses buyer group labels", async ({ page }) => {
+  test("catalog group selection waits for a real category before filtering", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await gotoReady(page, "/catalog");
     const carousel = page.getByTestId("buyer-catalog-carousel");
     await expect(carousel).toBeVisible();
-    await expect(carousel.getByText("ابزار برشی و براده‌برداری")).toBeVisible();
-    await expect(carousel.getByText("ابزار اندازه‌گیری")).toBeVisible();
+    await carousel.getByText("ابزار اندازه‌گیری", { exact: true }).click();
+    await expect(page).toHaveURL(/buyer_group=KZ.CAT.BUYER_METROLOGY/);
+    await expect(page).not.toHaveURL(/[?&]category=/);
+    const panel = page.getByTestId("buyer-catalog-group-panel");
+    await expect(panel).toHaveAttribute(
+      "data-active-buyer-group",
+      "KZ.CAT.BUYER_METROLOGY",
+    );
+    const realCategory = panel.locator('[data-testid^="buyer-category-"]').first();
+    await expect(realCategory).toBeVisible();
+    const testId = await realCategory.getAttribute("data-testid");
+    const categoryId = testId?.replace("buyer-category-", "");
+    await realCategory.click();
+    await expect(page).toHaveURL(new RegExp(`[?&]category=${categoryId}(?:&|$)`));
   });
 
   test("legacy deferred category remains linked from mega menu", async ({ page }) => {
