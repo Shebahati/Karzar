@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Document } from "react-iconly";
 import { CardAddToCartCta } from "@/components/product/card-add-to-cart-cta";
+import { ProductNameText } from "@/components/product/product-name-text";
 import { ProductPlaceholder } from "@/components/ui/product-placeholder";
 import { SafeImage } from "@/components/ui/safe-image";
 import { CONTENT_IMAGE_QUALITY, lcpImageProps } from "@/lib/cwv";
@@ -171,7 +172,7 @@ export function ProductCard({
       {isDeal ? (
         <div className="flex flex-1 flex-col gap-2 px-3 pb-3.5 pt-2.5 sm:px-3.5 sm:pb-4">
           <h3 className="line-clamp-2 min-h-[2.4rem] text-[12.5px] font-semibold leading-5 text-[#1a1a1a] transition-colors duration-300 group-hover:text-[#D02327] sm:min-h-[2.6rem] sm:text-[13px] sm:leading-5">
-            {product.name}
+            <ProductNameText name={product.name} code={product.sku} />
           </h3>
 
           <div className="mt-auto flex flex-col gap-2.5 pt-0.5">
@@ -234,7 +235,7 @@ export function ProductCard({
           </div>
 
           <h3 className="line-clamp-2 min-h-[2.5rem] text-[13px] font-semibold leading-5 text-[#1a1a1a] transition-colors duration-300 group-hover:text-[#D02327] sm:min-h-[2.75rem] sm:text-sm sm:leading-6">
-            {product.name}
+            <ProductNameText name={product.name} code={product.sku} />
           </h3>
 
           <div className="mt-auto flex flex-col gap-2.5 pt-1">
