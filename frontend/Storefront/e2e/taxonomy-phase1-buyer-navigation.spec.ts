@@ -27,7 +27,10 @@ async function openMegaMenu(page: Page) {
   const trigger = page.locator("#karzar-mega-menu-trigger");
   await trigger.scrollIntoViewIfNeeded();
   await trigger.hover();
-  await trigger.click();
+  // Hover may already open it; clicking then would close it (toggle trigger).
+  if (!(await page.locator("#karzar-mega-menu").isVisible())) {
+    await trigger.click();
+  }
   await expect(page.locator("#karzar-mega-menu")).toBeVisible();
   await expect(page.getByTestId("buyer-mega-menu-groups")).toBeVisible({ timeout: 15_000 });
 }
@@ -43,6 +46,23 @@ test.describe("taxonomy phase 1 buyer navigation", () => {
     for (const key of BUYER_GROUP_KEYS) {
       await expect(page.getByTestId(`buyer-group-${key}`)).toBeAttached();
     }
+  });
+
+  test("mega menu search resets on reopen without effect state warnings", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await gotoReady(page, "/");
+    await openMegaMenu(page);
+    const search = page.getByRole("textbox", { name: "جستجو در منوی دسته‌بندی" });
+    await search.fill("no-matching-buyer-category-xyz-123");
+    await expect(page.getByText("دسته‌ای مطابق جست‌وجوی شما یافت نشد.")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#karzar-mega-menu")).toBeHidden();
+    await openMegaMenu(page);
+    await expect(page.getByRole("textbox", { name: "جستجو در منوی دسته‌بندی" })).toHaveValue("");
+    await expect(page.getByTestId("buyer-mega-menu-panel")).toHaveAttribute(
+      "data-active-buyer-group",
+      BUYER_GROUP_KEYS[0],
+    );
   });
 
   test("desktop mega menu shows metrology families and category links", async ({
