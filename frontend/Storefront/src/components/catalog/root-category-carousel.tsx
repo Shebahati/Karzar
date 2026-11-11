@@ -168,10 +168,19 @@ export function RootCategoryCarousel({
   const selectedCategoryId = lockedCategoryId ?? params.category_id;
   const activeBuyerKey = useMemo(() => {
     const requested = raw.get("buyer_group");
-    if (requested && buyerGroups.some((group) => group.navigationKey === requested)) {
-      return requested;
+    const selectedGroup = buyerGroupForCategory(selectedCategoryId, buyerGroups);
+    // URL presentation state may outlive a category change via sidebar/deep link.
+    // The real category filter must take precedence over an unrelated buyer group.
+    if (selectedCategoryId != null) {
+      const requestedMatchesCategory = buyerGroups.some(
+        (group) =>
+          group.navigationKey === requested && group.categoryIds.includes(selectedCategoryId),
+      );
+      return requestedMatchesCategory ? requested : selectedGroup;
     }
-    return buyerGroupForCategory(selectedCategoryId, buyerGroups);
+    return requested && buyerGroups.some((group) => group.navigationKey === requested)
+      ? requested
+      : null;
   }, [raw, selectedCategoryId, buyerGroups]);
 
   const activeBuyerGroup = useMemo(
