@@ -123,6 +123,19 @@ test.describe("taxonomy phase 1 browser — REAL API DATA, GET-only relay", () =
     await expect(page).toHaveURL(new RegExp("[?&]category=" + id + "(?:&|$)"));
   });
 
+  test("a real category filter overrides an unrelated stale buyer group", async ({ page }) => {
+    await page.goto(
+      "/catalog?buyer_group=KZ.CAT.BUYER_CUTTING_TOOLS&category=57",
+      { waitUntil: "domcontentloaded" },
+    );
+    const panel = page.getByTestId("buyer-catalog-group-panel");
+    await expect(panel).toHaveAttribute(
+      "data-active-buyer-group",
+      "KZ.CAT.BUYER_METROLOGY",
+    );
+    await expect(page.getByTestId("buyer-category-57")).toBeVisible();
+  });
+
   test("buyer-group chooser URL is noindex and canonical to catalog", async ({ page }) => {
     await page.goto("/catalog?buyer_group=KZ.CAT.BUYER_METROLOGY", {
       waitUntil: "domcontentloaded",
