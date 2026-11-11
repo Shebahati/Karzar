@@ -93,7 +93,6 @@ export function SiteHeader() {
             ? "bg-white/[0.92] shadow-glass max-md:bg-white md:bg-white/70 md:backdrop-blur-xl"
             : "bg-transparent",
         )}
-        onMouseLeave={() => setMegaOpen(false)}
       >
         {overHero && (
           <div
@@ -103,8 +102,13 @@ export function SiteHeader() {
         )}
 
         <div className="relative mx-auto max-w-[1280px] px-3 sm:px-4 lg:px-4 xl:px-6">
+          {/* Desktop — hover bridge includes dropdown so moving into mega menu does not dismiss */}
+          <div
+            className="relative hidden lg:block"
+            onMouseLeave={() => setMegaOpen(false)}
+          >
           {/* Desktop — 1fr | auto | 1fr keeps nav capsule at true viewport center */}
-          <div className="hidden items-center py-2.5 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-2">
+          <div className="grid items-center py-2.5 grid-cols-[1fr_auto_1fr] gap-2">
             <div className="flex items-center gap-2 justify-self-start">
               <Logo variant="mark" height={22} priority tone={logoTone} />
             </div>
@@ -240,6 +244,13 @@ export function SiteHeader() {
             </div>
           </div>
 
+          <MegaMenu
+            open={megaOpen}
+            onNavigate={() => setMegaOpen(false)}
+            onClose={() => setMegaOpen(false)}
+          />
+          </div>
+
           {/* Mobile */}
           <div className="flex items-center gap-2 py-2.5 lg:hidden">
             <Logo variant="mark" height={19} priority tone={logoTone} />
@@ -296,12 +307,6 @@ export function SiteHeader() {
               )}
             </Link>
           </div>
-
-          <MegaMenu
-            open={megaOpen}
-            onNavigate={() => setMegaOpen(false)}
-            onClose={() => setMegaOpen(false)}
-          />
         </div>
       </header>
 

@@ -9,60 +9,81 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "react-iconly";
 import { useCatalogParams } from "@/components/catalog/use-catalog-params";
 import { CategoryVisualIcon } from "@/components/ui/category-visual-icon";
 import { Skeleton } from "@/components/ui/skeleton";
 import { resolveCategoryIconUrl } from "@/config/category-icons";
-import { useCategoryTree, useFlatCategories, useNavGroupDefs } from "@/features/catalog/queries";
+import { useCategoryTree } from "@/features/catalog/queries";
 import {
-  categoryHref,
-  isTaxonomyRoot,
-  NAV_GROUPS,
-  orderedTaxonomyRoots,
-} from "@/config/nav-groups";
+  buildBuyerNavigation,
+  type BuyerNavGroup,
+  type BuyerNavLink,
+} from "@/config/buyer-navigation";
+import { findCategoryInTree } from "@/components/navigation/buyer-group-entry-tile";
 import { readHorizontalScrollEdges } from "@/lib/scroll-edges";
 import { cn, formatNumber } from "@/lib/utils";
 import type { CategoryTreeNode } from "@/types/category";
 
 const DRAG_THRESHOLD = 6;
 
-/** Resolve the L1 taxonomy root for a selected category id (itself or ancestor). */
-function resolveRootId(
+function buyerGroupForCategory(
   categoryId: number | undefined,
-  flat: { id: number; parent_id: number | null; ancestor_ids?: number[] | null }[] | undefined,
-): number | null {
+  groups: BuyerNavGroup[],
+): string | null {
   if (categoryId == null) return null;
-  // Until flat taxonomy loads, treat the selected id as the active root so the orb highlights immediately.
-  if (!flat?.length) return categoryId;
-  const byId = new Map(flat.map((c) => [c.id, c]));
-  const cat = byId.get(categoryId);
-  if (!cat) return categoryId;
-  if (isTaxonomyRoot(cat)) return cat.id;
-  for (const aid of cat.ancestor_ids ?? []) {
-    const ancestor = byId.get(aid);
-    if (ancestor && isTaxonomyRoot(ancestor)) return ancestor.id;
-  }
-  let current = cat;
-  while (current.parent_id != null) {
-    const parent = byId.get(current.parent_id);
-    if (!parent) break;
-    if (isTaxonomyRoot(parent)) return parent.id;
-    current = parent;
-  }
-  return null;
+  const hit = groups.find((g) => g.categoryIds.includes(categoryId));
+  return hit?.navigationKey ?? null;
+}
+
+function BuyerGroupOrbButton({
+  group,
+  tree,
+  active,
+  onSelect,
+  buttonRef,
+}: {
+  group: BuyerNavGroup;
+  tree: CategoryTreeNode[];
+  active: boolean;
+  onSelect: (group: BuyerNavGroup) => void;
+  buttonRef?: (el: HTMLButtonElement | null) => void;
+}) {
+  const iconNode = findCategoryInTree(tree, group.iconCategoryId);
+  const node: CategoryTreeNode =
+    iconNode != null
+      ? { ...iconNode, name: group.label, product_count: group.productCount }
+      : {
+          id: group.primaryCategoryId ?? 0,
+          name: group.label,
+          slug: "buyer-group",
+          parent_id: null,
+          product_count: group.productCount,
+          subcategories: [],
+        };
+
+  return (
+    <CategoryOrbButton
+      node={node}
+      label={group.label}
+      active={active}
+      onSelect={() => onSelect(group)}
+      buttonRef={buttonRef}
+    />
+  );
 }
 
 function CategoryOrbButton({
   node,
+  label,
   active,
   onSelect,
   buttonRef,
 }: {
   node: CategoryTreeNode;
+  label?: string;
   active: boolean;
-  onSelect: (node: CategoryTreeNode) => void;
+  onSelect: () => void;
   buttonRef?: (el: HTMLButtonElement | null) => void;
 }) {
   return (
@@ -70,7 +91,7 @@ function CategoryOrbButton({
       ref={buttonRef}
       type="button"
       aria-pressed={active}
-      onClick={() => onSelect(node)}
+      onClick={onSelect}
       className={cn(
         "group flex w-[5.5rem] shrink-0 snap-start flex-col items-center outline-none sm:w-[6.25rem]",
         "focus-visible:rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D02327]/25",
@@ -105,7 +126,7 @@ function CategoryOrbButton({
             : "font-bold text-foreground/85 group-hover:text-foreground",
         )}
       >
-        {node.name}
+        {label ?? node.name}
       </span>
       <span
         className={cn(
@@ -135,26 +156,41 @@ export function RootCategoryCarousel({
   /** RSC prefetch seed — keeps first paint stable across hydrate. */
   initialTree?: CategoryTreeNode[];
 } = {}) {
-  const router = useRouter();
   const { data, isLoading } = useCategoryTree();
-  const { data: flatCategories } = useFlatCategories();
-  const { data: navDefs = NAV_GROUPS } = useNavGroupDefs();
-  const { params, setParams } = useCatalogParams();
+  const { params, raw, setParams } = useCatalogParams();
   const tree = useMemo(
     () => (data?.length ? data : initialTree) ?? [],
     [data, initialTree],
   );
-  const roots = useMemo(() => orderedTaxonomyRoots(tree, navDefs), [tree, navDefs]);
+  const buyerModel = useMemo(() => buildBuyerNavigation(tree), [tree]);
+  const buyerGroups = buyerModel.groups;
 
   const selectedCategoryId = lockedCategoryId ?? params.category_id;
-  const activeRootId = useMemo(
-    () => resolveRootId(selectedCategoryId, flatCategories),
-    [selectedCategoryId, flatCategories],
+  const activeBuyerKey = useMemo(() => {
+    const requested = raw.get("buyer_group");
+    const selectedGroup = buyerGroupForCategory(selectedCategoryId, buyerGroups);
+    // URL presentation state may outlive a category change via sidebar/deep link.
+    // The real category filter must take precedence over an unrelated buyer group.
+    if (selectedCategoryId != null) {
+      const requestedMatchesCategory = buyerGroups.some(
+        (group) =>
+          group.navigationKey === requested && group.categoryIds.includes(selectedCategoryId),
+      );
+      return requestedMatchesCategory ? requested : selectedGroup;
+    }
+    return requested && buyerGroups.some((group) => group.navigationKey === requested)
+      ? requested
+      : null;
+  }, [raw, selectedCategoryId, buyerGroups]);
+
+  const activeBuyerGroup = useMemo(
+    () => buyerGroups.find((group) => group.navigationKey === activeBuyerKey) ?? null,
+    [activeBuyerKey, buyerGroups],
   );
 
   const trackRef = useRef<HTMLDivElement>(null);
-  const orbRefs = useRef(new Map<number, HTMLButtonElement>());
-  const didScrollToActive = useRef<number | null>(null);
+  const orbRefs = useRef(new Map<string, HTMLButtonElement>());
+  const didScrollToActive = useRef<string | null>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
   const [hasOverflow, setHasOverflow] = useState(false);
@@ -198,16 +234,16 @@ export function RootCategoryCarousel({
       el.removeEventListener("scroll", onScroll);
       ro.disconnect();
     };
-  }, [updateEdges, roots.length]);
+  }, [updateEdges, buyerGroups.length]);
 
   // Scroll the URL/locked selected orb into the track only (never document scroll).
   useEffect(() => {
-    if (activeRootId == null || !roots.length) return;
-    if (didScrollToActive.current === activeRootId) return;
-    const btn = orbRefs.current.get(activeRootId);
+    if (activeBuyerKey == null || !buyerGroups.length) return;
+    if (didScrollToActive.current === activeBuyerKey) return;
+    const btn = orbRefs.current.get(activeBuyerKey);
     const track = trackRef.current;
     if (!btn || !track) return;
-    didScrollToActive.current = activeRootId;
+    didScrollToActive.current = activeBuyerKey;
     requestAnimationFrame(() => {
       const trackBox = track.getBoundingClientRect();
       const btnBox = btn.getBoundingClientRect();
@@ -219,7 +255,7 @@ export function RootCategoryCarousel({
       }
       updateEdges();
     });
-  }, [activeRootId, roots.length, updateEdges]);
+  }, [activeBuyerKey, buyerGroups.length, updateEdges]);
 
   const step = useCallback((dir: 1 | -1) => {
     const el = trackRef.current;
@@ -286,25 +322,23 @@ export function RootCategoryCarousel({
     e.stopPropagation();
   };
 
-  const selectRoot = (node: CategoryTreeNode) => {
-    // Hub: switching root navigates to that category; cannot clear the lock.
-    if (lockedCategoryId != null) {
-      if (activeRootId === node.id) return;
-      router.push(categoryHref(node));
-      return;
-    }
-    // Toggle off when this root (or a descendant under it) is already active.
-    if (activeRootId === node.id) {
-      setParams({ category: null, roots: null });
-      return;
-    }
-    // Single select — replace previous; drop legacy multi-root param.
-    // Stay on /catalog?category=id so PLP filters in place (hub links still via home/menus).
-    setParams({ category: node.id, roots: null });
+  const selectBuyerGroup = (group: BuyerNavGroup) => {
+    if (lockedCategoryId != null || activeBuyerKey === group.navigationKey) return;
+    // A group is not a proxy for a category. It opens the real-category chooser
+    // below and keeps the product query unfiltered until a category is chosen.
+    setParams({ buyer_group: group.navigationKey, category: null, roots: null });
+  };
+
+  const selectRealCategory = (link: BuyerNavLink) => {
+    setParams({
+      buyer_group: activeBuyerKey ?? null,
+      category: link.categoryId,
+      roots: null,
+    });
   };
 
   // Only shimmer when neither RSC seed nor query data is available.
-  if (!roots.length && isLoading) {
+  if (!buyerGroups.length && isLoading) {
     return (
       <div className="flex gap-3 h-scroll no-scrollbar pe-2 pt-2 pb-3 sm:gap-4 sm:pt-3 sm:pb-4">
         {Array.from({ length: 8 }).map((_, i) => (
@@ -317,16 +351,16 @@ export function RootCategoryCarousel({
     );
   }
 
-  if (!roots.length) return null;
+  if (!buyerGroups.length) return null;
 
   return (
-    <div className="min-w-0 w-full">
-      {lockedCategoryId == null && activeRootId != null && (
+    <div className="min-w-0 w-full" data-testid="buyer-catalog-carousel">
+      {lockedCategoryId == null && activeBuyerKey != null && (
         <div className="mb-1.5 flex items-end justify-end gap-3 sm:mb-3">
           <button
             type="button"
             className="text-xs font-bold text-primary transition-opacity hover:opacity-80"
-            onClick={() => setParams({ category: null, roots: null })}
+            onClick={() => setParams({ buyer_group: null, category: null, roots: null })}
           >
             پاک کردن
           </button>
@@ -343,7 +377,7 @@ export function RootCategoryCarousel({
       <div className="relative min-w-0 w-full">
         <div
           ref={trackRef}
-          aria-label="دسته‌ها"
+          aria-label="گروه‌های خریدارمحور"
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={endDrag}
@@ -357,15 +391,16 @@ export function RootCategoryCarousel({
             "cursor-grab active:cursor-grabbing",
           )}
         >
-          {roots.map((node) => (
-            <CategoryOrbButton
-              key={node.id}
-              node={node}
-              active={activeRootId === node.id}
-              onSelect={selectRoot}
+          {buyerGroups.map((group) => (
+            <BuyerGroupOrbButton
+              key={group.navigationKey}
+              group={group}
+              tree={tree}
+              active={activeBuyerKey === group.navigationKey}
+              onSelect={selectBuyerGroup}
               buttonRef={(el) => {
-                if (el) orbRefs.current.set(node.id, el);
-                else orbRefs.current.delete(node.id);
+                if (el) orbRefs.current.set(group.navigationKey, el);
+                else orbRefs.current.delete(group.navigationKey);
               }}
             />
           ))}
@@ -402,6 +437,47 @@ export function RootCategoryCarousel({
           </>
         )}
       </div>
+      {activeBuyerGroup != null && lockedCategoryId == null ? (
+        <section
+          className="mt-3 rounded-xl border border-border/60 bg-card p-3 sm:p-4"
+          aria-label={`دسته‌های ${activeBuyerGroup.label}`}
+          data-testid="buyer-catalog-group-panel"
+          data-active-buyer-group={activeBuyerGroup.navigationKey}
+        >
+          <p className="mb-2 text-sm font-bold text-foreground">
+            دسته‌های «{activeBuyerGroup.label}»
+          </p>
+          {activeBuyerGroup.sections.length === 0 ? (
+            <p className="mb-2 text-xs text-muted-foreground" data-testid="buyer-catalog-empty-group">
+              فعلاً دسته‌ای با محصول فعال در این گروه وجود ندارد. فهرست محصولات زیر بر اساس این گروه فیلتر نشده است.
+            </p>
+          ) : selectedCategoryId == null ? (
+            <p className="mb-2 text-xs text-muted-foreground">
+              برای مشاهده محصولات این گروه، یکی از دسته‌های زیر را انتخاب کنید. تا آن زمان فهرست محصولات بدون فیلتر گروهی نمایش داده می‌شود.
+            </p>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            {activeBuyerGroup.sections.flatMap((section) =>
+              section.links.map((link) => (
+                <button
+                  key={link.navigationKey}
+                  type="button"
+                  onClick={() => selectRealCategory(link)}
+                  data-testid={`buyer-category-${link.categoryId}`}
+                  className={cn(
+                    "rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors",
+                    selectedCategoryId === link.categoryId
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border bg-secondary/60 text-foreground hover:border-primary/40",
+                  )}
+                >
+                  {link.label}
+                </button>
+              )),
+            )}
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

@@ -9,7 +9,8 @@ export default defineConfig({
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
     globals: false,
     env: {
-      NEXT_PUBLIC_USE_MOCK: "true",
+      // Opt-in live contract must never augment API categories with mock plan stubs.
+      NEXT_PUBLIC_USE_MOCK: process.env.RUN_READONLY_LIVE_CONTRACT === "1" ? "false" : "true",
       NEXT_PUBLIC_API_BASE_URL: "http://127.0.0.1:8000/api/v1",
     },
   },

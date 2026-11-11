@@ -1,0 +1,1337 @@
+{
+  "groups_and_links": [
+    {
+      "navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "parent_navigation_key": "",
+      "display_name": "ابزار برشی و براده‌برداری",
+      "source_category_id": null,
+      "source_href": null,
+      "kind": "GROUP",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.BUYER_FLUIDS",
+      "parent_navigation_key": "",
+      "display_name": "روغن و سیالات صنعتی",
+      "source_category_id": null,
+      "source_href": null,
+      "kind": "GROUP",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.BUYER_MACHINES",
+      "parent_navigation_key": "",
+      "display_name": "ماشین‌آلات و دستگاه‌های صنعتی",
+      "source_category_id": null,
+      "source_href": null,
+      "kind": "GROUP",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.BUYER_METROLOGY",
+      "parent_navigation_key": "",
+      "display_name": "ابزار اندازه‌گیری",
+      "source_category_id": null,
+      "source_href": null,
+      "kind": "GROUP",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.BUYER_THREAD_REPAIR",
+      "parent_navigation_key": "",
+      "display_name": "هلی‌کویل و ترمیم رزوه",
+      "source_category_id": null,
+      "source_href": null,
+      "kind": "GROUP",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.BUYER_TOOLHOLDING",
+      "parent_navigation_key": "",
+      "display_name": "ابزارگیر و کولت",
+      "source_category_id": null,
+      "source_href": null,
+      "kind": "GROUP",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.BUYER_WORKHOLDING",
+      "parent_navigation_key": "",
+      "display_name": "سه‌نظام، گیره و فیکسچر",
+      "source_category_id": null,
+      "source_href": null,
+      "kind": "GROUP",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_CENTER_DRILL",
+      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "display_name": "مته مرغک",
+      "source_category_id": 46,
+      "source_href": "/categories/مته-مرغک",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_CHAMFER_MILL",
+      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "display_name": "انگشتی پخ زن",
+      "source_category_id": 39,
+      "source_href": "/categories/انگشتی-پخ-زن",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_DRILL_SPOT_HSS",
+      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "display_name": "مته پشت گرد HSS",
+      "source_category_id": 43,
+      "source_href": "/categories/مته-پشت-گرد-hss",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_DRILL_SPOT_HSS_CO",
+      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "display_name": "مته پشت گرد HSS Co",
+      "source_category_id": 42,
+      "source_href": "/categories/مته-پشت-گرد-hss-co",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_DRILL_TAPER_HSS",
+      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "display_name": "مته پشت کونیک HSS",
+      "source_category_id": 44,
+      "source_href": "/categories/مته-پشت-کونیک-hss",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_DRILL_TWIST_CARBIDE",
+      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "display_name": "مته کارباید",
+      "source_category_id": 41,
+      "source_href": "/categories/مته-کارباید",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_END_MILL_BALL_CARBIDE",
+      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "display_name": "انگشتی سر گرد کارباید",
+      "source_category_id": 36,
+      "source_href": "/categories/انگشتی-سر-گرد-کارباید",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_END_MILL_CHUCK",
+      "parent_navigation_key": "KZ.CAT.CUTTING_INDEXABLE_MILL_HOLDERS",
+      "display_name": "هولدر انگشتی",
+      "source_category_id": 23,
+      "source_href": "/categories/هولدر-انگشتی",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_END_MILL_HSS",
+      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "display_name": "انگشتی HSS",
+      "source_category_id": 38,
+      "source_href": "/categories/انگشتی-hss",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_END_MILL_SQUARE_CARBIDE",
+      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "display_name": "انگشتی سرتخت کارباید",
+      "source_category_id": 35,
+      "source_href": "/categories/انگشتی-سرتخت-کارباید",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_END_MILL_TAPER_CARBIDE",
+      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "display_name": "انگشتی تیپ کارباید",
+      "source_category_id": 37,
+      "source_href": "/categories/انگشتی-تیپ-کارباید",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_EXTERNAL_TURN_HOLDER",
+      "parent_navigation_key": "KZ.CAT.CUTTING_INDEXABLE_TURN_HOLDERS",
+      "display_name": "رو تراش",
+      "source_category_id": 27,
+      "source_href": "/categories/رو-تراش",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_FACE_MILL_HOLDER",
+      "parent_navigation_key": "KZ.CAT.CUTTING_INDEXABLE_MILL_HOLDERS",
+      "display_name": "کف تراش",
+      "source_category_id": 22,
+      "source_href": "/categories/کف-تراش",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_FORM_MILL_CARBIDE",
+      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "display_name": "انگشتی فرم کارباید",
+      "source_category_id": 40,
+      "source_href": "/categories/انگشتی-فرم-کارباید",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_INDEXABLE_MILL_HOLDERS",
+      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "display_name": "هولدر فرز CNC",
+      "source_category_id": 21,
+      "source_href": "/categories/هولدر-فرز-cnc",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_INDEXABLE_TURN_HOLDERS",
+      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "display_name": "هولدر تراش CNC",
+      "source_category_id": 24,
+      "source_href": "/categories/هولدر-تراش-cnc",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_INSERT_GROOVING",
+      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "display_name": "اینسرت شیار و برش",
+      "source_category_id": 170,
+      "source_href": "/categories/اینسرت-شیار-و-برش",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_INSERT_MILLING",
+      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "display_name": "اینسرت فرز CNC",
+      "source_category_id": 168,
+      "source_href": "/categories/اینسرت-فرز-cnc",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_INSERT_THREADING",
+      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "display_name": "اینسرت رزوه‌زنی",
+      "source_category_id": 172,
+      "source_href": "/categories/اینسرت-رزوهزنی",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_INSERT_TURNING",
+      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "display_name": "اینسرت تراش CNC",
+      "source_category_id": 166,
+      "source_href": "/categories/اینسرت-تراش-cnc",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_INTERNAL_TURN_HOLDER",
+      "parent_navigation_key": "KZ.CAT.CUTTING_INDEXABLE_TURN_HOLDERS",
+      "display_name": "داخل تراش",
+      "source_category_id": 26,
+      "source_href": "/categories/داخل-تراش",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_PARTING_GROOVING_HOLDER",
+      "parent_navigation_key": "KZ.CAT.CUTTING_INDEXABLE_TURN_HOLDERS",
+      "display_name": "برش(Q CUT)",
+      "source_category_id": 25,
+      "source_href": "/categories/برش(q-cut)",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_TAP_HAND",
+      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "display_name": "قلاویز دستی",
+      "source_category_id": 50,
+      "source_href": "/categories/قلاویز-دستی",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_TAP_LEFT_HAND",
+      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "display_name": "قلاویز چپ گرد",
+      "source_category_id": 52,
+      "source_href": "/categories/قلاویز-چپ-گرد",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_TAP_MACHINE_SPIRAL",
+      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "display_name": "قلاویز ماشینی مارپیچ",
+      "source_category_id": 48,
+      "source_href": "/categories/قلاویز-ماشینی-مارپیچ",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_TAP_MACHINE_STRAIGHT",
+      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "display_name": "قلاویز ماشینی صاف",
+      "source_category_id": 49,
+      "source_href": "/categories/قلاویز-ماشینی-صاف",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_TAP_PIPE",
+      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "display_name": "قلاویز لوله",
+      "source_category_id": 53,
+      "source_href": "/categories/قلاویز-لوله",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_THREAD_DIE",
+      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "display_name": "حدیده",
+      "source_category_id": 54,
+      "source_href": "/categories/حدیده",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_THREAD_MILL_CARBIDE",
+      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "display_name": "انگشتی تردمیل کارباید",
+      "source_category_id": 51,
+      "source_href": "/categories/انگشتی-تردمیل-کارباید",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_U_DRILL_2D",
+      "parent_navigation_key": "KZ.CAT.CUTTING_U_DRILL_HOLDERS",
+      "display_name": "U-Drill 2D",
+      "source_category_id": 29,
+      "source_href": "/categories/u-drill-2d",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_U_DRILL_3D",
+      "parent_navigation_key": "KZ.CAT.CUTTING_U_DRILL_HOLDERS",
+      "display_name": "U-Drill 3D",
+      "source_category_id": 30,
+      "source_href": "/categories/u-drill-3d",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_U_DRILL_4D",
+      "parent_navigation_key": "KZ.CAT.CUTTING_U_DRILL_HOLDERS",
+      "display_name": "U-Drill 4D",
+      "source_category_id": 31,
+      "source_href": "/categories/u-drill-4d",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_U_DRILL_5D",
+      "parent_navigation_key": "KZ.CAT.CUTTING_U_DRILL_HOLDERS",
+      "display_name": "U-Drill 5D",
+      "source_category_id": 32,
+      "source_href": "/categories/u-drill-5d",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_U_DRILL_HOLDERS",
+      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "display_name": "هولدر U-Drill",
+      "source_category_id": 28,
+      "source_href": "/categories/هولدر-u-drill",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_U_DRILL_TOOL",
+      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "display_name": "مته سی ان سی (U Drill)",
+      "source_category_id": 45,
+      "source_href": "/categories/مته-سی-ان-سی(u_drill)",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.MACHINES_MAGNETIC_DRILL",
+      "parent_navigation_key": "KZ.CAT.BUYER_MACHINES",
+      "display_name": "دستگاه دریل مگنت",
+      "source_category_id": 123,
+      "source_href": "/categories/دستگاه-دریل-مگنت",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.MACHINES_MULTI_SPINDLE",
+      "parent_navigation_key": "KZ.CAT.MACHINES_MULTI_SPINDLE_FAMILY",
+      "display_name": "مولتی اسپیندل",
+      "source_category_id": 162,
+      "source_href": "/categories/مولتی-اسپیندل-2",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.MACHINES_MULTI_SPINDLE_FAMILY",
+      "parent_navigation_key": "KZ.CAT.BUYER_MACHINES",
+      "display_name": "مولتی اسپیندل",
+      "source_category_id": 161,
+      "source_href": "/categories/مولتی-اسپیندل",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.MACHINES_PORTABLE_EDM",
+      "parent_navigation_key": "KZ.CAT.BUYER_MACHINES",
+      "display_name": "دستگاه اسپارک پرتابل",
+      "source_category_id": 124,
+      "source_href": "/categories/دستگاه-اسپارک-پرتابل",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.MACHINES_TAPPING",
+      "parent_navigation_key": "KZ.CAT.BUYER_MACHINES",
+      "display_name": "دستگاه قلاویز زن",
+      "source_category_id": 122,
+      "source_href": "/categories/دستگاه-قلاویز-زن",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.MACHINES_TOOL_GRINDER",
+      "parent_navigation_key": "KZ.CAT.BUYER_MACHINES",
+      "display_name": "دستگاه ابزار تیزکن",
+      "source_category_id": 121,
+      "source_href": "/categories/دستگاه-ابزار-تیزکن",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_ANGLE_GAUGE",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_PRECISION",
+      "display_name": "زاویه سنج",
+      "source_category_id": 68,
+      "source_href": "/categories/زاویه-سنج",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_BORE_GAUGE",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_PRECISION",
+      "display_name": "گیج داخل سیلندر",
+      "source_category_id": 63,
+      "source_href": "/categories/گیج-داخل-سیلندر",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_CALIPERS",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_PRECISION",
+      "display_name": "انواع کولیس",
+      "source_category_id": 57,
+      "source_href": "/categories/انواع-کولیس",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_CNC_3D_INDICATOR",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_CNC",
+      "display_name": "ساعت 3D (فرز cnc)",
+      "source_category_id": 85,
+      "source_href": "/categories/ساعت-3d-(فرز-cnc)",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_CNC_DRO_SCALE",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_CNC",
+      "display_name": "خط کش دیجیتال",
+      "source_category_id": 86,
+      "source_href": "/categories/خط-کش-دیجیتال",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_CNC_EDGE_FINDER_MECH",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_CNC",
+      "display_name": "مماس یاب مکانیکی",
+      "source_category_id": 83,
+      "source_href": "/categories/مماس-یاب-مکانیکی",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_CNC_EDGE_FINDER_OPTICAL",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_CNC",
+      "display_name": "مماس یاب نوری",
+      "source_category_id": 84,
+      "source_href": "/categories/مماس-یاب-نوری",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_CNC_Z_PRESETTER_DIAL",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_CNC",
+      "display_name": "Z سنج عقربه ای",
+      "source_category_id": 82,
+      "source_href": "/categories/z-سنج-عقربه-ای",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_COMPASS",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_PRECISION",
+      "display_name": "پرگار صنعتی",
+      "source_category_id": 72,
+      "source_href": "/categories/پرگار-صنعتی",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_DEPTH_GAUGE",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_PRECISION",
+      "display_name": "عمق سنج",
+      "source_category_id": 62,
+      "source_href": "/categories/عمق-سنج",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_DIAL_INDICATOR",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_PRECISION",
+      "display_name": "ساعت اندیکاتور",
+      "source_category_id": 59,
+      "source_href": "/categories/ساعت-اندیکاتور",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_ENGINEERS_SQUARE",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_PRECISION",
+      "display_name": "گونیا",
+      "source_category_id": 75,
+      "source_href": "/categories/گونیا",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_FAMILY_CNC",
+      "parent_navigation_key": "KZ.CAT.BUYER_METROLOGY",
+      "display_name": "اندازه‌گیری و تنظیم CNC",
+      "source_category_id": null,
+      "source_href": null,
+      "kind": "GROUP",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_FAMILY_LABORATORY",
+      "parent_navigation_key": "KZ.CAT.BUYER_METROLOGY",
+      "display_name": "تجهیزات آزمون و کنترل کیفیت",
+      "source_category_id": null,
+      "source_href": null,
+      "kind": "GROUP",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_FAMILY_PRECISION",
+      "parent_navigation_key": "KZ.CAT.BUYER_METROLOGY",
+      "display_name": "اندازه‌گیری دقیق",
+      "source_category_id": null,
+      "source_href": null,
+      "kind": "GROUP",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_FEELER_GAUGE",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_PRECISION",
+      "display_name": "فیلر",
+      "source_category_id": 73,
+      "source_href": "/categories/فیلر",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_FIXED_GAUGE",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_PRECISION",
+      "display_name": "انواع گیج",
+      "source_category_id": 67,
+      "source_href": "/categories/انواع-گیج",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_GAP_GAUGE",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_PRECISION",
+      "display_name": "گپ سنج",
+      "source_category_id": 78,
+      "source_href": "/categories/گپ-سنج",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_GAUGE_BLOCK",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_PRECISION",
+      "display_name": "راپورتر(گیج بلوک-گیج بلاک)",
+      "source_category_id": 66,
+      "source_href": "/categories/راپورتر(گیج-بلوک-گیج-بلاک)",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_HEIGHT_GAUGE",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_PRECISION",
+      "display_name": "ارتفاع سنج",
+      "source_category_id": 69,
+      "source_href": "/categories/ارتفاع-سنج",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_INDICATOR_STAND",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_PRECISION",
+      "display_name": "پایه ساعت",
+      "source_category_id": 64,
+      "source_href": "/categories/پایه-ساعت",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_LAB_BALANCE",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_LABORATORY",
+      "display_name": "ترازو",
+      "source_category_id": 92,
+      "source_href": "/categories/ترازو",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_LAB_FORCE_GAUGE",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_LABORATORY",
+      "display_name": "نیرو سنج",
+      "source_category_id": 95,
+      "source_href": "/categories/نیرو-سنج",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_LAB_HARDNESS",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_LABORATORY",
+      "display_name": "سختی سنج",
+      "source_category_id": 89,
+      "source_href": "/categories/سختی-سنج",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_LAB_HARDNESS_METAL",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_LABORATORY",
+      "display_name": "سختی سنج فلزات",
+      "source_category_id": 90,
+      "source_href": "/categories/سختی-سنج-فلزات",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_LAB_HARDNESS_RUBBER",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_LABORATORY",
+      "display_name": "سختی سنج لاستیک",
+      "source_category_id": 91,
+      "source_href": "/categories/سختی-سنج-لاستیک",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_LAB_MICROSCOPE",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_LABORATORY",
+      "display_name": "میکروسکوپ",
+      "source_category_id": 88,
+      "source_href": "/categories/میکروسکوپ",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_LAB_MOISTURE",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_LABORATORY",
+      "display_name": "رطوبت سنج",
+      "source_category_id": 94,
+      "source_href": "/categories/رطوبت-سنج",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_LAB_ROUGHNESS",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_LABORATORY",
+      "display_name": "زبری سنج",
+      "source_category_id": 93,
+      "source_href": "/categories/زبری-سنج",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_LAB_TACHOMETER",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_LABORATORY",
+      "display_name": "تاکومتر",
+      "source_category_id": 97,
+      "source_href": "/categories/تاکومتر",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_LAB_WEIGHT",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_LABORATORY",
+      "display_name": "وزنه",
+      "source_category_id": 96,
+      "source_href": "/categories/وزنه",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_MEASURING_TAPE",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_PRECISION",
+      "display_name": "متر",
+      "source_category_id": 77,
+      "source_href": "/categories/متر",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_MICROMETERS",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_PRECISION",
+      "display_name": "انواع میکرومتر",
+      "source_category_id": 58,
+      "source_href": "/categories/انواع-میکرومتر",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_MICROMETER_STAND",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_PRECISION",
+      "display_name": "پایه میکرومتر",
+      "source_category_id": 74,
+      "source_href": "/categories/پایه-میکرومتر",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_PRECISION_LEVEL",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_PRECISION",
+      "display_name": "تراز صنعتی",
+      "source_category_id": 71,
+      "source_href": "/categories/تراز-صنعتی",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_RADIUS_GAUGE",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_PRECISION",
+      "display_name": "شعاع سنج(R)",
+      "source_category_id": 70,
+      "source_href": "/categories/شعاع-سنج(r)",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_RADIUS_TEMPLATE",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_PRECISION",
+      "display_name": "شابلون",
+      "source_category_id": 65,
+      "source_href": "/categories/شابلون",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_SPARE_PARTS",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_PRECISION",
+      "display_name": "قطعات یدکی",
+      "source_category_id": 80,
+      "source_href": "/categories/قطعات-یدکی",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_STEEL_RULE",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_PRECISION",
+      "display_name": "خط کش",
+      "source_category_id": 76,
+      "source_href": "/categories/خط-کش",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_SURFACE_PLATE",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_PRECISION",
+      "display_name": "صفحه صافی گرانیتی",
+      "source_category_id": 79,
+      "source_href": "/categories/صفحه-صافی-گرانیتی",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_TEST_INDICATOR",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_PRECISION",
+      "display_name": "ساعت شیطانکی",
+      "source_category_id": 60,
+      "source_href": "/categories/ساعت-شیطانکی",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_TORQUE_METER",
+      "parent_navigation_key": "KZ.CAT.METROLOGY_FAMILY_PRECISION",
+      "display_name": "ترکمتر",
+      "source_category_id": 61,
+      "source_href": "/categories/ترکمتر",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.TOOLHOLDING_BORING_BAR_HOLDER",
+      "parent_navigation_key": "KZ.CAT.TOOLHOLDING_TURNING_CNC",
+      "display_name": "بیس هولدر",
+      "source_category_id": 19,
+      "source_href": "/categories/بیس-هولدر",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.TOOLHOLDING_BT_COLLET_PULL_STUD",
+      "parent_navigation_key": "KZ.CAT.TOOLHOLDING_MILLING_CNC",
+      "display_name": "کولت BT و فشنگی و آچار",
+      "source_category_id": 13,
+      "source_href": "/categories/کولت-bt-و-فشنگی-و-آچار",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.TOOLHOLDING_HSK_COLLET",
+      "parent_navigation_key": "KZ.CAT.TOOLHOLDING_MILLING_CNC",
+      "display_name": "کولت HSK و فشنگی و آچار",
+      "source_category_id": 16,
+      "source_href": "/categories/کولت-hsk-و-فشنگی-و-آچار",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.TOOLHOLDING_MILLING_CNC",
+      "parent_navigation_key": "KZ.CAT.BUYER_TOOLHOLDING",
+      "display_name": "ابزارگیر فرز CNC",
+      "source_category_id": 12,
+      "source_href": "/categories/ابزارگیر-فرز-cnc",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.TOOLHOLDING_OZ_COLLET",
+      "parent_navigation_key": "KZ.CAT.TOOLHOLDING_MILLING_CNC",
+      "display_name": "کولت OZ و فشنگی و آچار",
+      "source_category_id": 15,
+      "source_href": "/categories/کولت-oz-و-فشنگی-و-آچار",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.TOOLHOLDING_PULL_STUD_BT",
+      "parent_navigation_key": "KZ.CAT.TOOLHOLDING_MILLING_CNC",
+      "display_name": "PULL STUD – پول استاد",
+      "source_category_id": 17,
+      "source_href": "/categories/pull-stud-–-پول-استاد",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.TOOLHOLDING_SK_COLLET",
+      "parent_navigation_key": "KZ.CAT.TOOLHOLDING_MILLING_CNC",
+      "display_name": "کولت SK و فشنگی و آچار",
+      "source_category_id": 14,
+      "source_href": "/categories/کولت-sk-و-فشنگی-و-آچار",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.TOOLHOLDING_TURNING_CNC",
+      "parent_navigation_key": "KZ.CAT.BUYER_TOOLHOLDING",
+      "display_name": "ابزارگیر تراش منوال و CNC",
+      "source_category_id": 18,
+      "source_href": "/categories/ابزارگیر-تراش-cnc",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.TOOLHOLDING_VDI_COLLET",
+      "parent_navigation_key": "KZ.CAT.TOOLHOLDING_TURNING_CNC",
+      "display_name": "کولت VDI",
+      "source_category_id": 20,
+      "source_href": "/categories/کولت-vdi",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.WORKHOLDING_CLAMPING_STUD",
+      "parent_navigation_key": "KZ.CAT.WORKHOLDING_MILLING_CNC",
+      "display_name": "انواع پیچ",
+      "source_category_id": 108,
+      "source_href": "/categories/انواع-پیچ",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.WORKHOLDING_HYDRAULIC_VISE",
+      "parent_navigation_key": "KZ.CAT.WORKHOLDING_MILLING_CNC",
+      "display_name": "گیره هیدرولیک",
+      "source_category_id": 100,
+      "source_href": "/categories/گیره-هیدرولیک",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.WORKHOLDING_JACK_SCREW_MANUAL",
+      "parent_navigation_key": "KZ.CAT.WORKHOLDING_MILLING_CNC",
+      "display_name": "جک زیر سری(دستی)",
+      "source_category_id": 111,
+      "source_href": "/categories/جک-زیر-سری(دستی)",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.WORKHOLDING_LATHE",
+      "parent_navigation_key": "KZ.CAT.BUYER_WORKHOLDING",
+      "display_name": "گیرشی تراش منوال و CNC",
+      "source_category_id": 114,
+      "source_href": "/categories/گیرشی-تراش-منوال-و-cnc",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.WORKHOLDING_LATHE_CHUCK_HYDRAULIC",
+      "parent_navigation_key": "KZ.CAT.WORKHOLDING_LATHE",
+      "display_name": "سه نظام هیدرولیک",
+      "source_category_id": 115,
+      "source_href": "/categories/سه-نظام-هیدرولیک",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.WORKHOLDING_LATHE_DEAD_CENTER",
+      "parent_navigation_key": "KZ.CAT.WORKHOLDING_LATHE",
+      "display_name": "مرغک مورس",
+      "source_category_id": 119,
+      "source_href": "/categories/مرغک-مورس",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.WORKHOLDING_MACHINE_VISE",
+      "parent_navigation_key": "KZ.CAT.WORKHOLDING_MILLING_CNC",
+      "display_name": "گیره مکانیک",
+      "source_category_id": 99,
+      "source_href": "/categories/گیره-مکانیک",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.WORKHOLDING_MAGNETIC_CHUCK_MILL",
+      "parent_navigation_key": "KZ.CAT.WORKHOLDING_MILLING_CNC",
+      "display_name": "صفحه مگنت فرزکاری",
+      "source_category_id": 104,
+      "source_href": "/categories/صفحه-مگنت-فرزکاری",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.WORKHOLDING_MANUAL_SCREW",
+      "parent_navigation_key": "KZ.CAT.WORKHOLDING_MILLING_CNC",
+      "display_name": "پیچ دستی",
+      "source_category_id": 109,
+      "source_href": "/categories/پیچ-دستی",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.WORKHOLDING_MILLING_CNC",
+      "parent_navigation_key": "KZ.CAT.BUYER_WORKHOLDING",
+      "display_name": "گیرشی فرز CNC",
+      "source_category_id": 98,
+      "source_href": "/categories/گیرشی-فرز-cnc",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.WORKHOLDING_MORSE_ADAPTER",
+      "parent_navigation_key": "KZ.CAT.WORKHOLDING_LATHE",
+      "display_name": "کلاهک تبدیل مورس",
+      "source_category_id": 120,
+      "source_href": "/categories/کلاهک-تبدیل-مورس",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.WORKHOLDING_PRECISION_SUPPORT",
+      "parent_navigation_key": "KZ.CAT.WORKHOLDING_MILLING_CNC",
+      "display_name": "زیر سری دقیق(زیرکاری)",
+      "source_category_id": 112,
+      "source_href": "/categories/زیر-سری-دقیق(زیرکاری)",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.WORKHOLDING_PRECISION_VISE",
+      "parent_navigation_key": "KZ.CAT.WORKHOLDING_MILLING_CNC",
+      "display_name": "گیره دقیق",
+      "source_category_id": 101,
+      "source_href": "/categories/گیره-دقیق",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.WORKHOLDING_ROTARY_TABLE",
+      "parent_navigation_key": "KZ.CAT.WORKHOLDING_MILLING_CNC",
+      "display_name": "صفحه گردان",
+      "source_category_id": 102,
+      "source_href": "/categories/صفحه-گردان",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.WORKHOLDING_SIDE_CLAMP",
+      "parent_navigation_key": "KZ.CAT.WORKHOLDING_MILLING_CNC",
+      "display_name": "بغل بند",
+      "source_category_id": 107,
+      "source_href": "/categories/بغل-بند",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.WORKHOLDING_STRAP_CLAMP",
+      "parent_navigation_key": "KZ.CAT.WORKHOLDING_MILLING_CNC",
+      "display_name": "روبند تک",
+      "source_category_id": 106,
+      "source_href": "/categories/روبند-تک",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.WORKHOLDING_STRAP_CLAMP_SET",
+      "parent_navigation_key": "KZ.CAT.WORKHOLDING_MILLING_CNC",
+      "display_name": "ست روبند",
+      "source_category_id": 105,
+      "source_href": "/categories/ست-روبند",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.WORKHOLDING_T_NUT_HARDWARE",
+      "parent_navigation_key": "KZ.CAT.WORKHOLDING_MILLING_CNC",
+      "display_name": "مهره T و شش گوش و واشر",
+      "source_category_id": 110,
+      "source_href": "/categories/مهره-t-و-شش-گوش-و-واشر",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.WORKHOLDING_T_SLOT_KIT",
+      "parent_navigation_key": "KZ.CAT.WORKHOLDING_MILLING_CNC",
+      "display_name": "تایکوپ",
+      "source_category_id": 103,
+      "source_href": "/categories/تایکوپ",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.WORKHOLDING_V_BLOCK",
+      "parent_navigation_key": "KZ.CAT.WORKHOLDING_MILLING_CNC",
+      "display_name": "وی بلوک",
+      "source_category_id": 113,
+      "source_href": "/categories/وی-بلوک",
+      "kind": "EXISTING_CATEGORY_LINK",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    }
+  ],
+  "legacy_access": [
+    {
+      "category_id": 47,
+      "name": "برقو",
+      "slug": "برقو",
+      "href": "/categories/برقو",
+      "parent_id": 5,
+      "ancestor_ids": [
+        5
+      ],
+      "baseline_product_count": 41,
+      "primary_category_changed": false,
+      "product_type_changed": false,
+      "customer_label_for_review_state": null
+    },
+    {
+      "category_id": 55,
+      "name": "هلی‌کویل",
+      "slug": "هلی‌کویل-(helicoil)",
+      "href": "/categories/هلی‌کویل-(helicoil)",
+      "parent_id": 6,
+      "ancestor_ids": [
+        6
+      ],
+      "baseline_product_count": 29,
+      "primary_category_changed": false,
+      "product_type_changed": false,
+      "customer_label_for_review_state": null
+    },
+    {
+      "category_id": 116,
+      "name": "سه نظام و لوازم جانبی",
+      "slug": "سه-نظام-و-لوازم-جانبی",
+      "href": "/categories/سه-نظام-و-لوازم-جانبی",
+      "parent_id": 114,
+      "ancestor_ids": [
+        8,
+        114
+      ],
+      "baseline_product_count": 571,
+      "primary_category_changed": false,
+      "product_type_changed": false,
+      "customer_label_for_review_state": null
+    },
+    {
+      "category_id": 117,
+      "name": "چهار نظام و لوازم جانبی",
+      "slug": "چهار-نظام-و-لوازم-جانبی",
+      "href": "/categories/چهار-نظام-و-لوازم-جانبی",
+      "parent_id": 114,
+      "ancestor_ids": [
+        8,
+        114
+      ],
+      "baseline_product_count": 40,
+      "primary_category_changed": false,
+      "product_type_changed": false,
+      "customer_label_for_review_state": null
+    },
+    {
+      "category_id": 125,
+      "name": "دستگاه کرگیری",
+      "slug": "دستگاه-کُر-گیری",
+      "href": "/categories/دستگاه-کُر-گیری",
+      "parent_id": 9,
+      "ancestor_ids": [
+        9
+      ],
+      "baseline_product_count": 199,
+      "primary_category_changed": false,
+      "product_type_changed": false,
+      "customer_label_for_review_state": null
+    },
+    {
+      "category_id": 156,
+      "name": "روغن صنعتی",
+      "slug": "روغن-صنعتی",
+      "href": "/categories/روغن-صنعتی",
+      "parent_id": 155,
+      "ancestor_ids": [
+        154,
+        155
+      ],
+      "baseline_product_count": 27,
+      "primary_category_changed": false,
+      "product_type_changed": false,
+      "customer_label_for_review_state": null
+    },
+    {
+      "category_id": 158,
+      "name": "ابزار دستی عمومی",
+      "slug": "ابزار-دستی-عمومی",
+      "href": "/categories/ابزار-دستی-عمومی",
+      "parent_id": 157,
+      "ancestor_ids": [
+        154,
+        157
+      ],
+      "baseline_product_count": 196,
+      "primary_category_changed": false,
+      "product_type_changed": false,
+      "customer_label_for_review_state": null
+    },
+    {
+      "category_id": 160,
+      "name": "ابزار آلات چوبی",
+      "slug": "ابزار-آلات-چوبی",
+      "href": "/categories/ابزار-آلات-چوبی",
+      "parent_id": 159,
+      "ancestor_ids": [
+        154,
+        159
+      ],
+      "baseline_product_count": 66,
+      "primary_category_changed": false,
+      "product_type_changed": false,
+      "customer_label_for_review_state": null
+    },
+    {
+      "category_id": 164,
+      "name": "لوازم جانبی قلاویز زن",
+      "slug": "لوازم-جانبی-قلاویز-زن",
+      "href": "/categories/لوازم-جانبی-قلاویز-زن",
+      "parent_id": 163,
+      "ancestor_ids": [
+        9,
+        163
+      ],
+      "baseline_product_count": 80,
+      "primary_category_changed": false,
+      "product_type_changed": false,
+      "customer_label_for_review_state": null
+    }
+  ],
+  "buyer_group_order": [
+    "KZ.CAT.BUYER_CUTTING_TOOLS",
+    "KZ.CAT.BUYER_FLUIDS",
+    "KZ.CAT.BUYER_MACHINES",
+    "KZ.CAT.BUYER_METROLOGY",
+    "KZ.CAT.BUYER_THREAD_REPAIR",
+    "KZ.CAT.BUYER_TOOLHOLDING",
+    "KZ.CAT.BUYER_WORKHOLDING"
+  ]
+}
