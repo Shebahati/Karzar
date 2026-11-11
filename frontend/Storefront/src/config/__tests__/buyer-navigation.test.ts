@@ -69,6 +69,27 @@ describe("buyer-navigation", () => {
     expect(realLink?.categoryId).toBeGreaterThan(0);
   });
 
+  it("renders all 109 planned real categories, including nested category descendants", () => {
+    const model = buildBuyerNavigation(mockTree);
+    const byKey = new Map(plan.groups_and_links.map((node) => [node.navigation_key, node]));
+    const plannedLinks = plan.groups_and_links.filter(
+      (node) => node.kind === "EXISTING_CATEGORY_LINK",
+    );
+    expect(plannedLinks).toHaveLength(109);
+
+    for (const node of plannedLinks) {
+      let parentKey = node.parent_navigation_key;
+      while (parentKey && !BUYER_GROUP_ORDER.includes(parentKey)) {
+        parentKey = byKey.get(parentKey)?.parent_navigation_key ?? "";
+      }
+      expect(parentKey).not.toBe("");
+      const group = model.groups.find((entry) => entry.navigationKey === parentKey);
+      const renderedIds =
+        group?.sections.flatMap((section) => section.links.map((link) => link.categoryId)) ?? [];
+      expect(renderedIds).toContain(node.source_category_id);
+    }
+  });
+
   it("preserves legacy deferred category links", () => {
     const legacyIds = plan.legacy_access.map((r) => r.category_id);
     const legacyTree = legacyIds.map((id) => ({
