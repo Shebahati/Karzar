@@ -1,3 +1,5 @@
+// @vitest-environment node
+// This opt-in integration test uses native Node fetch (no happy-dom browser CORS preflight).
 import { describe, expect, it } from "vitest";
 import plan from "@/config/phase1-buyer-navigation.json";
 import {
