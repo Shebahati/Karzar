@@ -110,7 +110,11 @@ function MegaMenuContent({ onNavigate, onClose }: Omit<MegaMenuProps, "open">) {
                 "border border-steel/10 bg-white shadow-elevated",
               )}
             >
-              {isLoading ? (
+              {isError && tree.length === 0 ? (
+                <p className="p-8 text-sm text-[#5E5F5E]" role="alert">
+                  دریافت دسته‌بندی‌ها با مشکل مواجه شد. دوباره تلاش کنید.
+                </p>
+              ) : isLoading ? (
                 <div className="flex min-h-72">
                   <div className="w-64 space-y-2 border-e border-steel/15 p-4">
                     {Array.from({ length: 7 }).map((_, i) => (
@@ -123,11 +127,7 @@ function MegaMenuContent({ onNavigate, onClose }: Omit<MegaMenuProps, "open">) {
                   </div>
                 </div>
               ) : groups.length === 0 ? (
-                <p className="p-8 text-sm text-[#5E5F5E]">
-                  {isError
-                    ? "دریافت دسته‌بندی‌ها با مشکل مواجه شد. دوباره تلاش کنید."
-                    : "دسته‌بندی‌ای یافت نشد."}
-                </p>
+                <p className="p-8 text-sm text-[#5E5F5E]">دسته‌بندی‌ای یافت نشد.</p>
               ) : (
                 <div className="flex max-h-[min(36rem,calc(100dvh-6.5rem))] min-h-[320px]">
                   <aside
