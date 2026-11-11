@@ -23,7 +23,7 @@ interface MegaMenuProps {
  * Desktop mega menu — Phase-1 buyer groups (presentation keys) linking to real categories.
  */
 export function MegaMenu({ open, onNavigate, onClose }: MegaMenuProps) {
-  const { data: tree = [], isLoading } = useCategoryTree();
+  const { data: tree = [], isLoading, isError } = useCategoryTree();
   const navigation = useMemo(() => buildBuyerNavigation(tree), [tree]);
   const [activeGroupKey, setActiveGroupKey] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -124,7 +124,11 @@ export function MegaMenu({ open, onNavigate, onClose }: MegaMenuProps) {
                   </div>
                 </div>
               ) : groups.length === 0 ? (
-                <p className="p-8 text-sm text-[#5E5F5E]">دسته‌بندی‌ای یافت نشد.</p>
+                <p className="p-8 text-sm text-[#5E5F5E]">
+                  {isError
+                    ? "دریافت دسته‌بندی‌ها با مشکل مواجه شد. دوباره تلاش کنید."
+                    : "دسته‌بندی‌ای یافت نشد."}
+                </p>
               ) : (
                 <div className="flex max-h-[min(36rem,calc(100dvh-6.5rem))] min-h-[320px]">
                   <aside
@@ -181,7 +185,7 @@ export function MegaMenu({ open, onNavigate, onClose }: MegaMenuProps) {
                         <div>
                           <p className="text-sm font-bold text-[#1a1a1a]">{activeGroup.label}</p>
                           <p className="text-[11px] font-medium text-[#5E5F5E]">
-                            {formatNumber(activeGroup.productCount)} محصول در دامنهٔ این گروه
+                            {formatNumber(activeGroup.productCount)} محصول فعال در دسته‌های این گروه
                           </p>
                         </div>
                         <div className="relative min-w-[200px] max-w-xs flex-1">
@@ -204,8 +208,14 @@ export function MegaMenu({ open, onNavigate, onClose }: MegaMenuProps) {
                       data-testid="buyer-mega-menu-panel"
                       data-active-buyer-group={activeGroup?.navigationKey ?? ""}
                     >
-                      {!activeGroup || activeGroup.sections.length === 0 ? (
-                        <p className="text-sm text-[#5E5F5E]">نتیجه‌ای یافت نشد.</p>
+                      {!activeGroup ? (
+                        <p className="text-sm text-[#5E5F5E]">دسته‌بندی‌ای یافت نشد.</p>
+                      ) : activeGroup.sections.length === 0 ? (
+                        <p className="text-sm text-[#5E5F5E]">
+                          {query.trim()
+                            ? "دسته‌ای مطابق جست‌وجوی شما یافت نشد."
+                            : "فعلاً دسته‌ای با محصول فعال در این گروه وجود ندارد."}
+                        </p>
                       ) : (
                         <BuyerGroupPanel group={activeGroup} onNavigate={onNavigate} />
                       )}
@@ -277,13 +287,13 @@ function BuyerGroupPanel({
           </motion.div>
         ))}
       </motion.div>
-      {group.primaryHref ? (
+      {group.primaryHref && group.sections.some((section) => section.links.length > 0) ? (
         <Link
           href={group.primaryHref}
           onClick={onNavigate}
           className="inline-flex text-xs font-bold text-[#D02327] hover:underline"
         >
-          ورود به پرتردافت‌ترین دسته در {group.label}
+          مشاهده و انتخاب دسته‌های {group.label}
         </Link>
       ) : null}
     </div>
