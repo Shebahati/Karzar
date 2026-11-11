@@ -276,6 +276,9 @@ function pickPrimary(sections: BuyerNavSection[]): BuyerNavLink | null {
 
 export function buildBuyerNavigation(tree: CategoryTreeNode[]): BuyerNavigationModel {
   const mergedTree = augmentTreeFromPlan(tree);
+  // With a missing live API tree, do not present the seven planned groups as
+  // if they contained actual browsable products. Mock mode is augmented above.
+  if (mergedTree.length === 0) return { groups: [], legacyAccess: [] };
   const byId = flattenCategoryTree(mergedTree);
   const groups: BuyerNavGroup[] = [];
 
