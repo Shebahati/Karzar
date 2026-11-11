@@ -438,6 +438,15 @@ export function RootCategoryCarousel({
           <p className="mb-2 text-sm font-bold text-foreground">
             دسته‌های «{activeBuyerGroup.label}»
           </p>
+          {activeBuyerGroup.sections.length === 0 ? (
+            <p className="mb-2 text-xs text-muted-foreground" data-testid="buyer-catalog-empty-group">
+              فعلاً دسته‌ای با محصول فعال در این گروه وجود ندارد. فهرست محصولات زیر بر اساس این گروه فیلتر نشده است.
+            </p>
+          ) : selectedCategoryId == null ? (
+            <p className="mb-2 text-xs text-muted-foreground">
+              برای مشاهده محصولات این گروه، یکی از دسته‌های زیر را انتخاب کنید. تا آن زمان فهرست محصولات بدون فیلتر گروهی نمایش داده می‌شود.
+            </p>
+          ) : null}
           <div className="flex flex-wrap gap-2">
             {activeBuyerGroup.sections.flatMap((section) =>
               section.links.map((link) => (
