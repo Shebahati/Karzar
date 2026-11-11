@@ -234,6 +234,36 @@ function sectionsForBuyerGroup(
   return sections;
 }
 
+/**
+ * The live API's product_count is already a SUBTREE total. Buyer groups can link
+ * both a parent category and its children, so a naive sum double-counts items.
+ * Count only outermost linked subtrees; products have one primary category_id.
+ */
+export function countDistinctLinkedSubtrees(
+  categoryIds: number[],
+  byId: Map<number, CategoryTreeNode>,
+): number {
+  const selected = new Set(categoryIds);
+  let total = 0;
+  for (const id of selected) {
+    const node = byId.get(id);
+    if (!node) continue;
+    let parentId = node.parent_id;
+    const seen = new Set<number>([id]);
+    let coveredByAncestor = false;
+    while (parentId != null && !seen.has(parentId)) {
+      if (selected.has(parentId)) {
+        coveredByAncestor = true;
+        break;
+      }
+      seen.add(parentId);
+      parentId = byId.get(parentId)?.parent_id ?? null;
+    }
+    if (!coveredByAncestor) total += node.product_count ?? 0;
+  }
+  return total;
+}
+
 function pickPrimary(sections: BuyerNavSection[]): BuyerNavLink | null {
   let best: BuyerNavLink | null = null;
   for (const section of sections) {
@@ -254,14 +284,11 @@ export function buildBuyerNavigation(tree: CategoryTreeNode[]): BuyerNavigationM
     if (!meta) continue;
     let sections = sectionsForBuyerGroup(key, byId);
     sections = supplementSections(key, sections, byId);
-    const productCount = sections.reduce(
-      (sum, s) => sum + s.links.reduce((n, l) => n + l.productCount, 0),
-      0,
-    );
-    const primary = pickPrimary(sections);
     const categoryIds = [
       ...new Set(sections.flatMap((s) => s.links.map((l) => l.categoryId))),
     ];
+    const productCount = countDistinctLinkedSubtrees(categoryIds, byId);
+    const primary = pickPrimary(sections);
     groups.push({
       navigationKey: key,
       label: meta.display_name,
