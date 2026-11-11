@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import plan from "@/config/phase1-buyer-navigation.json";
 import {
   buildBuyerNavigation,
+  countDistinctLinkedSubtrees,
   buyerGroupHref,
   BUYER_GROUP_ORDER,
   EXPECTED_BUYER_GROUP_LABELS,
@@ -67,6 +68,29 @@ describe("buyer-navigation", () => {
     const realLink = group?.sections.flatMap((section) => section.links)[0];
     expect(realLink?.href).toMatch(/^\/categories\//);
     expect(realLink?.categoryId).toBeGreaterThan(0);
+  });
+
+  it("counts each selected category subtree only once", () => {
+    const makeNode = (id: number, parent_id: number | null, product_count: number) => ({
+      id,
+      name: `category-${id}`,
+      slug: `category-${id}`,
+      parent_id,
+      product_count,
+      subcategories: [],
+    });
+    // API counts already include descendants: 100 includes the child's 30
+    // and the grandchild's 10. These must not be added twice.
+    const nodes = [
+      makeNode(10, null, 100),
+      makeNode(11, 10, 30),
+      makeNode(12, 11, 10),
+      makeNode(20, null, 4),
+    ];
+    const byId = new Map(nodes.map((node) => [node.id, node] as const));
+    expect(countDistinctLinkedSubtrees([10, 11, 12, 20], byId)).toBe(104);
+    expect(countDistinctLinkedSubtrees([11, 12, 20], byId)).toBe(34);
+    expect(countDistinctLinkedSubtrees([12, 20], byId)).toBe(14);
   });
 
   it("renders all 109 planned real categories, including nested category descendants", () => {
