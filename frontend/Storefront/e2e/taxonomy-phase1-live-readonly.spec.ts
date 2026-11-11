@@ -87,7 +87,7 @@ test.describe("taxonomy phase 1 browser — REAL API DATA, GET-only relay", () =
       await expect(links).toHaveCount(expectedIds.length);
 
       const actualHrefs = await links.evaluateAll((elements) =>
-        elements.map((el) => el.getAttribute("href")),
+        elements.map((el) => decodeURI(el.getAttribute("href") ?? "")),
       );
       for (const categoryId of expectedIds) {
         const slug = categories.get(categoryId)?.slug;
@@ -98,6 +98,12 @@ test.describe("taxonomy phase 1 browser — REAL API DATA, GET-only relay", () =
         await expect(panel.getByText("فعلاً دسته‌ای با محصول فعال در این گروه وجود ندارد.")).toBeVisible();
       }
     }
+  });
+
+  test("the local API adapter rejects writes rather than forwarding them", async ({ request }) => {
+    // POST is sent ONLY to the local GET-only adapter, never to production API.
+    const rejected = await request.post(API + "/categories/tree", { data: {} });
+    expect(rejected.status()).toBe(405);
   });
 
   test("catalog does not send a fake category ID for buyer-group state", async ({ page }) => {
