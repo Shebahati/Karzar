@@ -40,9 +40,14 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
 RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 nextjs
-COPY --from=builder /app/public ./public
+# Static public assets may retain restrictive source directory modes; the runtime
+# uses an unprivileged nextjs user and must be able to traverse all icon folders.
+COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 USER nextjs
+# Fail the image build instead of leaving a broken Storefront candidate at deploy.
+RUN test -r /app/public/category-icons && test -x /app/public/category-icons \
+ && ls /app/public/category-icons >/dev/null
 EXPOSE 3000
 CMD ["node", "server.js"]
