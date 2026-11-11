@@ -19,6 +19,9 @@ describe.skipIf(process.env.RUN_READONLY_LIVE_CONTRACT !== "1")(
   "buyer-navigation live category-tree contract (READ ONLY)",
   () => {
     it("maps all planned real categories to the right group without exposing zero-count links", async () => {
+      // This opt-in test sets USE_MOCK=false; an unavailable API tree must not
+      // show planned categories as if their live links were available.
+      expect(buildBuyerNavigation([])).toEqual({ groups: [], legacyAccess: [] });
       const response = await fetch(
         "https://api.karzartools.com/api/v1/categories/tree",
         { method: "GET", signal: AbortSignal.timeout(20_000), headers: { Accept: "application/json" } },
