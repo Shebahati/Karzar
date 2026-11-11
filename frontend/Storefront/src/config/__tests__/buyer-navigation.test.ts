@@ -114,6 +114,49 @@ describe("buyer-navigation", () => {
     }
   });
 
+  it("does not invent links when live categories have no active products", () => {
+    // Provide every planned + legacy ID with an explicit zero API subtree count:
+    // mock-only plan augmentation must not create artificial positive links.
+    const emptyTree = [
+      ...mockTree.map((node) => ({ ...node, product_count: 0 })),
+      ...plan.legacy_access.map((row) => ({
+        id: row.category_id,
+        name: row.name,
+        slug: row.slug,
+        parent_id: row.parent_id,
+        product_count: 0,
+        subcategories: [] as never[],
+      })),
+    ];
+    const model = buildBuyerNavigation(emptyTree);
+    expect(model.groups).toHaveLength(7);
+    expect(model.groups.every((group) =>
+      group.sections.length === 0 && group.productCount === 0 && group.categoryIds.length === 0,
+    )).toBe(true);
+    expect(model.legacyAccess).toHaveLength(0);
+  });
+
+  it("keeps the legacy Helicoil category in the thread-repair chooser", () => {
+    const zeroPlanned = mockTree.map((node) => ({ ...node, product_count: 0 }));
+    const legacyTree = plan.legacy_access.map((row) => ({
+      id: row.category_id,
+      name: row.name,
+      slug: row.slug,
+      parent_id: row.parent_id,
+      product_count: row.category_id === 55 ? 29 : 0,
+      subcategories: [] as never[],
+    }));
+    const model = buildBuyerNavigation([...zeroPlanned, ...legacyTree]);
+    const thread = model.groups.find(
+      (group) => group.navigationKey === "KZ.CAT.BUYER_THREAD_REPAIR",
+    );
+    const fluids = model.groups.find((group) => group.navigationKey === "KZ.CAT.BUYER_FLUIDS");
+    expect(thread?.categoryIds).toEqual([55]);
+    expect(thread?.sections.flatMap((section) => section.links).map((link) => link.categoryId))
+      .toEqual([55]);
+    expect(fluids?.categoryIds).toEqual([]);
+  });
+
   it("preserves legacy deferred category links", () => {
     const legacyIds = plan.legacy_access.map((r) => r.category_id);
     const legacyTree = legacyIds.map((id) => ({
