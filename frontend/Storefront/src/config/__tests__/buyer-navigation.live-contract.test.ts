@@ -62,6 +62,42 @@ describe.skipIf(process.env.RUN_READONLY_LIVE_CONTRACT !== "1")(
         const linked = navigation.legacyAccess.some((entry) => entry.categoryId === row.category_id);
         expect(linked).toBe((byId.get(row.category_id)?.product_count ?? 0) > 0);
       }
+
+      // A live category can be an unlisted structural parent. That is safe
+      // only if every ACTIVE directly assigned product is still reachable from
+      // a linked ancestor or the category's own hub. Subtree totals are
+      // additive because products have one primary category_id.
+      const reachableCategoryIds = new Set<number>([
+        ...navigation.groups.flatMap((group) => group.categoryIds),
+        ...navigation.legacyAccess.map((link) => link.categoryId),
+      ]);
+      const unlinkedWithActiveDirectProducts: Array<{
+        id: number;
+        name: string;
+        directActiveCount: number;
+      }> = [];
+      const inspect = (node: CategoryTreeNode, linkedAncestor: boolean): void => {
+        const children = node.subcategories ?? [];
+        const subtree = node.product_count ?? 0;
+        const childTotals = children.reduce(
+          (sum, child) => sum + (child.product_count ?? 0), 0,
+        );
+        const directlyAssigned = subtree - childTotals;
+        const reachable = linkedAncestor || reachableCategoryIds.has(node.id);
+        if (directlyAssigned > 0 && !reachable) {
+          unlinkedWithActiveDirectProducts.push({
+            id: node.id,
+            name: node.name,
+            directActiveCount: directlyAssigned,
+          });
+        }
+        for (const child of children) inspect(child, reachable);
+      };
+      for (const root of tree) inspect(root, false);
+      expect(
+        unlinkedWithActiveDirectProducts,
+        "Active products outside all buyer-group and legacy links",
+      ).toEqual([]);
     }, 30_000);
   },
 );
