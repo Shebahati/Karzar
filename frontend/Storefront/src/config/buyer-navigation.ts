@@ -188,9 +188,10 @@ function descendantLinks(parentKey: string, byId: Map<number, CategoryTreeNode>)
     if (node.kind === "EXISTING_CATEGORY_LINK") {
       const link = resolvePlanLink(node, byId);
       if (link) out.push(link);
-    } else {
-      stack.push(...(childrenByParent.get(node.navigation_key) ?? []));
     }
+    // Real category links can themselves contain child category links in the plan.
+    // Traverse all nodes, not only GROUP nodes, so nested categories stay visible.
+    stack.push(...(childrenByParent.get(node.navigation_key) ?? []));
   }
   return out.sort((a, b) => b.productCount - a.productCount || a.categoryId - b.categoryId);
 }
@@ -207,6 +208,8 @@ function sectionsForBuyerGroup(
     if (child.kind === "EXISTING_CATEGORY_LINK") {
       const link = resolvePlanLink(child, byId);
       if (link) flatLinks.push(link);
+      // Direct category links can be parents of additional real categories.
+      flatLinks.push(...descendantLinks(child.navigation_key, byId));
       continue;
     }
     const links = descendantLinks(child.navigation_key, byId);
