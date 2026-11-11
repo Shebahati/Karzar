@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import type { BuyerNavGroup } from "@/config/buyer-navigation";
 import { resolveCategoryImage } from "@/lib/category-images";
 import type { CategoryTreeNode } from "@/types/category";
