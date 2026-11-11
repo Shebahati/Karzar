@@ -26,11 +26,10 @@ async function gotoReady(page: Page, path: string) {
 async function openMegaMenu(page: Page) {
   const trigger = page.locator("#karzar-mega-menu-trigger");
   await trigger.scrollIntoViewIfNeeded();
+  // Move outside the header first so hover fires even after an Escape/reopen.
+  // Clicking the trigger after hover can inadvertently toggle the menu closed.
+  await page.mouse.move(1, 250);
   await trigger.hover();
-  // Hover may already open it; clicking then would close it (toggle trigger).
-  if (!(await page.locator("#karzar-mega-menu").isVisible())) {
-    await trigger.click();
-  }
   await expect(page.locator("#karzar-mega-menu")).toBeVisible();
   await expect(page.getByTestId("buyer-mega-menu-groups")).toBeVisible({ timeout: 15_000 });
 }
