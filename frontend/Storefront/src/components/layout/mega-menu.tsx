@@ -23,6 +23,15 @@ interface MegaMenuProps {
  * Desktop mega menu — Phase-1 buyer groups (presentation keys) linking to real categories.
  */
 export function MegaMenu({ open, onNavigate, onClose }: MegaMenuProps) {
+  return (
+    <AnimatePresence>
+      {open && <MegaMenuContent key="buyer-mega-menu" onNavigate={onNavigate} onClose={onClose} />}
+    </AnimatePresence>
+  );
+}
+
+/** Mount per opening so query and selection reset without effect-driven state writes. */
+function MegaMenuContent({ onNavigate, onClose }: Omit<MegaMenuProps, "open">) {
   const { data: tree = [], isLoading, isError } = useCategoryTree();
   const navigation = useMemo(() => buildBuyerNavigation(tree), [tree]);
   const [activeGroupKey, setActiveGroupKey] = useState<string | null>(null);
@@ -33,16 +42,6 @@ export function MegaMenu({ open, onNavigate, onClose }: MegaMenuProps) {
   const groups = navigation.groups;
 
   useEffect(() => {
-    if (groups.length && activeGroupKey == null) {
-      setActiveGroupKey(groups[0]!.navigationKey);
-    }
-  }, [groups, activeGroupKey]);
-
-  useEffect(() => {
-    if (!open) {
-      setQuery("");
-      return;
-    }
     const panel = panelRef.current;
     const focusables = () =>
       panel
@@ -75,16 +74,16 @@ export function MegaMenu({ open, onNavigate, onClose }: MegaMenuProps) {
     const search = document.getElementById(searchId);
     search?.focus();
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose, searchId]);
+  }, [onClose, searchId]);
 
   const activeGroup = useMemo(() => {
-    if (!activeGroupKey) return groups[0] ?? null;
-    return filterBuyerNavigationByQuery(navigation, activeGroupKey, query);
+    const selectedKey = activeGroupKey ?? groups[0]?.navigationKey;
+    return selectedKey
+      ? filterBuyerNavigationByQuery(navigation, selectedKey, query)
+      : null;
   }, [navigation, activeGroupKey, query, groups]);
 
   return (
-    <AnimatePresence>
-      {open && (
         <motion.div
           id="karzar-mega-menu"
           ref={panelRef}
@@ -226,8 +225,6 @@ export function MegaMenu({ open, onNavigate, onClose }: MegaMenuProps) {
             </div>
           </motion.div>
         </motion.div>
-      )}
-    </AnimatePresence>
   );
 }
 
