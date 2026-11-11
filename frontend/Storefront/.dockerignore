@@ -1,0 +1,18 @@
+# The Storefront is the Docker build context (not the repository root).
+# Dependencies are installed in the deps stage with npm ci; never copy local
+# node_modules or old Next.js outputs into immutable production images.
+node_modules
+**/node_modules
+.next
+**/.next
+.git
+.gitignore
+*.log
+npm-debug.log*
+coverage
+test-results
+playwright-report
+*.tsbuildinfo
+.DS_Store
+.env
+.env.*
