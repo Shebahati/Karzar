@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import plan from "@/config/phase1-buyer-navigation.json";
+import {
+  buildBuyerNavigation,
+  flattenCategoryTree,
+  BUYER_GROUP_ORDER,
+} from "@/config/buyer-navigation";
+import type { CategoryTreeNode } from "@/types/category";
+
+/**
+ * Opt-in READ-ONLY contract against the public category tree.
+ * Do NOT run as a default CI/unit test: the upstream can be unavailable.
+ * Run: RUN_READONLY_LIVE_CONTRACT=1 NEXT_PUBLIC_USE_MOCK=false \\
+ *      npm test -- src/config/__tests__/buyer-navigation.live-contract.test.ts
+ */
+describe.skipIf(process.env.RUN_READONLY_LIVE_CONTRACT !== "1")(
+  "buyer-navigation live category-tree contract (READ ONLY)",
+  () => {
+    it("maps all planned real categories to the right group without exposing zero-count links", async () => {
+      const response = await fetch(
+        "https://api.karzartools.com/api/v1/categories/tree",
+        { method: "GET", signal: AbortSignal.timeout(20_000), headers: { Accept: "application/json" } },
+      );
+      expect(response.ok, `GET categories/tree: HTTP ${response.status}`).toBe(true);
+      const tree = (await response.json()) as CategoryTreeNode[];
+      expect(Array.isArray(tree)).toBe(true);
+      const byId = flattenCategoryTree(tree);
+      expect(byId.size).toBeGreaterThan(0);
+
+      const planned = plan.groups_and_links.filter(
+        (node) => node.kind === "EXISTING_CATEGORY_LINK" && node.source_category_id != null,
+      );
+      expect(planned).toHaveLength(109);
+      const missing = planned
+        .map((node) => node.source_category_id)
+        .filter((id) => !byId.has(id as number));
+      expect(missing, "Planned category IDs missing from the live API").toEqual([]);
+
+      const navigation = buildBuyerNavigation(tree);
+      expect(navigation.groups.map((group) => group.navigationKey)).toEqual(BUYER_GROUP_ORDER);
+
+      const byKey = new Map(plan.groups_and_links.map((node) => [node.navigation_key, node]));
+      for (const node of planned) {
+        const categoryId = node.source_category_id as number;
+        let parentKey = node.parent_navigation_key;
+        const seen = new Set<string>();
+        while (parentKey && !BUYER_GROUP_ORDER.includes(parentKey)) {
+          expect(seen.has(parentKey), `Cycle in navigation ancestors: ${parentKey}`).toBe(false);
+          seen.add(parentKey);
+          parentKey = byKey.get(parentKey)?.parent_navigation_key ?? "";
+        }
+        expect(parentKey, `Missing top buyer group for category ${categoryId}`).not.toBe("");
+        const group = navigation.groups.find((entry) => entry.navigationKey === parentKey);
+        const isVisible = group?.categoryIds.includes(categoryId) ?? false;
+        const hasActiveProducts = (byId.get(categoryId)?.product_count ?? 0) > 0;
+        expect(isVisible, `Category ${categoryId} visibility mismatch`).toBe(hasActiveProducts);
+      }
+
+      for (const row of plan.legacy_access) {
+        const linked = navigation.legacyAccess.some((entry) => entry.categoryId === row.category_id);
+        expect(linked).toBe((byId.get(row.category_id)?.product_count ?? 0) > 0);
+      }
+    }, 30_000);
+  },
+);
