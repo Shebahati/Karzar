@@ -13,7 +13,7 @@ const BUYER_GROUP_KEYS = [
 const METROLOGY_FAMILIES = [
   "اندازه‌گیری دقیق",
   "تجهیزات آزمون و کنترل کیفیت",
-  "اندازه‌گیری و تنظیم CNC",
+  "اندازه‌گیری و تنظیم سی ان سی",
 ];
 
 test.describe.configure({ timeout: 90_000 });
