@@ -33,6 +33,7 @@ const FILTER_KEYS = [
   "category_slug",
   // Presentation state for Phase-1 buyer navigation. It is never sent to the API.
   "buyer_group",
+  "buyer_section",
   "brand",
   "brand_id",
   "brand_slug",
@@ -160,7 +161,7 @@ export function useCatalogParams() {
   }, [router, pathname]);
 
   const clearCategory = useCallback(() => {
-    setParams({ category: null, roots: null, buyer_group: null });
+    setParams({ category: null, roots: null, buyer_group: null, buyer_section: null });
   }, [setParams]);
 
   /**

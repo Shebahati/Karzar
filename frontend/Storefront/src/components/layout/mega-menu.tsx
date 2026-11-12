@@ -158,7 +158,7 @@ function MegaMenuContent({ onNavigate, onClose }: Omit<MegaMenuProps, "open">) {
                     {navigation.legacyAccess.length > 0 ? (
                       <div className="mt-3 border-t border-steel/15 px-3 pt-3">
                         <p className="px-1 pb-2 text-[11px] font-bold text-[#5E5F5E]">
-                          سایر دسته‌های فعال
+                          دسته‌های قدیمی در انتظار بازطبقه‌بندی
                         </p>
                         <ul className="space-y-1">
                           {navigation.legacyAccess.map((link) => (

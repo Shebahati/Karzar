@@ -37,9 +37,15 @@ function ownerBuyerGroup(navigationKey: string): string {
 
 async function openDesktopMenu(page: Page) {
   const trigger = page.locator("#karzar-mega-menu-trigger");
+  // Wait until SiteHeader's mount effect completed; DOMContentLoaded alone
+  // does not guarantee that React's onMouseEnter handler is connected.
+  await expect(trigger).toHaveAttribute("data-hydrated", "true", { timeout: 20_000 });
+  await trigger.scrollIntoViewIfNeeded();
   await page.mouse.move(1, 250);
   await trigger.hover();
-  await expect(page.getByTestId("buyer-mega-menu-groups")).toBeVisible();
+  await expect(trigger).toHaveAttribute("aria-expanded", "true", { timeout: 10_000 });
+  await expect(page.locator("#karzar-mega-menu")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId("buyer-mega-menu-groups")).toBeVisible({ timeout: 20_000 });
 }
 
 test.describe("taxonomy phase 1 browser — REAL API DATA, GET-only relay", () => {
@@ -108,10 +114,16 @@ test.describe("taxonomy phase 1 browser — REAL API DATA, GET-only relay", () =
 
   test("catalog does not send a fake category ID for buyer-group state", async ({ page }) => {
     await page.goto("/catalog", { waitUntil: "domcontentloaded" });
-    const carousel = page.getByTestId("buyer-catalog-carousel");
+    const carousel = page.getByTestId("catalog-root-carousel");
     await expect(carousel).toBeVisible();
-    await carousel.getByText("ابزار اندازه‌گیری", { exact: true }).click();
-    await expect(page).toHaveURL(/[?&]buyer_group=KZ\.CAT\.BUYER_METROLOGY/);
+    expect(await carousel.getByRole("button").count()).toBeGreaterThanOrEqual(7);
+    // The original top-level category icons remain live API category filters.
+    await carousel.getByRole("button").first().click();
+    await expect(page).toHaveURL(/[?&]category=\d+/);
+    // Buyer groups are separate chooser links, not a fake category_id.
+    await page.goto("/catalog?buyer_group=KZ.CAT.BUYER_METROLOGY", {
+      waitUntil: "domcontentloaded",
+    });
     await expect(page).not.toHaveURL(/[?&]category=/);
     const panel = page.getByTestId("buyer-catalog-group-panel");
     await expect(panel).toBeVisible();

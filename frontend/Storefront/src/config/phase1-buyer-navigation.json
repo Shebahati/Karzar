@@ -1,36 +1,6 @@
 {
   "groups_and_links": [
     {
-      "navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
-      "parent_navigation_key": "",
-      "display_name": "ابزار برشی و براده‌برداری",
-      "source_category_id": null,
-      "source_href": null,
-      "kind": "GROUP",
-      "database_category_id_allocated": false,
-      "direct_product_assignment_allowed": false
-    },
-    {
-      "navigation_key": "KZ.CAT.BUYER_FLUIDS",
-      "parent_navigation_key": "",
-      "display_name": "روغن و سیالات صنعتی",
-      "source_category_id": null,
-      "source_href": null,
-      "kind": "GROUP",
-      "database_category_id_allocated": false,
-      "direct_product_assignment_allowed": false
-    },
-    {
-      "navigation_key": "KZ.CAT.BUYER_MACHINES",
-      "parent_navigation_key": "",
-      "display_name": "ماشین‌آلات و دستگاه‌های صنعتی",
-      "source_category_id": null,
-      "source_href": null,
-      "kind": "GROUP",
-      "database_category_id_allocated": false,
-      "direct_product_assignment_allowed": false
-    },
-    {
       "navigation_key": "KZ.CAT.BUYER_METROLOGY",
       "parent_navigation_key": "",
       "display_name": "ابزار اندازه‌گیری",
@@ -41,9 +11,19 @@
       "direct_product_assignment_allowed": false
     },
     {
-      "navigation_key": "KZ.CAT.BUYER_THREAD_REPAIR",
+      "navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
       "parent_navigation_key": "",
-      "display_name": "هلی‌کویل و ترمیم رزوه",
+      "display_name": "ابزار برشی و براده‌برداری",
+      "source_category_id": null,
+      "source_href": null,
+      "kind": "GROUP",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.BUYER_WORKHOLDING",
+      "parent_navigation_key": "",
+      "display_name": "سه نظام گیره و فیکسچر",
       "source_category_id": null,
       "source_href": null,
       "kind": "GROUP",
@@ -61,9 +41,109 @@
       "direct_product_assignment_allowed": false
     },
     {
-      "navigation_key": "KZ.CAT.BUYER_WORKHOLDING",
+      "navigation_key": "KZ.CAT.BUYER_THREAD_REPAIR",
       "parent_navigation_key": "",
-      "display_name": "سه‌نظام، گیره و فیکسچر",
+      "display_name": "هلی‌کویل و تعمیر رزوه",
+      "source_category_id": null,
+      "source_href": null,
+      "kind": "GROUP",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.BUYER_MACHINES",
+      "parent_navigation_key": "",
+      "display_name": "ماشین‌آلات و دستگاه‌های صنعتی",
+      "source_category_id": null,
+      "source_href": null,
+      "kind": "GROUP",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.BUYER_FLUIDS",
+      "parent_navigation_key": "",
+      "display_name": "روغن و سیالات صنعتی",
+      "source_category_id": null,
+      "source_href": null,
+      "kind": "GROUP",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_FAMILY_INSERTS",
+      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "display_name": "اینسرت و ابزارهای اینسرتی",
+      "source_category_id": null,
+      "source_href": null,
+      "kind": "GROUP",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_FAMILY_ENDMILLS",
+      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "display_name": "فرز انگشتی",
+      "source_category_id": null,
+      "source_href": null,
+      "kind": "GROUP",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_FAMILY_DRILLS",
+      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "display_name": "مته و سوراخ‌کاری",
+      "source_category_id": null,
+      "source_href": null,
+      "kind": "GROUP",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_FAMILY_TAPS",
+      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "display_name": "قلاویز و حدیده",
+      "source_category_id": null,
+      "source_href": null,
+      "kind": "GROUP",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.CUTTING_FAMILY_HOLDERS",
+      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "display_name": "هولدرهای براده‌برداری",
+      "source_category_id": null,
+      "source_href": null,
+      "kind": "GROUP",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_FAMILY_PRECISION",
+      "parent_navigation_key": "KZ.CAT.BUYER_METROLOGY",
+      "display_name": "اندازه‌گیری دقیق",
+      "source_category_id": null,
+      "source_href": null,
+      "kind": "GROUP",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_FAMILY_LABORATORY",
+      "parent_navigation_key": "KZ.CAT.BUYER_METROLOGY",
+      "display_name": "تجهیزات آزمون و کنترل کیفیت",
+      "source_category_id": null,
+      "source_href": null,
+      "kind": "GROUP",
+      "database_category_id_allocated": false,
+      "direct_product_assignment_allowed": false
+    },
+    {
+      "navigation_key": "KZ.CAT.METROLOGY_FAMILY_CNC",
+      "parent_navigation_key": "KZ.CAT.BUYER_METROLOGY",
+      "display_name": "اندازه‌گیری و تنظیم سی ان سی",
       "source_category_id": null,
       "source_href": null,
       "kind": "GROUP",
@@ -72,7 +152,7 @@
     },
     {
       "navigation_key": "KZ.CAT.CUTTING_CENTER_DRILL",
-      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "parent_navigation_key": "KZ.CAT.CUTTING_FAMILY_DRILLS",
       "display_name": "مته مرغک",
       "source_category_id": 46,
       "source_href": "/categories/مته-مرغک",
@@ -82,7 +162,7 @@
     },
     {
       "navigation_key": "KZ.CAT.CUTTING_CHAMFER_MILL",
-      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "parent_navigation_key": "KZ.CAT.CUTTING_FAMILY_ENDMILLS",
       "display_name": "انگشتی پخ زن",
       "source_category_id": 39,
       "source_href": "/categories/انگشتی-پخ-زن",
@@ -92,7 +172,7 @@
     },
     {
       "navigation_key": "KZ.CAT.CUTTING_DRILL_SPOT_HSS",
-      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "parent_navigation_key": "KZ.CAT.CUTTING_FAMILY_DRILLS",
       "display_name": "مته پشت گرد HSS",
       "source_category_id": 43,
       "source_href": "/categories/مته-پشت-گرد-hss",
@@ -102,7 +182,7 @@
     },
     {
       "navigation_key": "KZ.CAT.CUTTING_DRILL_SPOT_HSS_CO",
-      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "parent_navigation_key": "KZ.CAT.CUTTING_FAMILY_DRILLS",
       "display_name": "مته پشت گرد HSS Co",
       "source_category_id": 42,
       "source_href": "/categories/مته-پشت-گرد-hss-co",
@@ -112,7 +192,7 @@
     },
     {
       "navigation_key": "KZ.CAT.CUTTING_DRILL_TAPER_HSS",
-      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "parent_navigation_key": "KZ.CAT.CUTTING_FAMILY_DRILLS",
       "display_name": "مته پشت کونیک HSS",
       "source_category_id": 44,
       "source_href": "/categories/مته-پشت-کونیک-hss",
@@ -122,7 +202,7 @@
     },
     {
       "navigation_key": "KZ.CAT.CUTTING_DRILL_TWIST_CARBIDE",
-      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "parent_navigation_key": "KZ.CAT.CUTTING_FAMILY_DRILLS",
       "display_name": "مته کارباید",
       "source_category_id": 41,
       "source_href": "/categories/مته-کارباید",
@@ -132,7 +212,7 @@
     },
     {
       "navigation_key": "KZ.CAT.CUTTING_END_MILL_BALL_CARBIDE",
-      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "parent_navigation_key": "KZ.CAT.CUTTING_FAMILY_ENDMILLS",
       "display_name": "انگشتی سر گرد کارباید",
       "source_category_id": 36,
       "source_href": "/categories/انگشتی-سر-گرد-کارباید",
@@ -152,7 +232,7 @@
     },
     {
       "navigation_key": "KZ.CAT.CUTTING_END_MILL_HSS",
-      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "parent_navigation_key": "KZ.CAT.CUTTING_FAMILY_ENDMILLS",
       "display_name": "انگشتی HSS",
       "source_category_id": 38,
       "source_href": "/categories/انگشتی-hss",
@@ -162,7 +242,7 @@
     },
     {
       "navigation_key": "KZ.CAT.CUTTING_END_MILL_SQUARE_CARBIDE",
-      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "parent_navigation_key": "KZ.CAT.CUTTING_FAMILY_ENDMILLS",
       "display_name": "انگشتی سرتخت کارباید",
       "source_category_id": 35,
       "source_href": "/categories/انگشتی-سرتخت-کارباید",
@@ -172,7 +252,7 @@
     },
     {
       "navigation_key": "KZ.CAT.CUTTING_END_MILL_TAPER_CARBIDE",
-      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "parent_navigation_key": "KZ.CAT.CUTTING_FAMILY_ENDMILLS",
       "display_name": "انگشتی تیپ کارباید",
       "source_category_id": 37,
       "source_href": "/categories/انگشتی-تیپ-کارباید",
@@ -202,7 +282,7 @@
     },
     {
       "navigation_key": "KZ.CAT.CUTTING_FORM_MILL_CARBIDE",
-      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "parent_navigation_key": "KZ.CAT.CUTTING_FAMILY_ENDMILLS",
       "display_name": "انگشتی فرم کارباید",
       "source_category_id": 40,
       "source_href": "/categories/انگشتی-فرم-کارباید",
@@ -212,7 +292,7 @@
     },
     {
       "navigation_key": "KZ.CAT.CUTTING_INDEXABLE_MILL_HOLDERS",
-      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "parent_navigation_key": "KZ.CAT.CUTTING_FAMILY_HOLDERS",
       "display_name": "هولدر فرز CNC",
       "source_category_id": 21,
       "source_href": "/categories/هولدر-فرز-cnc",
@@ -222,7 +302,7 @@
     },
     {
       "navigation_key": "KZ.CAT.CUTTING_INDEXABLE_TURN_HOLDERS",
-      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "parent_navigation_key": "KZ.CAT.CUTTING_FAMILY_HOLDERS",
       "display_name": "هولدر تراش CNC",
       "source_category_id": 24,
       "source_href": "/categories/هولدر-تراش-cnc",
@@ -232,7 +312,7 @@
     },
     {
       "navigation_key": "KZ.CAT.CUTTING_INSERT_GROOVING",
-      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "parent_navigation_key": "KZ.CAT.CUTTING_FAMILY_INSERTS",
       "display_name": "اینسرت شیار و برش",
       "source_category_id": 170,
       "source_href": "/categories/اینسرت-شیار-و-برش",
@@ -242,7 +322,7 @@
     },
     {
       "navigation_key": "KZ.CAT.CUTTING_INSERT_MILLING",
-      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "parent_navigation_key": "KZ.CAT.CUTTING_FAMILY_INSERTS",
       "display_name": "اینسرت فرز CNC",
       "source_category_id": 168,
       "source_href": "/categories/اینسرت-فرز-cnc",
@@ -252,7 +332,7 @@
     },
     {
       "navigation_key": "KZ.CAT.CUTTING_INSERT_THREADING",
-      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "parent_navigation_key": "KZ.CAT.CUTTING_FAMILY_INSERTS",
       "display_name": "اینسرت رزوه‌زنی",
       "source_category_id": 172,
       "source_href": "/categories/اینسرت-رزوهزنی",
@@ -262,7 +342,7 @@
     },
     {
       "navigation_key": "KZ.CAT.CUTTING_INSERT_TURNING",
-      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "parent_navigation_key": "KZ.CAT.CUTTING_FAMILY_INSERTS",
       "display_name": "اینسرت تراش CNC",
       "source_category_id": 166,
       "source_href": "/categories/اینسرت-تراش-cnc",
@@ -292,7 +372,7 @@
     },
     {
       "navigation_key": "KZ.CAT.CUTTING_TAP_HAND",
-      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "parent_navigation_key": "KZ.CAT.CUTTING_FAMILY_TAPS",
       "display_name": "قلاویز دستی",
       "source_category_id": 50,
       "source_href": "/categories/قلاویز-دستی",
@@ -302,7 +382,7 @@
     },
     {
       "navigation_key": "KZ.CAT.CUTTING_TAP_LEFT_HAND",
-      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "parent_navigation_key": "KZ.CAT.CUTTING_FAMILY_TAPS",
       "display_name": "قلاویز چپ گرد",
       "source_category_id": 52,
       "source_href": "/categories/قلاویز-چپ-گرد",
@@ -312,7 +392,7 @@
     },
     {
       "navigation_key": "KZ.CAT.CUTTING_TAP_MACHINE_SPIRAL",
-      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "parent_navigation_key": "KZ.CAT.CUTTING_FAMILY_TAPS",
       "display_name": "قلاویز ماشینی مارپیچ",
       "source_category_id": 48,
       "source_href": "/categories/قلاویز-ماشینی-مارپیچ",
@@ -322,7 +402,7 @@
     },
     {
       "navigation_key": "KZ.CAT.CUTTING_TAP_MACHINE_STRAIGHT",
-      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "parent_navigation_key": "KZ.CAT.CUTTING_FAMILY_TAPS",
       "display_name": "قلاویز ماشینی صاف",
       "source_category_id": 49,
       "source_href": "/categories/قلاویز-ماشینی-صاف",
@@ -332,7 +412,7 @@
     },
     {
       "navigation_key": "KZ.CAT.CUTTING_TAP_PIPE",
-      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "parent_navigation_key": "KZ.CAT.CUTTING_FAMILY_TAPS",
       "display_name": "قلاویز لوله",
       "source_category_id": 53,
       "source_href": "/categories/قلاویز-لوله",
@@ -342,7 +422,7 @@
     },
     {
       "navigation_key": "KZ.CAT.CUTTING_THREAD_DIE",
-      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "parent_navigation_key": "KZ.CAT.CUTTING_FAMILY_TAPS",
       "display_name": "حدیده",
       "source_category_id": 54,
       "source_href": "/categories/حدیده",
@@ -352,7 +432,7 @@
     },
     {
       "navigation_key": "KZ.CAT.CUTTING_THREAD_MILL_CARBIDE",
-      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "parent_navigation_key": "KZ.CAT.CUTTING_FAMILY_ENDMILLS",
       "display_name": "انگشتی تردمیل کارباید",
       "source_category_id": 51,
       "source_href": "/categories/انگشتی-تردمیل-کارباید",
@@ -402,7 +482,7 @@
     },
     {
       "navigation_key": "KZ.CAT.CUTTING_U_DRILL_HOLDERS",
-      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "parent_navigation_key": "KZ.CAT.CUTTING_FAMILY_HOLDERS",
       "display_name": "هولدر U-Drill",
       "source_category_id": 28,
       "source_href": "/categories/هولدر-u-drill",
@@ -412,7 +492,7 @@
     },
     {
       "navigation_key": "KZ.CAT.CUTTING_U_DRILL_TOOL",
-      "parent_navigation_key": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "parent_navigation_key": "KZ.CAT.CUTTING_FAMILY_DRILLS",
       "display_name": "مته سی ان سی (U Drill)",
       "source_category_id": 45,
       "source_href": "/categories/مته-سی-ان-سی(u_drill)",
@@ -597,36 +677,6 @@
       "source_category_id": 75,
       "source_href": "/categories/گونیا",
       "kind": "EXISTING_CATEGORY_LINK",
-      "database_category_id_allocated": false,
-      "direct_product_assignment_allowed": false
-    },
-    {
-      "navigation_key": "KZ.CAT.METROLOGY_FAMILY_CNC",
-      "parent_navigation_key": "KZ.CAT.BUYER_METROLOGY",
-      "display_name": "اندازه‌گیری و تنظیم CNC",
-      "source_category_id": null,
-      "source_href": null,
-      "kind": "GROUP",
-      "database_category_id_allocated": false,
-      "direct_product_assignment_allowed": false
-    },
-    {
-      "navigation_key": "KZ.CAT.METROLOGY_FAMILY_LABORATORY",
-      "parent_navigation_key": "KZ.CAT.BUYER_METROLOGY",
-      "display_name": "تجهیزات آزمون و کنترل کیفیت",
-      "source_category_id": null,
-      "source_href": null,
-      "kind": "GROUP",
-      "database_category_id_allocated": false,
-      "direct_product_assignment_allowed": false
-    },
-    {
-      "navigation_key": "KZ.CAT.METROLOGY_FAMILY_PRECISION",
-      "parent_navigation_key": "KZ.CAT.BUYER_METROLOGY",
-      "display_name": "اندازه‌گیری دقیق",
-      "source_category_id": null,
-      "source_href": null,
-      "kind": "GROUP",
       "database_category_id_allocated": false,
       "direct_product_assignment_allowed": false
     },
@@ -1326,12 +1376,12 @@
     }
   ],
   "buyer_group_order": [
-    "KZ.CAT.BUYER_CUTTING_TOOLS",
-    "KZ.CAT.BUYER_FLUIDS",
-    "KZ.CAT.BUYER_MACHINES",
     "KZ.CAT.BUYER_METROLOGY",
-    "KZ.CAT.BUYER_THREAD_REPAIR",
+    "KZ.CAT.BUYER_CUTTING_TOOLS",
+    "KZ.CAT.BUYER_WORKHOLDING",
     "KZ.CAT.BUYER_TOOLHOLDING",
-    "KZ.CAT.BUYER_WORKHOLDING"
+    "KZ.CAT.BUYER_THREAD_REPAIR",
+    "KZ.CAT.BUYER_MACHINES",
+    "KZ.CAT.BUYER_FLUIDS"
   ]
 }

@@ -221,7 +221,16 @@ function toDetail(p: (typeof PRODUCTS)[number]): ProductDetail {
 export const mockApi = {
   async listCategoriesTree(): Promise<CategoryTreeNode[]> {
     await sleep(env.MOCK_LATENCY_MS);
-    return buildCategoryTree(CATEGORIES);
+    // The live /categories/tree API exposes subtree product_count on every
+    // category node. Keep the mock contract identical: otherwise UI components
+    // that prune zero-count roots hide the entire catalog icon rail.
+    const withCounts = (nodes: CategoryTreeNode[]): CategoryTreeNode[] =>
+      nodes.map((node) => ({
+        ...node,
+        product_count: flatById.get(node.id)?.product_count ?? 0,
+        subcategories: withCounts(node.subcategories ?? []),
+      }));
+    return withCounts(buildCategoryTree(CATEGORIES));
   },
 
   async listCategoriesFlat(): Promise<CategoryFlat[]> {
