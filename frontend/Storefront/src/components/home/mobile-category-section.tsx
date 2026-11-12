@@ -106,7 +106,7 @@ export function MobileCategorySection({
 
       {model.legacyAccess.length > 0 ? (
         <div className="mt-5 border-t border-border/50 pt-4">
-          <p className="mb-2 text-xs font-bold text-muted-foreground">سایر دسته‌های فعال</p>
+          <p className="mb-2 text-xs font-bold text-muted-foreground">دسته‌های قدیمی در انتظار بازطبقه‌بندی</p>
           <ul className="flex flex-wrap gap-2">
             {model.legacyAccess.map((link) => (
               <li key={link.navigationKey}>
