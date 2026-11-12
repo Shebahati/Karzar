@@ -140,6 +140,26 @@ test.describe("taxonomy phase 1 buyer navigation", () => {
     await expect(page).toHaveURL(new RegExp(`[?&]category=${categoryId}(?:&|$)`));
   });
 
+  test("hero buyer-section destination focuses the right cutting family without fake filters", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await gotoReady(
+      page,
+      "/catalog?buyer_group=KZ.CAT.BUYER_CUTTING_TOOLS&buyer_section=KZ.CAT.CUTTING_FAMILY_INSERTS",
+    );
+    await expect(page).not.toHaveURL(/[?&]category=/);
+    const panel = page.getByTestId("buyer-catalog-group-panel");
+    await expect(panel).toHaveAttribute(
+      "data-active-buyer-group",
+      "KZ.CAT.BUYER_CUTTING_TOOLS",
+    );
+    await expect(
+      panel.getByRole("heading", { name: "اینسرت و ابزارهای اینسرتی" }),
+    ).toBeVisible();
+    await expect(panel.getByRole("heading", { name: "فرز انگشتی" })).toHaveCount(0);
+    await panel.getByRole("button", { name: "نمایش همه زیردسته‌های این گروه" }).click();
+    await expect(panel.getByRole("heading", { name: "فرز انگشتی" })).toBeVisible();
+  });
+
   test("legacy deferred category remains linked from mega menu", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await gotoReady(page, "/");
