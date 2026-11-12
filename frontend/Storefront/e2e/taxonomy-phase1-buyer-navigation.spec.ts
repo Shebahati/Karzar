@@ -123,7 +123,7 @@ test.describe("taxonomy phase 1 buyer navigation", () => {
     // Legacy real L1 icons are independently selectable category filters.
     const originalRoot = carousel.getByRole("button").first();
     await originalRoot.click();
-    await expect(page).toHaveURL(/[?&]category=\\d+/);
+    await expect(page).toHaveURL(/[?&]category=\d+/);
     // A buyer group is a separate chooser state, not a fake category ID.
     await gotoReady(page, "/catalog?buyer_group=KZ.CAT.BUYER_METROLOGY");
     await expect(page).not.toHaveURL(/[?&]category=/);
