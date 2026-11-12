@@ -25,13 +25,17 @@ async function gotoReady(page: Page, path: string) {
 
 async function openMegaMenu(page: Page) {
   const trigger = page.locator("#karzar-mega-menu-trigger");
+  // DOMContentLoaded can precede React hydration. Hovering an unhydrated
+  // button silently loses the event; do not hide that race with retries.
+  await expect(trigger).toHaveAttribute("data-hydrated", "true", { timeout: 20_000 });
   await trigger.scrollIntoViewIfNeeded();
   // Move outside the header first so hover fires even after an Escape/reopen.
   // Clicking the trigger after hover can inadvertently toggle the menu closed.
   await page.mouse.move(1, 250);
   await trigger.hover();
-  await expect(page.locator("#karzar-mega-menu")).toBeVisible();
-  await expect(page.getByTestId("buyer-mega-menu-groups")).toBeVisible({ timeout: 15_000 });
+  await expect(trigger).toHaveAttribute("aria-expanded", "true", { timeout: 10_000 });
+  await expect(page.locator("#karzar-mega-menu")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId("buyer-mega-menu-groups")).toBeVisible({ timeout: 20_000 });
 }
 
 test.describe("taxonomy phase 1 buyer navigation", () => {
