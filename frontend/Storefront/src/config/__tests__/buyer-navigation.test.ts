@@ -25,6 +25,21 @@ describe("buyer-navigation", () => {
     expect(BUYER_GROUP_ORDER).toHaveLength(7);
     expect(Object.keys(EXPECTED_BUYER_GROUP_LABELS)).toHaveLength(7);
     expect(EXPECTED_BUYER_GROUP_LABELS["KZ.CAT.BUYER_METROLOGY"]).toBe("ابزار اندازه‌گیری");
+    expect(BUYER_GROUP_ORDER).toEqual([
+      "KZ.CAT.BUYER_METROLOGY",
+      "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "KZ.CAT.BUYER_WORKHOLDING",
+      "KZ.CAT.BUYER_TOOLHOLDING",
+      "KZ.CAT.BUYER_THREAD_REPAIR",
+      "KZ.CAT.BUYER_MACHINES",
+      "KZ.CAT.BUYER_FLUIDS",
+    ]);
+    expect(EXPECTED_BUYER_GROUP_LABELS["KZ.CAT.BUYER_WORKHOLDING"]).toBe(
+      "سه نظام گیره و فیکسچر",
+    );
+    expect(EXPECTED_BUYER_GROUP_LABELS["KZ.CAT.BUYER_THREAD_REPAIR"]).toBe(
+      "هلی‌کویل و تعمیر رزوه",
+    );
   });
 
   it("declares three metrology families", () => {
@@ -57,6 +72,23 @@ describe("buyer-navigation", () => {
     expect(metrology?.sections.map((s) => s.label).sort()).toEqual(
       Object.values(EXPECTED_METROLOGY_FAMILY_LABELS).sort(),
     );
+    expect(metrology?.sections.map((s) => s.label)).toEqual([
+      "اندازه‌گیری دقیق",
+      "تجهیزات آزمون و کنترل کیفیت",
+      "اندازه‌گیری و تنظیم CNC",
+    ]);
+    const cutting = model.groups.find(
+      (g) => g.navigationKey === "KZ.CAT.BUYER_CUTTING_TOOLS",
+    );
+    expect(cutting?.sections.map((section) => section.label)).toEqual([
+      "اینسرت و ابزارهای اینسرتی",
+      "فرز انگشتی",
+      "مته و سوراخ‌کاری",
+      "قلاویز و حدیده",
+      "هولدرهای براده‌برداری",
+    ]);
+    expect(cutting?.sections.reduce((count, section) => count + section.links.length, 0))
+      .toBeGreaterThanOrEqual(26);
   });
 
   it("keeps the group unfiltered until a real category link is selected", () => {
