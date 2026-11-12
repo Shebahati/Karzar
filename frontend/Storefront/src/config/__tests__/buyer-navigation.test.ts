@@ -75,7 +75,7 @@ describe("buyer-navigation", () => {
     expect(metrology?.sections.map((s) => s.label)).toEqual([
       "اندازه‌گیری دقیق",
       "تجهیزات آزمون و کنترل کیفیت",
-      "اندازه‌گیری و تنظیم CNC",
+      "اندازه‌گیری و تنظیم سی ان سی",
     ]);
     const cutting = model.groups.find(
       (g) => g.navigationKey === "KZ.CAT.BUYER_CUTTING_TOOLS",
