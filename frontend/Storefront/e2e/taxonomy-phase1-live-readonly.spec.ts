@@ -110,7 +110,7 @@ test.describe("taxonomy phase 1 browser — REAL API DATA, GET-only relay", () =
     await page.goto("/catalog", { waitUntil: "domcontentloaded" });
     const carousel = page.getByTestId("catalog-root-carousel");
     await expect(carousel).toBeVisible();
-    await expect(carousel.getByRole("button").count()).resolves.toBeGreaterThanOrEqual(7);
+    expect(await carousel.getByRole("button").count()).toBeGreaterThanOrEqual(7);
     // The original top-level category icons remain live API category filters.
     await carousel.getByRole("button").first().click();
     await expect(page).toHaveURL(/[?&]category=\d+/);
