@@ -9,6 +9,7 @@ import {
   isCategoryIconUrl,
   resolveCategoryIconUrl,
 } from "@/config/category-icons";
+import { buyerGroupHref } from "@/config/buyer-navigation";
 import {
   DISCOUNTS_CATALOG_HREF,
   DISCOUNTS_ORB_KEY,
@@ -132,12 +133,20 @@ function normalizeFa(s: string): string {
 export function findOrbMarketing(name: string, slug?: string | null): HeroOrbMarketing | undefined {
   const target = normalizeFa(name);
   const slugN = normalizeFa(slug ?? "");
+  // Exact matches must win: «اینسرت» must not be mistaken for
+  // «ابزار اینسرتی» just because its shorter name is a substring.
+  const exactName = HERO_ORB_MARKETING.find((m) =>
+    [m.key, ...(m.aliases ?? [])].some((n) => normalizeFa(n) === target),
+  );
+  if (exactName) return exactName;
+  const exactSlug = HERO_ORB_MARKETING.find(
+    (m) => slugN !== "" && normalizeFa(m.slugHint) === slugN,
+  );
+  if (exactSlug) return exactSlug;
   return HERO_ORB_MARKETING.find((m) => {
     const names = [m.key, ...(m.aliases ?? [])].map(normalizeFa);
-    return (
-      names.some((n) => n === target || target.includes(n) || n.includes(target)) ||
-      (slugN && slugN.includes(normalizeFa(m.slugHint)))
-    );
+    return names.some((n) => target.includes(n) || n.includes(target)) ||
+      (slugN !== "" && slugN.includes(normalizeFa(m.slugHint)));
   });
 }
 
@@ -209,9 +218,10 @@ export function orbsFromRoots(
       marketing?.icon ||
       "Category";
 
+    const displayName = FINAL_L1_CATEGORIES.find((c) => c.key === key)?.heroDockLabel ?? root.name;
     return {
       key,
-      name: root.name,
+      name: displayName,
       icon: resolvedIcon,
       productCount: root.product_count ?? 0,
       heroImage: override?.heroImage || marketing?.heroImage || DEFAULT_HERO_IMAGE,
@@ -325,6 +335,16 @@ export function orbHref(
   if (orb.special || isDiscountsOrbKey(orb.key) || orb.slugHint === "takhfif") {
     return DISCOUNTS_CATALOG_HREF;
   }
+  // Keep the five legacy dock labels/icons. Resolve their navigation to the
+  // seven buyer groups without pretending a virtual group is a DB category.
+  if (orb.key === "metrology") return buyerGroupHref("KZ.CAT.BUYER_METROLOGY");
+  if (orb.key === "inserts") {
+    return `${buyerGroupHref("KZ.CAT.BUYER_CUTTING_TOOLS")}&buyer_section=KZ.CAT.CUTTING_FAMILY_INSERTS`;
+  }
+  if (orb.key === "endmills") {
+    return `${buyerGroupHref("KZ.CAT.BUYER_CUTTING_TOOLS")}&buyer_section=KZ.CAT.CUTTING_FAMILY_ENDMILLS`;
+  }
+  if (orb.key === "industrial-machines") return buyerGroupHref("KZ.CAT.BUYER_MACHINES");
   if (node?.slug) return `/categories/${node.slug}`;
   if (orb.slugHint) return `/categories/${orb.slugHint}`;
   if (node?.id) return `/catalog?category=${node.id}`;
