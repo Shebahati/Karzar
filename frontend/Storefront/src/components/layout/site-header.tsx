@@ -127,6 +127,7 @@ export function SiteHeader() {
                 <button
                   type="button"
                   id="karzar-mega-menu-trigger"
+                  data-hydrated={mounted ? "true" : "false"}
                   aria-expanded={megaOpen}
                   aria-controls="karzar-mega-menu"
                   aria-haspopup="true"
