@@ -108,10 +108,16 @@ test.describe("taxonomy phase 1 browser — REAL API DATA, GET-only relay", () =
 
   test("catalog does not send a fake category ID for buyer-group state", async ({ page }) => {
     await page.goto("/catalog", { waitUntil: "domcontentloaded" });
-    const carousel = page.getByTestId("buyer-catalog-carousel");
+    const carousel = page.getByTestId("catalog-root-carousel");
     await expect(carousel).toBeVisible();
-    await carousel.getByText("ابزار اندازه‌گیری", { exact: true }).click();
-    await expect(page).toHaveURL(/[?&]buyer_group=KZ\.CAT\.BUYER_METROLOGY/);
+    await expect(carousel.getByRole("button").count()).resolves.toBeGreaterThanOrEqual(7);
+    // The original top-level category icons remain live API category filters.
+    await carousel.getByRole("button").first().click();
+    await expect(page).toHaveURL(/[?&]category=\d+/);
+    // Buyer groups are separate chooser links, not a fake category_id.
+    await page.goto("/catalog?buyer_group=KZ.CAT.BUYER_METROLOGY", {
+      waitUntil: "domcontentloaded",
+    });
     await expect(page).not.toHaveURL(/[?&]category=/);
     const panel = page.getByTestId("buyer-catalog-group-panel");
     await expect(panel).toBeVisible();
