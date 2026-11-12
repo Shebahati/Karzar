@@ -37,9 +37,15 @@ function ownerBuyerGroup(navigationKey: string): string {
 
 async function openDesktopMenu(page: Page) {
   const trigger = page.locator("#karzar-mega-menu-trigger");
+  // Wait until SiteHeader's mount effect completed; DOMContentLoaded alone
+  // does not guarantee that React's onMouseEnter handler is connected.
+  await expect(trigger).toHaveAttribute("data-hydrated", "true", { timeout: 20_000 });
+  await trigger.scrollIntoViewIfNeeded();
   await page.mouse.move(1, 250);
   await trigger.hover();
-  await expect(page.getByTestId("buyer-mega-menu-groups")).toBeVisible();
+  await expect(trigger).toHaveAttribute("aria-expanded", "true", { timeout: 10_000 });
+  await expect(page.locator("#karzar-mega-menu")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId("buyer-mega-menu-groups")).toBeVisible({ timeout: 20_000 });
 }
 
 test.describe("taxonomy phase 1 browser — REAL API DATA, GET-only relay", () => {
