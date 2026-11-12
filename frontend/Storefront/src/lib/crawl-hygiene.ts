@@ -87,6 +87,7 @@ const FACET_KEYS = new Set([
   "category_slug",
   // Buyer-group chooser state is a non-canonical catalog presentation URL.
   "buyer_group",
+  "buyer_section",
 ]);
 
 /** On `/categories/{slug}` hubs, CatalogView may mirror the locked id as ?category= — not a trap. */
