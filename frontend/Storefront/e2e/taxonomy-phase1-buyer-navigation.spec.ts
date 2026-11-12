@@ -1,19 +1,19 @@
 import { expect, test, type Page } from "@playwright/test";
 
 const BUYER_GROUP_KEYS = [
-  "KZ.CAT.BUYER_CUTTING_TOOLS",
-  "KZ.CAT.BUYER_FLUIDS",
-  "KZ.CAT.BUYER_MACHINES",
   "KZ.CAT.BUYER_METROLOGY",
-  "KZ.CAT.BUYER_THREAD_REPAIR",
-  "KZ.CAT.BUYER_TOOLHOLDING",
+  "KZ.CAT.BUYER_CUTTING_TOOLS",
   "KZ.CAT.BUYER_WORKHOLDING",
+  "KZ.CAT.BUYER_TOOLHOLDING",
+  "KZ.CAT.BUYER_THREAD_REPAIR",
+  "KZ.CAT.BUYER_MACHINES",
+  "KZ.CAT.BUYER_FLUIDS",
 ];
 
 const METROLOGY_FAMILIES = [
   "اندازه‌گیری دقیق",
-  "اندازه‌گیری و تنظیم CNC",
   "تجهیزات آزمون و کنترل کیفیت",
+  "اندازه‌گیری و تنظیم CNC",
 ];
 
 test.describe.configure({ timeout: 90_000 });
@@ -45,6 +45,15 @@ test.describe("taxonomy phase 1 buyer navigation", () => {
     for (const key of BUYER_GROUP_KEYS) {
       await expect(page.getByTestId(`buyer-group-${key}`)).toBeAttached();
     }
+    const actualOrder = await page
+      .getByTestId("buyer-mega-menu-groups")
+      .getByRole("button")
+      .evaluateAll((buttons) =>
+        buttons.map((button) =>
+          button.getAttribute("data-testid")?.replace("buyer-group-", ""),
+        ),
+      );
+    expect(actualOrder).toEqual(BUYER_GROUP_KEYS);
   });
 
   test("mega menu search resets on reopen without effect state warnings", async ({ page }) => {
@@ -78,11 +87,13 @@ test.describe("taxonomy phase 1 buyer navigation", () => {
     );
     for (const key of [
       "KZ.CAT.METROLOGY_FAMILY_PRECISION",
-      "KZ.CAT.METROLOGY_FAMILY_CNC",
       "KZ.CAT.METROLOGY_FAMILY_LABORATORY",
+      "KZ.CAT.METROLOGY_FAMILY_CNC",
     ]) {
       await expect(page.getByTestId(`buyer-section-${key}`)).toBeVisible();
     }
+    const sectionNames = await panel.locator('[data-testid^="buyer-section-"]').allTextContents();
+    expect(sectionNames).toEqual(METROLOGY_FAMILIES);
     const firstLink = panel.locator('a[href^="/categories/"]').first();
     await expect(firstLink).toBeVisible();
     expect(await firstLink.getAttribute("href")).toMatch(/^\/categories\//);
@@ -107,10 +118,14 @@ test.describe("taxonomy phase 1 buyer navigation", () => {
   test("catalog group selection waits for a real category before filtering", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await gotoReady(page, "/catalog");
-    const carousel = page.getByTestId("buyer-catalog-carousel");
+    const carousel = page.getByTestId("catalog-root-carousel");
     await expect(carousel).toBeVisible();
-    await carousel.getByText("ابزار اندازه‌گیری", { exact: true }).click();
-    await expect(page).toHaveURL(/buyer_group=KZ.CAT.BUYER_METROLOGY/);
+    // Legacy real L1 icons are independently selectable category filters.
+    const originalRoot = carousel.getByRole("button").first();
+    await originalRoot.click();
+    await expect(page).toHaveURL(/[?&]category=\\d+/);
+    // A buyer group is a separate chooser state, not a fake category ID.
+    await gotoReady(page, "/catalog?buyer_group=KZ.CAT.BUYER_METROLOGY");
     await expect(page).not.toHaveURL(/[?&]category=/);
     const panel = page.getByTestId("buyer-catalog-group-panel");
     await expect(panel).toHaveAttribute(
