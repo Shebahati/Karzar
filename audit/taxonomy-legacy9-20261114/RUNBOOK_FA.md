@@ -83,3 +83,25 @@ python3 scripts/catalog_target/legacy9_migration.py prepare-validate \
 - بررسی URLهای قدیمی و Product SEO؛ عدم ساخت لینک به دسته غایب.
 - ممیزی محلی Storefront/Vitest/TypeScript/Build (GH Actions در دسترس نیست).
 - بازبینی دستی مالک. **بدون مجوز تازه، نه Merge و نه Deploy و نه Production APPLY انجام نمی‌شود.**
+
+## آزمون مستقل PostgreSQL 16 بدون دسترسی Production (افزوده‌شده ۱۴ نوامبر)
+
+اسکریپت `scripts/catalog_target/legacy9_pg_isolated.py` برای آزمایش SQL تولیدی روی **یک PostgreSQL کاملاً موقت و ایزوله** طراحی شده است، نه برای اجرا روی VPS زنده.
+
+پیش‌شرط‌ها: Docker محلی و تصویر `postgres:16-bookworm` موجود باشد. اسکریپت اگر `DOCKER_HOST` یا `DOCKER_CONTEXT` تنظیم باشد، اتصال Docker ریموت باشد، یا نام سرور VPS با محیط اجرا مطابقت داشته باشد، **مسدود می‌شود**. کانتینر با `--network none` و `--tmpfs` ساخته و در پایان حذف می‌شود؛ هیچ Volume یا Port عمومی تخصیص داده نمی‌شود.
+
+```bash
+cd /path/to/PR598-worktree
+DATA="$HOME/Downloads/KARZAR_LEGACY_9_AUDIT_20261112_134324"
+docker image inspect postgres:16-bookworm >/dev/null || docker pull postgres:16-bookworm
+python3 scripts/catalog_target/legacy9_pg_isolated.py \
+  --products "$DATA/02_LEGACY_9_PRODUCTS.csv" \
+  --categories "$DATA/01_ALL_CATEGORIES.csv" \
+  --report "$HOME/Downloads/PR598_POSTGRES_ISOLATED_TEST.json"
+```
+
+آزمون‌ها در کانتینر موقت شامل `validate-only` با ROLLBACK، آزمون منفی Drift نام، اجرای `APPLY` آزمایشی ۳۷۷ انتقال و ساخت ۶ دسته فقط داخل Sandbox، اجرای Rollback و رد اجرای Rollback تکراری است. برای Sandbox **مجوز ساختگی صرفاً در حافظه / فایل موقت** استفاده می‌شود و این هیچ مجوز واقعی Production ایجاد نمی‌کند.
+
+**وضعیت فعلی:** این اسکریپت روی GitHub ثبت شده ولی در محیط دستیار Docker و PostgreSQL محلی وجود ندارد؛ بنابراین اجرای مثبت، نتیجه PASS یا نتیجه Rollback واقعی هنوز قابل ادعا نیست. بعد از اجرای آن روی ایستگاه کاری، گزارش JSON و خروجی کامل باید در شواهد PR ثبت شود.
+
+**معیار حفاظت:** هیچ `--network host`، اتصال VPS، Port، Volume پایدار، تغییر `karzar_staging` واقعی، Merge یا Deploy توسط این آزمون مجاز نیست.
