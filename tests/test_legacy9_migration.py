@@ -10,6 +10,8 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'scripts/catalog_target'))
 import legacy9_migration as m
 import legacy9_rollback as rollback
+import legacy9_pg_isolated as pg_sandbox
+from unittest import mock
 
 ROOT=Path(__file__).resolve().parents[1]
 DATA=ROOT/'audit/taxonomy-legacy9-20261114'
@@ -240,6 +242,23 @@ class TestLegacy9(unittest.TestCase):
             path=Path(tmp)/'categories.csv';write_csv(path,rows)
             with self.assertRaisesRegex(m.GateError,'baseline_category_structure_drift'):
                 m.audit(PRODUCTS,path,PLAN,EVIDENCE,PROPOSALS)
+
+    def test_isolated_postgres_rejects_remote_docker(self):
+        with mock.patch.dict('os.environ', {'DOCKER_HOST': 'ssh://karzar-vps'}, clear=False):
+            with self.assertRaisesRegex(m.GateError, 'remote_or_overridden_docker_context_forbidden'):
+                pg_sandbox.assert_local_docker()
+
+    def test_verified_chumpower_128_wrenches_remain_blocked(self):
+        rows = m.rows_by(self.audit.evidence, 'product_id')
+        skus = {'12801', '12802', '12804', '12806', '12808'}
+        matches = [r for r in rows.values() if r['sku'] in skus and 'Chumpower' in r['brand']]
+        self.assertEqual(len(matches), 5)
+        for row in matches:
+            self.assertEqual(row['decision'], 'HOLD')
+            self.assertEqual(row['evidence_grade'], 'OEM_PART_NUMBER_REFERENCE')
+            self.assertIn('chumpower.com/UserFiles/down/', row['external_evidence_url'])
+            self.assertEqual(row['apply_status'], 'NO_APPLY')
+
 
 if __name__=='__main__':
     unittest.main()
