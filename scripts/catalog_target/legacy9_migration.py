@@ -35,6 +35,7 @@ CODE_RE = re.compile(r'^[A-Z][A-Z0-9_]{2,63}$')
 SHA_RE = re.compile(r'^[a-f0-9]{64}$')
 # The owner controls this exact production-database identity in the local runner.
 EXPECTED_DB = 'karzar_staging'
+EXPECTED_CATEGORY_STRUCTURE_SHA256 = 'ab792b221bb3dbdf112f5ef47c534fbcafacc5ca1da173e9104ce07ec2a00023'
 
 class GateError(Exception):
     """A hard stop; never downgrade this to a warning for owner-approved SQL."""
@@ -62,6 +63,12 @@ def rows_by(rows: list[dict[str,str]], column: str) -> dict[str,dict[str,str]]:
     if any(not k for k in keys):
         raise GateError(f'empty:{column}')
     return dict(zip(keys, rows))
+
+
+def category_structure_fingerprint(categories: list[dict[str,str]]) -> str:
+    fields=('category_id','parent_id','category_name','slug')
+    obj=[[row[k] for k in fields] for row in sorted(categories,key=lambda r:int(r['category_id']))]
+    return hashlib.sha256(json.dumps(obj,ensure_ascii=False,separators=(',',':')).encode('utf8')).hexdigest()
 
 
 def sqlstr(s: object) -> str:
@@ -117,6 +124,8 @@ def audit(snapshot_products: Path, snapshot_categories: Path, planpath: Path,
           evidencepath: Path, proposalpath: Path, *, require_baseline: bool=True) -> Audit:
     plan, evidence, proposals = csvrows(planpath),csvrows(evidencepath),csvrows(proposalpath)
     products,categories = csvrows(snapshot_products),csvrows(snapshot_categories)
+    if require_baseline and category_structure_fingerprint(categories) != EXPECTED_CATEGORY_STRUCTURE_SHA256:
+        raise GateError('baseline_category_structure_drift')
     p=rows_by(plan,'product_id'); e=rows_by(evidence,'product_id')
     live=rows_by(products,'product_id'); cat=rows_by(categories,'category_id')
     if require_baseline and len(p)!=1385:

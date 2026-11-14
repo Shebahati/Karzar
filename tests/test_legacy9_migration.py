@@ -208,6 +208,15 @@ class TestLegacy9(unittest.TestCase):
         self.assertNotIn('DROP TABLE categories',sql)
         self.assertTrue(sql.endswith('COMMIT;\n'))
 
+    def test_category_rename_is_detected_even_when_old_ids_still_exist(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rows=m.csvrows(CATEGORIES)
+            rows[0]['category_name']='گروه جعلی'
+            file=Path(tmp)/'changed_categories.csv'
+            write_csv(file,rows)
+            with self.assertRaisesRegex(m.GateError,'baseline_category_structure_drift'):
+                m.audit(PRODUCTS,file,PLAN,EVIDENCE,PROPOSALS)
+
     def test_mutated_parent_blocked(self):
         with tempfile.TemporaryDirectory() as tmp:
             rows=m.csvrows(CATEGORIES)
@@ -215,7 +224,7 @@ class TestLegacy9(unittest.TestCase):
                 if row['category_id']=='5':
                     row['parent_id']='157' # depth over limit for annular
             path=Path(tmp)/'categories.csv';write_csv(path,rows)
-            with self.assertRaisesRegex(m.GateError,'proposal_depth_gt_3'):
+            with self.assertRaisesRegex(m.GateError,'baseline_category_structure_drift'):
                 m.audit(PRODUCTS,path,PLAN,EVIDENCE,PROPOSALS)
 
 if __name__=='__main__':
