@@ -1,43 +1,47 @@
-import { STORE_NESHAN_EMBED_URL } from "@/lib/store-location";
+import { Location } from "react-iconly";
+import { STORE_MAPS_URL } from "@/lib/store-location";
 import { cn } from "@/lib/utils";
 
 type NeshanMapEmbedProps = {
   className?: string;
-  /** iframe title for a11y */
+  /** Accessible description for the Neshan location link. */
   title?: string;
 };
 
 /**
- * Soft Neshan place iframe — readable height, never hidden by contact layout.
- * Gently shorter on short monitors; still clearly a map, not a stub.
+ * Link-first location panel. The owner provided a Neshan short share URL, not
+ * verified geographic coordinates or an embeddable place ID. Do not render the
+ * previous (potentially wrong) place iframe as if it were the owner's pin.
  */
 export function NeshanMapEmbed({
   className,
-  title = "نقشه فروشگاه کارزار روی نشان",
+  title = "موقعیت دقیق فروشگاه کارزار در نشان",
 }: NeshanMapEmbedProps) {
   return (
-    <div
+    <a
+      href={STORE_MAPS_URL}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={title}
       className={cn(
-        "relative overflow-hidden rounded-xl bg-muted ring-1 ring-inset ring-border/60",
+        "group flex min-h-[11.5rem] flex-col items-center justify-center gap-2.5 bg-muted px-5 py-6 text-center transition-colors hover:bg-primary/[0.04] sm:min-h-[13rem]",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary",
+        "[@media(max-height:720px)]:min-h-[9.5rem]",
         className,
       )}
     >
-      <div
-        className={cn(
-          "relative w-full",
-          "h-[11.5rem] sm:h-[13rem]",
-          "[@media(max-height:720px)]:h-[9.5rem]",
-        )}
-      >
-        <iframe
-          title={title}
-          src={STORE_NESHAN_EMBED_URL}
-          className="absolute inset-0 h-full w-full border-0"
-          loading="lazy"
-          allowFullScreen
-          referrerPolicy="no-referrer-when-downgrade"
-        />
-      </div>
-    </div>
+      <span className="grid h-12 w-12 place-items-center rounded-full bg-primary/10 text-primary">
+        <Location set="bold" size="large" primaryColor="#D02327" />
+      </span>
+      <span className="text-sm font-bold text-foreground">
+        موقعیت فروشگاه در نقشهٔ نشان
+      </span>
+      <span className="max-w-sm text-xs leading-6 text-muted-foreground">
+        برای مشاهدهٔ موقعیت دقیق و انتخاب مسیر، نقشه را در نشان باز کنید.
+      </span>
+      <span className="mt-1 text-xs font-bold text-primary group-hover:underline">
+        مشاهدهٔ موقعیت در نشان
+      </span>
+    </a>
   );
 }
