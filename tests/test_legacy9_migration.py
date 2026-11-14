@@ -184,6 +184,20 @@ class TestLegacy9(unittest.TestCase):
         with self.assertRaisesRegex(m.GateError,'slug_requires_ascii|category_slug_collision'):
             self.validate_release(release)
 
+    def test_377_candidate_full_dry_run_sql_generation(self):
+        ids=[r['product_id'] for r in self.audit.plan if r['decision'] in m.MOVE_STATUSES]
+        codes=sorted({r['new_category_code'] for r in self.audit.plan
+                      if r['decision']=='MOVE_NEW_REVIEW'})
+        self.assertEqual(len(ids),377)
+        self.assertEqual(len(codes),6)
+        moves,cats,approval=self.validate_release(self.fake_release(ids,codes,authorize=False))
+        sql=m.render_sql(self.audit,moves,cats,approval,commit=False)
+        self.assertIn('kz9_affected',sql)
+        self.assertIn('LEGACY9 update mismatch % expected 377',sql)
+        self.assertIn('categories=6',sql)
+        self.assertTrue(sql.endswith('ROLLBACK;\n'))
+        self.assertNotIn('COMMIT;',sql)
+
     def test_rollback_no_approval_blocks(self):
         moves,cats,release=self.validate_release(self.fake_release())
         with self.assertRaisesRegex(m.GateError,'production_rollback_not_explicitly_authorized'):
