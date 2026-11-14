@@ -206,4 +206,38 @@ describe("buyer-navigation", () => {
       expect(link.href).toMatch(/^\/categories\//);
     }
   });
+
+  it("only exposes PR598 new categories when the live tree contains a real, nonempty matching leaf", () => {
+    const annular = {
+      id: 991234, name: "گردبر مگنت (Annular Cutter)", slug: "annular-magnetic-cutters",
+      parent_id: 5, product_count: 187, subcategories: [] as never[],
+    };
+    const before = buildBuyerNavigation(mockTree);
+    const beforeCutting = before.groups.find((g) => g.navigationKey === "KZ.CAT.BUYER_CUTTING_TOOLS");
+    expect(beforeCutting?.categoryIds).not.toContain(annular.id);
+
+    const after = buildBuyerNavigation([...mockTree, annular]);
+    const cutting = after.groups.find((g) => g.navigationKey === "KZ.CAT.BUYER_CUTTING_TOOLS");
+    const hits = cutting?.sections.flatMap((section) => section.links)
+      .filter((link) => link.categoryId === annular.id) ?? [];
+    expect(hits).toHaveLength(1);
+    expect(hits[0].href).toBe("/categories/annular-magnetic-cutters");
+    expect(hits[0].productCount).toBe(187);
+    expect(cutting?.categoryIds).toContain(annular.id);
+  });
+
+  it("refuses empty, fake-parent or wrong-name PR598 categories", () => {
+    const invalid = [
+      { id: 991235, name: "گردبر مگنت (Annular Cutter)", slug: "empty-annular",
+        parent_id: 5, product_count: 0, subcategories: [] as never[] },
+      { id: 991236, name: "گردبر مگنت (Annular Cutter)", slug: "wrong-parent",
+        parent_id: 9, product_count: 50, subcategories: [] as never[] },
+      { id: 991237, name: "سه‌نظام عمومی", slug: "fake-drill-chuck",
+        parent_id: 1, product_count: 50, subcategories: [] as never[] },
+    ];
+    const m = buildBuyerNavigation([...mockTree, ...invalid]);
+    const allIds = m.groups.flatMap((g) => g.categoryIds);
+    for (const category of invalid) expect(allIds).not.toContain(category.id);
+  });
+
 });
