@@ -26,11 +26,24 @@ export const STORE_ADDRESS_MAP_CAPTION_FA =
 export const STORE_ADDRESS_LOCALITY = "تهران";
 export const STORE_ADDRESS_COUNTRY = "IR";
 
-/** Owner-confirmed Neshan share link (2026-11-14). Do not infer a place ID or coordinates from the short URL. */
+/** Neshan place ID supplied by the owner via the official iframe embed. */
+export const STORE_NESHAN_PLACE_ID = "711a38050ef9c20948d8dc88589869e0";
+
+/** Exact confirmed marker coordinates from the Neshan iframe URL. */
+export const STORE_GEO = {
+  latitude: 35.687073995675725,
+  longitude: 51.404335992844516,
+} as const;
+
+/** Original owner-confirmed shared pin; used by address links and structured data. */
 export const STORE_MAPS_URL = "https://nshn.ir/71_bvEA-_xO63F";
 
-/** Open the exact owner-shared pin; visitors can request directions inside Neshan. */
-export const STORE_NESHAN_DIRECTIONS_URL = STORE_MAPS_URL;
+/** Open Neshan routing with the store coordinates as the destination. */
+export const STORE_NESHAN_DIRECTIONS_URL =
+  `https://neshan.org/maps#/dir/currentLocation/${STORE_GEO.latitude},${STORE_GEO.longitude}`;
+
+/** Embedded map exactly as shared by the store owner. */
+export const STORE_NESHAN_EMBED_URL = `https://neshan.org/maps/iframe/places/711a38050ef9c20948d8dc88589869e0#c35.687-51.410-15z-0p/35.687073995675725/51.404335992844516`;
 
 export const STORE_EMAIL = "info@karzartools.com";
 
