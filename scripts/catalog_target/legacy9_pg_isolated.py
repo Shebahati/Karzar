@@ -224,7 +224,6 @@ CREATE TABLE product_change_logs (
             negative = execute_file(container, validate, "/tmp/validate.sql", check=False)
             if negative.returncode == 0 or "LEGACY9 product identity mismatch" not in negative.stderr:
                 raise AssertionError("stale_title_did_not_fail_closed")
-            execute_psql(container, f"UPDATE products SET name={json.dumps(a.products_by_id[str(pid)]['product_name'], ensure_ascii=False)!r} WHERE id=-1") if False else None
             # Safe restoration through SQL string literal from the frozen source, never guessed trimming.
             from legacy9_migration import sqlstr
             execute_psql(container, f"UPDATE products SET name={sqlstr(a.products_by_id[str(pid)]['product_name'])} WHERE id={pid}")
