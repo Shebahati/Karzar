@@ -260,5 +260,35 @@ class TestLegacy9(unittest.TestCase):
             self.assertEqual(row['apply_status'], 'NO_APPLY')
 
 
+    def test_sql_renderer_rejects_direct_unauthorized_production_commit(self):
+        moves,cats,release=self.validate_release(self.fake_release(authorize=False))
+        with self.assertRaisesRegex(m.GateError,'production_apply_not_explicitly_authorized_at_sql_renderer'):
+            m.render_sql(self.audit,moves,cats,release,commit=True)
+
+    def test_sandbox_sql_cannot_target_production_database(self):
+        moves,cats,release=self.validate_release(self.fake_release(authorize=False))
+        release['approval_reference']='KARZAR-LEGACY9-ISOLATED-TEST-NOT-PRODUCTION'
+        sql=m.render_sql(self.audit,moves,cats,release,commit=True,
+                         sandbox_test_database='karzar_legacy9_sandbox')
+        self.assertIn("current_database() <> 'karzar_legacy9_sandbox'",sql)
+        self.assertNotIn("current_database() <> 'karzar_staging'",sql)
+        with self.assertRaisesRegex(m.GateError,'sandbox_database_identity_not_allowed'):
+            m.render_sql(self.audit,moves,cats,release,commit=True,
+                         sandbox_test_database='karzar_staging')
+
+    def test_sandbox_rollback_cannot_target_production_database(self):
+        moves,cats,release=self.validate_release(self.fake_release(authorize=False))
+        release['approval_reference']='KARZAR-LEGACY9-ISOLATED-TEST-NOT-PRODUCTION'
+        release['authorize_production_rollback']=True
+        release['rollback_approval_reference']='KARZAR-LEGACY9-ROLLBACK-ISOLATED-TEST'
+        sql=rollback.render_rollback_sql(self.audit,moves,cats,release,
+                                          sandbox_test_database='karzar_legacy9_sandbox')
+        self.assertIn("current_database()<>'karzar_legacy9_sandbox'",sql)
+        self.assertNotIn("current_database()<>'karzar_staging'",sql)
+        with self.assertRaisesRegex(m.GateError,'rollback_sandbox_database_identity_not_allowed'):
+            rollback.render_rollback_sql(self.audit,moves,cats,release,
+                                         sandbox_test_database='karzar_staging')
+
+
 if __name__=='__main__':
     unittest.main()
