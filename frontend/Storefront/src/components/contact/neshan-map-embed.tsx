@@ -3,13 +3,13 @@ import { cn } from "@/lib/utils";
 
 type NeshanMapEmbedProps = {
   className?: string;
-  /** iframe title for a11y */
+  /** Accessible description for the embedded map. */
   title?: string;
 };
 
 /**
- * Soft Neshan place iframe — readable height, never hidden by contact layout.
- * Gently shorter on short monitors; still clearly a map, not a stub.
+ * Owner-supplied Neshan place iframe. The iframe source is intentionally
+ * centralized in store-location.ts to avoid stale or mismatched pins.
  */
 export function NeshanMapEmbed({
   className,

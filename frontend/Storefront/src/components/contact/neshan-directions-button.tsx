@@ -10,7 +10,7 @@ type NeshanDirectionsButtonProps = {
 };
 
 /**
- * CTA — opens Neshan routing to the KarZar store (new tab).
+ * CTA — routes from the visitor's current location to the confirmed store coordinates.
  */
 export function NeshanDirectionsButton({
   className,
