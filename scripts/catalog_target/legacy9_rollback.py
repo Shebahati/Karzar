@@ -15,7 +15,7 @@ from legacy9_migration import (Audit, GateError, EXPECTED_DB, audit, load_owner_
                                manifest_digest, sqlstr)
 
 
-def render_rollback_sql(a: Audit, moves: list[dict], cats: list[dict], release: dict) -> str:
+def render_rollback_sql(a: Audit, moves: list[dict], cats: list[dict], release: dict, *, sandbox_test_database: str | None = None) -> str:
     if release.get('authorize_production_rollback') is not True:
         raise GateError('production_rollback_not_explicitly_authorized')
     if release.get('authorize_production_apply') is True:
@@ -23,6 +23,16 @@ def render_rollback_sql(a: Audit, moves: list[dict], cats: list[dict], release: 
     ref=release.get('rollback_approval_reference')
     if not isinstance(ref,str) or not ref.startswith('KARZAR-LEGACY9-ROLLBACK-') or len(ref)<32:
         raise GateError('separate_rollback_approval_reference_missing')
+    if sandbox_test_database is None:
+        target_database = EXPECTED_DB
+    else:
+        if sandbox_test_database != 'karzar_legacy9_sandbox':
+            raise GateError('rollback_sandbox_database_identity_not_allowed')
+        if release.get('approval_reference') != 'KARZAR-LEGACY9-ISOLATED-TEST-NOT-PRODUCTION':
+            raise GateError('rollback_sandbox_reference_not_allowed')
+        if release.get('authorize_production_apply') is True:
+            raise GateError('rollback_sandbox_production_apply_forbidden')
+        target_database = sandbox_test_database
     mh=manifest_digest(moves,cats,release)
     reason='legacy9 PR598 owner-approved category move manifest_sha256='+mh
     rollback_reason='legacy9 PR598 owner-approved rollback manifest_sha256='+mh
@@ -53,7 +63,7 @@ INSERT INTO kz9_rb_target VALUES
 DO $kz9$
 DECLARE n integer; logs integer;
 BEGIN
- IF current_database()<>{sqlstr(EXPECTED_DB)} THEN
+ IF current_database()<>{sqlstr(target_database)} THEN
    RAISE EXCEPTION 'LEGACY9_ROLLBACK wrong database';
  END IF;
  IF (SELECT count(*) FROM kz9_rb_target)<>{len(moves)} THEN
