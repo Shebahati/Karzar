@@ -26,11 +26,11 @@ import tempfile
 import time
 from uuid import uuid4
 
-from legacy9_migration import audit, load_owner_release, render_sql, GateError
+from legacy9_migration import audit, load_owner_release, render_sql, GateError, EXPECTED_DB
 from legacy9_rollback import render_rollback_sql
 
 POSTGRES_IMAGE = "postgres:16-bookworm"
-DB = "karzar_staging"
+DB = "karzar_legacy9_sandbox"
 DB_USER = "legacy9_sandbox"
 
 
@@ -81,7 +81,7 @@ def create_release(a) -> dict:
         for p in a.proposals if p["code"] in used_codes
     ]
     return {
-        "issue": 354, "pr": 598, "database": DB,
+        "issue": 354, "pr": 598, "database": EXPECTED_DB,
         "plan_sha256": a.plan_sha256,
         "products_sha256": a.products_sha256,
         "categories_sha256": a.categories_sha256,
@@ -147,11 +147,11 @@ def run(products: Path, categories: Path, report: Path, image: str) -> dict:
         validate = td / "validate_only.sql"
         apply = td / "isolated_apply.sql"
         rollback = td / "isolated_rollback.sql"
-        validate.write_text(render_sql(a, moves, new_cats, approved, commit=False), encoding="utf8")
-        apply.write_text(render_sql(a, moves, new_cats, approved, commit=True), encoding="utf8")
+        validate.write_text(render_sql(a, moves, new_cats, approved, commit=False, sandbox_test_database=DB), encoding="utf8")
+        apply.write_text(render_sql(a, moves, new_cats, approved, commit=True, sandbox_test_database=DB), encoding="utf8")
         rb_approval = {**approved, "authorize_production_rollback": True,
                        "rollback_approval_reference": "KARZAR-LEGACY9-ROLLBACK-ISOLATED-TEST"}
-        rollback.write_text(render_rollback_sql(a, moves, new_cats, rb_approval), encoding="utf8")
+        rollback.write_text(render_rollback_sql(a, moves, new_cats, rb_approval, sandbox_test_database=DB), encoding="utf8")
 
         category_rows = a.categories
         product_rows = a.products
