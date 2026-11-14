@@ -84,6 +84,55 @@ const DEFERRED_GROUP_SUPPLEMENT: Record<string, number[]> = {
   "KZ.CAT.BUYER_THREAD_REPAIR": [55],
 };
 
+/** PR #598: resolve newly approved leaf categories ONLY from the real live API tree.
+ * A proposed code is not a DB category ID; never invent category links pre-migration.
+ * Exact name AND parent ID are required; zero-product/missing categories remain hidden.
+ */
+const PR598_LIVE_NEW_LEAVES: ReadonlyArray<{
+  buyerGroupKey: string;
+  parentCategoryId: number;
+  categoryName: string;
+}> = [
+  { buyerGroupKey: "KZ.CAT.BUYER_CUTTING_TOOLS", parentCategoryId: 5, categoryName: "گردبر مگنت (Annular Cutter)" },
+  { buyerGroupKey: "KZ.CAT.BUYER_CUTTING_TOOLS", parentCategoryId: 5, categoryName: "مته خزینه‌زن" },
+  { buyerGroupKey: "KZ.CAT.BUYER_CUTTING_TOOLS", parentCategoryId: 5, categoryName: "پیش‌مته و مته نقطه‌زن" },
+  { buyerGroupKey: "KZ.CAT.BUYER_TOOLHOLDING", parentCategoryId: 1, categoryName: "سه‌نظام مته و دریل" },
+  { buyerGroupKey: "KZ.CAT.BUYER_TOOLHOLDING", parentCategoryId: 1, categoryName: "دنباله و آربور سه‌نظام مته" },
+];
+
+function supplementApprovedLegacy9Leaves(
+  groupKey: string,
+  sections: BuyerNavSection[],
+  byId: Map<number, CategoryTreeNode>,
+): BuyerNavSection[] {
+  const occupied = new Set(sections.flatMap((section) => section.links.map((link) => link.categoryId)));
+  const links: BuyerNavLink[] = [];
+  for (const spec of PR598_LIVE_NEW_LEAVES) {
+    if (spec.buyerGroupKey !== groupKey) continue;
+    const matches = [...byId.values()].filter((cat) =>
+      cat.parent_id === spec.parentCategoryId &&
+      cat.name === spec.categoryName &&
+      (cat.product_count ?? 0) > 0,
+    );
+    if (matches.length !== 1) continue; // no ambiguous, guessed or duplicate links
+    const cat = matches[0];
+    if (occupied.has(cat.id)) continue;
+    occupied.add(cat.id);
+    links.push({
+      navigationKey: `pr598.live.category.${cat.id}`,
+      label: cat.name,
+      href: categoryHref(cat),
+      categoryId: cat.id,
+      productCount: cat.product_count ?? 0,
+    });
+  }
+  return links.length ? [...sections, {
+    navigationKey: `${groupKey}.__pr598_live_leaves`,
+    label: "",
+    links,
+  }] : sections;
+}
+
 function legacyRowForCategoryId(categoryId: number): LegacyRow | undefined {
   return (plan.legacy_access as LegacyRow[]).find((r) => r.category_id === categoryId);
 }
@@ -287,6 +336,7 @@ export function buildBuyerNavigation(tree: CategoryTreeNode[]): BuyerNavigationM
     if (!meta) continue;
     let sections = sectionsForBuyerGroup(key, byId);
     sections = supplementSections(key, sections, byId);
+    sections = supplementApprovedLegacy9Leaves(key, sections, byId);
     const categoryIds = [
       ...new Set(sections.flatMap((s) => s.links.map((l) => l.categoryId))),
     ];
