@@ -1,0 +1,85 @@
+# کارزار — راهنمای اجرای مستقل از Cursor برای PR #598
+
+**وضعیت: CODE + LOCAL OFFLINE TESTS — NO PRODUCTION APPLY.**
+
+## نقطه شروع و مبنا
+
+PR: https://github.com/Shebahati/Karzar/pull/598  
+Branch: `fix/issue-354-legacy9-taxonomy-resolution`
+
+Snapshot read-only مورخ ۲۰۲۶-۱۱-۱۲؛ تولیدشده از کانتینر `lathe_postgres` روی VPS مجاز:
+
+- `01_ALL_CATEGORIES.csv` — ۱۳۵ دسته، SHA256 `bdfb6a39d87120a882cf12484dcf309a629c283cc675281cb08cf399df4c31db`
+- `02_LEGACY_9_PRODUCTS.csv` — ۱۳۸۵ محصول، SHA256 `fd304dd51d7266509a01420d934a7e8115ddb1ca4d59703a6857c2fb2ae0fc0b`
+
+روی سیستم مالک، ابتدا فایل‌ها را در مسیر واقعی زیر قرار بده:
+
+`$HOME/Downloads/KARZAR_LEGACY_9_AUDIT_20261112_134324/`
+
+### ممیزی آفلاین واقعی (صفر دسترسی به شبکه/دیتابیس)
+
+```bash
+cd /path/to/worktree-of-PR598  # باید شاخه fix/issue-354-legacy9-taxonomy-resolution باشد
+ROOT="$(git rev-parse --show-toplevel)"
+DATA="$HOME/Downloads/KARZAR_LEGACY_9_AUDIT_20261112_134324"
+python3 "$ROOT/scripts/catalog_target/legacy9_migration.py" audit \
+ --products "$DATA/02_LEGACY_9_PRODUCTS.csv" \
+ --categories "$DATA/01_ALL_CATEGORIES.csv" \
+ --output "$HOME/Downloads/KARZAR_LEGACY9_PR598_AUDIT"
+```
+
+این اسکریپت با کتابخانه استاندارد Python اجرا می‌شود؛ هیچ اتصال DB و هیچ DDL/DML انجام نمی‌دهد.
+
+### آزمون‌های محلی
+
+```bash
+cd "$(git rev-parse --show-toplevel)"
+python3 -m unittest discover -s tests -p 'test_legacy9_migration.py' -v
+python3 -m py_compile scripts/catalog_target/legacy9_migration.py scripts/catalog_target/legacy9_rollback.py
+```
+
+تست‌ها از داده ساختگیِ مبتنی بر فایل تصمیم‌های قفل‌شده و یک Fixture دسته‌ها استفاده می‌کنند. PASS این تست‌ها **معادل تست PostgreSQL زنده یا اجرای SQL نیست**.
+
+## گیت‌های تأیید و اجرای مهاجرت
+
+1. `locked_sku_decisions_1385.csv` فقط **پیشنهاد** است و همه ۱۳۸۵ ردیف همچنان در وضعیت `PENDING/NO_APPLY` هستند.
+2. تصمیم مالک برای ۶ دسته جدید (۳ ضروری، ۳ مشروط) و برای `TX-OWNER-001` باید جداگانه ثبت شود. ۲ دسته `POLICY_BLOCKED` هیچ مجوز ساختی ندارند.
+3. تحقیق ۳۶۷ `HOLD` و رفع اختلاف سیاستی ۲۶۲ `HOLD_POLICY` تا حل قطعی مانع محسوب می‌شوند.
+4. Snapshot تازه با READ-ONLY باید از همان Production DB استخراج و ممیزی شود. Snapshot قدیمی ممکن است به علت تغییرات زنده دیگر معتبر نباشد.
+5. `prepare-validate` و `prepare-apply` هر دو نیازمند **فایل انتشار تأییدشده مالک** هستند؛ این مخزن **هیچ فایل مجوز فعال** ندارد.
+6. پیش از APPLY، SQL تولیدشده باید روی PostgreSQL هم‌نسخه در تراکنش `ROLLBACK` تست شود. سپس با مجوز جداگانه مالک، اجرای صریح روی VPS ممکن است.
+7. هر `COMMIT` از جانب اپراتور و نه ChatGPT یا Cursor انجام می‌شود. اسکریپت Python فقط SQL تولید می‌کند و آن را اجرا نمی‌کند.
+
+### ساختار JSON مجوز (فقط الگو، نه مجوز)
+
+`owner_release_template.json` آگاهانه `PENDING` و `false` است. پس از بررسی مالک، باید سند دارای شناسه تأیید واقعی، SHA256 سه فایل، فهرست صریح محصول‌ها، و جدول دسته‌های جدید با Slug و Parent تأییدشده باشد.
+
+`approved_product_ids` تنها می‌تواند شامل شناسه‌هایی باشد که در برنامه فعلی `MOVE_EXISTING_REVIEW` یا `MOVE_NEW_REVIEW` هستند. `KEEP`، `HOLD` و `HOLD_POLICY` تحت هیچ شرایطی با جعل Approval ساده وارد این مرحله نمی‌شوند.
+
+برای Preview با مجوز آماده و معتبر:
+
+```bash
+python3 scripts/catalog_target/legacy9_migration.py prepare-validate \
+ --products "$DATA/02_LEGACY_9_PRODUCTS.csv" \
+ --categories "$DATA/01_ALL_CATEGORIES.csv" \
+ --owner-release /path/to/OWNER_APPROVED_RELEASE.json \
+ --output /tmp/legacy9-owner-review
+```
+
+این دستور **SQL با پایان ROLLBACK** می‌سازد. آن را به‌طور خودکار اجرا نمی‌کند.
+
+در حالت `prepare-apply` تولید فایل `COMMIT` فقط وقتی مجاز می‌شود که در سند مستقل `authorize_production_apply` دقیقاً `true` باشد. در حالت `prepare-rollback` مجوز جداگانه `authorize_production_rollback=true` و `rollback_approval_reference` لازم است. کدهای اپراتوری هیچ حذف دسته، قیمت، موجودی یا وضعیت فعال ندارند.
+
+**نکته درباره بازگشت:** برای تولید Rollback باید `approval_reference` همان ارجاع Apply اصلی باشد تا رسیدهای Audit شناسایی شوند؛ مجوز جدید بازگشت باید در `rollback_approval_reference` ثبت شود و `authorize_production_apply=false` باشد. خود دسته‌های تازه‌ساخته‌شده پس از بازگشت محصولات، برای جلوگیری از شکست لینک‌های SEO حذف خودکار نمی‌شوند.
+
+## وضعیت ظاهری فروشگاه
+
+دسته‌های فعلی با نام و Slug موجود حفظ می‌شوند؛ دسته جدید صرفاً پس از ایجاد واقعی و داشتن محصول در API می‌تواند به لینک خریدار تبدیل شود. متن `دسته‌های قدیمی در انتظار بازطبقه‌بندی` نباید تا حل همه موارد حذف شود. هر ادعای "SEO Redirect PASS" مستلزم آزمون HTTP واقعی است.
+
+## معیار خروج از Draft
+
+- گیت‌های محصولی/دسته‌ای تأییدشده، مانده HOLD صفر یا تصمیم رسمی و صریح برای نگهداری دسته‌ها.
+- آزمون SQL روی PostgreSQL و شواهد Rollback واقعی روی محیط غیرتولیدی.
+- بررسی URLهای قدیمی و Product SEO؛ عدم ساخت لینک به دسته غایب.
+- ممیزی محلی Storefront/Vitest/TypeScript/Build (GH Actions در دسترس نیست).
+- بازبینی دستی مالک. **بدون مجوز تازه، نه Merge و نه Deploy و نه Production APPLY انجام نمی‌شود.**

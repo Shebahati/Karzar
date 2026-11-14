@@ -264,6 +264,9 @@ def load_owner_release(a: Audit, releasepath: Path, *, require_commit: bool) -> 
     for x in moves:
         if x['decision']=='MOVE_NEW_REVIEW' and x['new_category_code'] not in allowed_codes:
             raise GateError('move_target_category_not_approved:'+x['product_id'])
+    referenced_codes={x['new_category_code'] for x in moves if x['decision']=='MOVE_NEW_REVIEW'}
+    if allowed_codes != referenced_codes:
+        raise GateError('unused_or_missing_new_category_approval')
     if not moves:
         raise GateError('no_approved_product_moves')
     if len(moves)!=release.get('approved_move_count'):
@@ -279,6 +282,10 @@ def sqlvalues(lines: list[str]) -> str:
     return ',\n'.join(lines)
 
 
+def manifest_digest(moves:list[dict],cats:list[dict],release:dict) -> str:
+    return hashlib.sha256(json.dumps({'approval':release['approval_reference'],
+        'moves':moves,'cats':cats},sort_keys=True,ensure_ascii=False).encode()).hexdigest()
+
 def render_sql(a: Audit, moves:list[dict], cats:list[dict], release:dict,
                *, commit:bool) -> str:
     """Postgres 14+: validates whole locked cohort under row locks before writes.
@@ -287,8 +294,7 @@ def render_sql(a: Audit, moves:list[dict], cats:list[dict], release:dict,
     ALWAYS ROLLBACKs. Production COMMIT exists only with explicit owner artifact.
     """
     approval=release['approval_reference']
-    mh=hashlib.sha256(json.dumps({'approval':approval,'moves':moves,'cats':cats},
-                                  sort_keys=True,ensure_ascii=False).encode()).hexdigest()
+    mh=manifest_digest(moves,cats,release)
     reason='legacy9 PR598 owner-approved category move manifest_sha256='+mh
     assert len(reason)<255
     snap=[f"({int(p['product_id'])},{sqlstr(p['sku'])},{int(p['source_category_id'])},{sqlstr(p['name_sha256'])})" for p in a.plan]

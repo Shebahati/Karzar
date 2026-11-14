@@ -1,0 +1,17 @@
+{
+  "issue": 354,
+  "pr": 598,
+  "database": "karzar_staging",
+  "plan_sha256": "21d9c8ef7a7b0be546f125d836d1d8ac707a9357c8db399fde0bf91ab2628a48",
+  "products_sha256": "fd304dd51d7266509a01420d934a7e8115ddb1ca4d59703a6857c2fb2ae0fc0b",
+  "categories_sha256": "bdfb6a39d87120a882cf12484dcf309a629c283cc675281cb08cf399df4c31db",
+  "approval_status": "PENDING",
+  "approval_reference": "",
+  "approved_move_count": 0,
+  "approved_product_ids": [],
+  "approved_new_categories": [],
+  "authorize_production_apply": false,
+  "authorize_production_rollback": false,
+  "rollback_approval_reference": "",
+  "approve_policy_overrides": false
+}
