@@ -215,7 +215,7 @@ describe("buildSitewideJsonLd", () => {
         width: 289,
         height: 289,
       },
-      hasMap: "https://neshan.org/maps/places/bf220a8c1cf5f0240b6587c9e6f98197",
+      hasMap: "https://nshn.ir/71_bvEA-_xO63F",
       telephone: ["+982166479477", "+989912480087"],
       email: "info@karzartools.com",
       address: {
@@ -223,12 +223,8 @@ describe("buildSitewideJsonLd", () => {
         addressLocality: "تهران",
         addressCountry: "IR",
       },
-      geo: {
-        "@type": "GeoCoordinates",
-        latitude: 35.68701695469828,
-        longitude: 51.404487515344236,
-      },
     });
+    expect(org).not.toHaveProperty("geo");
     expect(org).not.toHaveProperty("openingHours");
     expect(org).not.toHaveProperty("openingHoursSpecification");
     const website = graph[1];
