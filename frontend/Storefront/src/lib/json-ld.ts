@@ -16,7 +16,6 @@ import {
   STORE_ADDRESS_FA,
   STORE_ADDRESS_LOCALITY,
   STORE_EMAIL,
-  STORE_GEO,
   STORE_MAPS_URL,
   STORE_NAME_FA,
   STORE_LANDLINE_E164,
@@ -130,11 +129,6 @@ export function buildOrganizationNode(): JsonLdNode {
       streetAddress: STORE_ADDRESS_FA,
       addressLocality: STORE_ADDRESS_LOCALITY,
       addressCountry: STORE_ADDRESS_COUNTRY,
-    },
-    geo: {
-      "@type": "GeoCoordinates",
-      latitude: STORE_GEO.latitude,
-      longitude: STORE_GEO.longitude,
     },
   };
 }
