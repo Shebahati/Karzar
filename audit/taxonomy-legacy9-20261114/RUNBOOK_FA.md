@@ -105,3 +105,21 @@ python3 scripts/catalog_target/legacy9_pg_isolated.py \
 **وضعیت فعلی:** این اسکریپت روی GitHub ثبت شده ولی در محیط دستیار Docker و PostgreSQL محلی وجود ندارد؛ بنابراین اجرای مثبت، نتیجه PASS یا نتیجه Rollback واقعی هنوز قابل ادعا نیست. بعد از اجرای آن روی ایستگاه کاری، گزارش JSON و خروجی کامل باید در شواهد PR ثبت شود.
 
 **معیار حفاظت:** هیچ `--network host`، اتصال VPS، Port، Volume پایدار، تغییر `karzar_staging` واقعی، Merge یا Deploy توسط این آزمون مجاز نیست.
+
+## تک‌دستور آزمایش محلی (همه گیت‌های بدون GitHub Actions)
+
+پس از Fetch شاخه `fix/issue-354-legacy9-taxonomy-resolution` در یک Worktree مستقل و اطمینان از پاک‌بودن `git status`:
+
+```bash
+docker image inspect postgres:16-bookworm >/dev/null || docker pull postgres:16-bookworm
+bash scripts/catalog_target/legacy9_local_verify.sh \
+  "$HOME/Downloads/KARZAR_LEGACY_9_AUDIT_20261112_134324"
+```
+
+این Runner قبل از هر آزمون، SHA256 دو خروجی تاریخی ۱۳۵ دسته و ۱۳۸۵ محصول را کنترل می‌کند؛ آزمون‌های Python و ممیزی بدون تغییر را انجام می‌دهد، سپس از PostgreSQL موقت با نام **`karzar_legacy9_sandbox`** (نه دیتابیس Production با نام `karzar_staging`) برای آزمون تراکنش استفاده می‌کند، و در پایان Vitest/TypeScript/ESLint را روی Storefront بررسی می‌کند.
+
+**نکته امنیتی:** فایل مجوز آزمایشی صرفاً نام/کد Snapshot اصلی را به‌عنوان شناسه پژوهش نگه می‌دارد؛ ولی **تمام SQLهای Sandbox با `current_database()='karzar_legacy9_sandbox'` قفل شده‌اند**. پس انتقال SQL آزمایش به دیتابیس زنده `karzar_staging` باید متوقف شود.
+
+این Runner مجوز Production نیست؛ خود به سرور وصل نمی‌شود، هیچ HTTP POST یا SSH ندارد، و با خطا Fail-Closed می‌ماند. نصب Docker باید روی ایستگاه کاری محلی و Context آن Unix-local باشد؛ `DOCKER_HOST`/Context از راه دور توسط ابزار آزمایشی رد می‌شود.
+
+**تا قبل از ارسال لاگ واقعی Runner، وضعیت PostgreSQL و Next.js همچنان `NOT_EXECUTED` است.**
