@@ -223,8 +223,12 @@ describe("buildSitewideJsonLd", () => {
         addressLocality: "تهران",
         addressCountry: "IR",
       },
+      geo: {
+        "@type": "GeoCoordinates",
+        latitude: 35.687073995675725,
+        longitude: 51.404335992844516,
+      },
     });
-    expect(org).not.toHaveProperty("geo");
     expect(org).not.toHaveProperty("openingHours");
     expect(org).not.toHaveProperty("openingHoursSpecification");
     const website = graph[1];
