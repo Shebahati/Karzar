@@ -10,7 +10,7 @@ type NeshanDirectionsButtonProps = {
 };
 
 /**
- * CTA — opens Neshan routing to the KarZar store (new tab).
+ * CTA — opens the exact owner-shared store pin; navigation starts inside Neshan.
  */
 export function NeshanDirectionsButton({
   className,
@@ -39,7 +39,7 @@ export function NeshanDirectionsButton({
       )}
     >
       <Discovery set="bold" size="small" />
-      <span>مسیریابی با نشان</span>
+      <span>موقعیت در نشان</span>
     </a>
   );
 }
