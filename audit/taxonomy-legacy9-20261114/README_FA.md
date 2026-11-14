@@ -1,60 +1,77 @@
-# KARZAR — Issue #354 / Legacy 9: one-PR taxonomy resolution review (2026-11-14)
+# کارزار — طرح یکپارچه بازطبقه‌بندی ۹ دسته قدیمی (PR #598)
 
-**DRAFT / NO PRODUCTION APPLY.** This PR closes the *inventory and classification-plan* scope, not the production migration or owner-approval gates. Snapshot was exported GET/SELECT-only from the live `karzar_staging` database on **2026-11-12**. Every row must be reconciled again before any database write.
+**وضعیت: DRAFT / فقط ممیزی. هیچ تغییر Production مجاز یا انجام نشده است.**
 
-## Scope and invariants
+## اسنپ‌شات و دامنه
 
-- **1,385 unique non-deleted, active product IDs** (nine source categories: 47=41; 55=165; 116=571; 117=40; 125=199; 156=27; 158=196; 160=66; 164=80). Snapshot reports **996 sellable**.
-- `locked_sku_decisions_1385.csv` has exactly one immutable decision row per product; locks `product_id`, `sku`, `source_category_id`, and UTF-8 `name_sha256`.
-- No new ID is invented: new categories are identified only by proposed *codes*. Category IDs are allocated **only after** explicit schema/SEO/owner approvals.
-- Current checkout, prices, stock, visibility, brand, SKU, type and product names **must not** change from a classification migration.
-- `KEEP` and `KEEP_REVIEW` are **not migrations**. `HOLD` and `HOLD_POLICY` are **no-write**. `MOVE_*_REVIEW` is a proposal, **not an approval to write**.
-- **Zero production DDL/DML** from this PR. No GitHub Actions required.
+مبنای این بررسی، دو خروجی دیتابیس زنده با دسترسی READ-ONLY در تاریخ **۲۰۲۶-۱۱-۱۲** است:
+- `01_ALL_CATEGORIES.csv`: ۱۳۵ دسته؛ SHA256: `bdfb6a39d87120a882cf12484dcf309a629c283cc675281cb08cf399df4c31db`
+- `02_LEGACY_9_PRODUCTS.csv`: ۱٬۳۸۵ ردیف؛ SHA256: `fd304dd51d7266509a01420d934a7e8115ddb1ca4d59703a6857c2fb2ae0fc0b`
 
-## Verified product-level decisions
+شناسه‌های مبنا و تعداد محصول: ۴۷→۴۱؛ ۵۵→۱۶۵؛ ۱۱۶→۵۷۱؛ ۱۱۷→۴۰؛ ۱۲۵→۱۹۹؛ ۱۵۶→۲۷؛ ۱۵۸→۱۹۶؛ ۱۶۰→۶۶؛ ۱۶۴→۸۰. تمام ۱٬۳۸۵ شناسه یکتا و در اسنپ‌شات فعال بودند؛ ۹۹۶ کالا قابل فروش بودند.
 
-| Decision | Number | Meaning |
+`locked_sku_decisions_1385.csv` برای **تمام محصولات** فقط هویت قفل‌شده `product_id/sku/source_category_id/name_sha256` و تصمیم/مقصد را ثبت می‌کند. `sku_evidence_1385.csv` نام، برند، خانواده، دلیل فنی و منبع شواهد را برای تک‌تک موارد دارد. `category_proposals_v2.csv` مقصدهای مفهومی را تعریف می‌کند؛ **شناسه دسته تازه ساختگی ندارد**.
+
+## نتیجه نهایی ممیزی ردیفی
+
+| وضعیت | تعداد | معنی |
 |---|---:|---|
-| `KEEP` | 377 | Existing category has suitable buyer meaning |
-| `KEEP_REVIEW` | 2 | COR205P/COR305P externally identified as core-drilling machines; photo verification remains |
-| `MOVE_EXISTING_REVIEW` | 20 | Destination is an actual existing category ID |
-| `MOVE_NEW_REVIEW` | 357 | Specific new category code proposed, gated |
-| `HOLD` | 367 | OEM/subtype/accessory identity insufficient |
-| `HOLD_POLICY` | 262 | Legacy hand/woodworking catalog scope decision conflicts with current keep-products-visible goal |
-| **TOTAL** | **1,385** | No dropped or duplicated ID |
+| `KEEP` | ۳۷۷ | جایگاه فعلی مناسب است |
+| `KEEP_REVIEW` | ۲ | دستگاه‌های کرگیری COR205P/COR305P با شاهد بیرونی؛ کنترل تصویر باقی است |
+| `MOVE_EXISTING_REVIEW` | ۲۰ | انتقال پیشنهادی به شناسه دسته موجود |
+| `MOVE_NEW_REVIEW` | ۳۵۷ | مقصد تخصصی جدید پیشنهادی؛ نیازمند ایجاد و تأیید |
+| `HOLD` | ۳۶۷ | شناسایی OEM، زیرنوع یا قطعه هنوز کافی نیست |
+| `HOLD_POLICY` | ۲۶۲ | تصمیم دامنه برای ابزار دستی/نجاری قطعی نیست |
+| **مجموع** | **۱٬۳۸۵** | هر محصول دقیقاً یک تصمیم؛ بدون حذف یا تکرار |
 
-### Minimal category proposals (not old 22-category sketch)
+به بیان عملی، **۳۷۷ جابه‌جایی پیشنهادی** (۲۰ مورد به دسته موجود، ۳۵۷ مورد به دسته جدید) شناخته شده‌اند؛ **۶۲۹ مورد هنوز مانع واقعی دارند**. قرار نیست این ۶۲۹ مورد صرفاً برای سبزشدن PR به صورت گروهی جابه‌جا شوند.
 
-- **CORE**: `CUT_ANNULAR` (187, under category 5), `TOOL_DRILL_CHUCK` (141, under 1), `TOOL_DRILL_ARBOR` (24, under 1). Counts include item-specific matches, not bulk family-wide guesses.
-- **CONDITIONAL**: `CUT_COUNTERSINK` (2, under 5); `CUT_SPOT_DRILL` (1, under 5); `IND_CLEANER` (2, under 154). The owner must confirm whether tiny leaves are preferable to an accurately named broader buyer-facing leaf.
-- **POLICY_BLOCKED** (no moves authorized): `PNEUMATIC_TOOLS` (157 candidates inside existing category 158) and `WOOD_ROUTER` (27 inside 160); possible future scope-specific categories, **not** part of the 357.
-- Category 55 (Helicoil, 165 products) is already the right category: no split required. Category 164 (tapping-machine accessories, 80) already serves its purpose. Existing category 117 (four-jaw, 40) stays.
-- Category 125 has **187 annular cutters** misplaced in machines; **10 clear core drill machines plus 2 retailer-identified COR models** should stay.
-- Category 116 holds **misidentified parts in earlier draft**: seven *complete* shank-type drill chucks are **not arbors**. Standalone Morse/drill-chuck arbors and complete drill chucks must be separate. Five clearly titled K12 four-jaw chucks in category 116 should move to existing category 117; ambiguous CHUMPOWER numbers are explicitly HOLD unless supported by OEM-family documentation.
-- Category 156 should be retitled only after SEO review to reflect oils, coolants and metalworking additives; **two industrial cleaners** are new-leaf candidates.
+## دسته‌هایی که واقعاً پیشنهاد ایجاد دارند
 
-## Evidentiary scope
+| وضعیت | کد | والد موجود | تعداد محصول |
+|---|---|---:|---:|
+| ضروری/CORE | `CUT_ANNULAR` — گردبر مگنت | ۵: مته | ۱۸۷ |
+| ضروری/CORE | `TOOL_DRILL_CHUCK` — سه‌نظام مته و دریل | ۱: ابزارگیر | ۱۴۱ |
+| ضروری/CORE | `TOOL_DRILL_ARBOR` — دنباله سه‌نظام مته | ۱: ابزارگیر | ۲۴ |
+| نیازمند تصویب | `CUT_COUNTERSINK` — مته خزینه‌زن | ۵: مته | ۲ |
+| نیازمند تصویب | `CUT_SPOT_DRILL` — پیش‌مته | ۵: مته | ۱ |
+| نیازمند تصویب | `IND_CLEANER` — شوینده صنعتی | ۱۵۴ | ۲ |
+| مسدود به‌دلیل سیاست | `PNEUMATIC_TOOLS` — ابزار پنوماتیک | ۱۵۷ | صفر انتقال مجاز، ۱۵۷ کاندیدا |
+| مسدود به‌دلیل سیاست | `WOOD_ROUTER` — تیغ فرز نجاری | ۱۵۹ | صفر انتقال مجاز، ۲۷ کاندیدا |
 
-The previously produced 2026-11-12 file `KARZAR_LEGACY_9_ALL_1385_DECISIONS.csv` had 22 proposed leaves and 732 proposed moves. It **must not be applied**. This revised manifest removes unnecessary Helicoil / tapping accessories splits and corrects product-level false-positive classifications.
+**پیشنهاد دسته با مجوز ساخت دسته یکسان نیست.** هیچ‌کدام در دیتابیس ساخته نشده‌اند. سه دسته کم‌تعداد ممکن است پس از طراحی منطقی ناوبری با خانواده‌ای وسیع‌تر ادغام شوند، اما نباید زیر دسته نامرتبط قرار گیرند.
 
-No verified `manufacturer_code` and no assigned engineering `product_type_code` were present for any of the 1,385 rows in the 2026-11-12 export. A catalogue code appearing in the SKU alone must not be mistaken for verified `products.manufacturer_code`.
+## تصمیم برای هر دسته قبلی
 
-Sources supporting selected **family/model-level**, not blanket SKU-level, decisions:
-- CHUMPOWER drill chuck OEM: https://www.chumpowerchuck.com/en/products_sub_Drill-Chuck.html
-- Selected CHUMPOWER `1262401`-family code crosswalk: https://www.maykhoanban.com.vn/bau-kep-khoan-chumpower-duoi-chuan-mt.html
-- COR205P / COR305P drilling-machine retailer listing: https://drill-magnet.com/product-category/diamond-core-drilling/
-- SANOU manufacturer context: https://en.sanouchuck.com/product.aspx?type=2
+- **۴۷ / برقو:** ۱۳ برقوی واقعی باید بمانند؛ ۷ کالا به دسته‌های موجود قابل انتقالِ مشروط‌اند؛ خزینه‌زن، پیش‌مته، ست مته و فرزهای نامشخص بررسی تخصصی می‌خواهند. **برقو، خزینه‌زن و مته نقطه‌زن هم‌معنی نیستند.**
+- **۵۵ / هلی‌کویل:** همه ۱۶۵ مورد در دسته موجود بمانند. شکستن اجباری به سه زیردسته جدید از طرح قدیمی حذف شد.
+- **۱۱۶ / سه‌نظام:** سه‌نظام مته، سه‌نظام تراش، دنباله مورس، آچار و فک با هم خلط شده بودند. **هفت سه‌نظام کاملِ دارای دنباله استوانه‌ای قبلاً به اشتباه «آربور» تلقی شده بودند** و اکنون اصلاح شده‌اند. کدهای عمومی چام‌پاور بدون شاهد OEM مستقل به طور دسته‌جمعی تغییر نمی‌کنند.
+- **۱۱۷ / چهارنظام:** ۴۰ محصول فعلی در همان دسته؛ انتقال پیشنهادی چند چهارنظام و فکِ چهارنظام از ۱۱۶ به شناسه ۱۱۷ پس از تأیید.
+- **۱۲۵ / کرگیری:** ۱۸۷ گردبر مگنت باید از دستگاه‌ها جدا شوند. ۱۲ دستگاه کرگیری از جمله COR205P و COR305P در جای فعلی باقی بمانند (برای دو مدل آخر تصویر تطبیق داده شود).
+- **۱۵۶ / روغن صنعتی:** ۲۵ روغن/آب‌صابون/افزودنی در همان دسته؛ ۲ شوینده در دسته جدید مشروط. اصلاح نام عمومی دسته ۱۵۶ و SEO آن نیازمند بررسی است.
+- **۱۵۸ / ابزار دستی و ۱۶۰ / ابزار چوبی:** هر ۲۶۲ محصول فعال بمانند تا تعارض تصمیم قدیمی `TX-OWNER-001` با قصد فعلی حفظ محصولات تعیین تکلیف شود. دستور حذف یا غیرفعال‌سازی **ممنوع**.
+- **۱۶۴ / متعلقات قلاویززن:** هر ۸۰ مورد دسته مناسب دارند. ایجاد سه دسته اضافیِ طرح اولیه ضرورتی ندارد.
 
-## Migration contract to close the issue safely
+## مرز پژوهش و تأیید
 
-1. Run `scripts/catalog_target/legacy9_locked_preflight.py` on a **fresh production read-only export**. It must fail if any expected product ID, SKU, category, name hash, category identity or active-state differs. Capturing *exact* required columns is documented in the script CLI.
-2. For all 367 `HOLD` products, reconcile manufacturer-level product type against OEM PDF/real product image, attaching SKU-to-source evidence and recording the exact target. No mass "Chumpower => drill chuck" rule.
-3. Owner resolves **TX-OWNER-001** policy for 262 products; do not catalogue-exit or deactivate anything by default. Make an explicit decision on broader buyer navigation (seven-domain lock vs including workshop/woodworking).
-4. Approve or reject the six CORE/CONDITIONAL new leaves; validate unique slug, `parent_id`, depth <= 3, URL/redirect/canonical, and unchanged product SEO slugs.
-5. Build an **approved-only** transaction manifest with explicit target IDs, old `category_id`, SKU and name hash, precise row count, audit `product_change_logs`, snapshot/rollback receipts; fail closed on any drift.
-6. Test PR code and storefront links locally (GH Actions unavailable). Separate `validate-only`, then an explicit owner-authorized production APPLY. After apply reconcile 1,385/1,385 rows and sellable flags; preserve historical 301 URLs.
-7. Remove legacy navigation affordances **only after** all nine categories are resolved; never suppress existing product visibility in the meantime.
+در خروجی زنده، `manufacturer_code` و `product_type_code` برای همه ۱٬۳۸۵ ردیف خالی بوده‌اند؛ لذا هر پیشنهاد صرفاً مبتنی بر عنوان/خانواده باید با منبع سازنده، عکس محصول یا لیست فنی تطبیق داده شود. SKU موجود، کد سازنده تأییدشده محسوب نمی‌شود.
 
-## Current non-goals
+نمونه منابع برای برخی زیرگروه‌ها:
+- Chumpower: https://www.chumpowerchuck.com/en/products_sub_Drill-Chuck.html
+- تطبیق برخی کدها: https://www.maykhoanban.com.vn/bau-kep-khoan-chumpower-duoi-chuan-mt.html
+- دستگاه‌های کرگیری COR: https://drill-magnet.com/product-category/diamond-core-drilling/
+- Sanou: https://en.sanouchuck.com/product.aspx?type=2
 
-No production changes in this PR. No guessed `product_type_id`; no price or availability changes; no broad `UPDATE products SET category_id ... WHERE category_id IN (...)`; no category deletion; no redirects applied; no automatic merge/deploy.
+## دروازه‌های بسته‌شدن مسئله در همین PR
+
+۱. حل ۳۶۷ مورد `HOLD` با مستند OEM/تصویر + مقصد دقیق، و تعیین تکلیف سیاست ۲۶۲ مورد `HOLD_POLICY`؛ بدون انتقال حدسی.
+
+۲. تصویب ساختار دسته‌های جدید، یکتایی slug، حداکثر عمق ۳، نام و Parent، مقصد ناوبری هفت‌گانه، URLهای قدیمی و نیاز احتمالی به Redirect 301. حفظ صفحات و لینک‌های فعلی تا پایان انتقال.
+
+۳. اجرای `scripts/catalog_target/legacy9_locked_preflight.py` در برابر **خروجی تازه READ-ONLY زنده**؛ توقف خودکار در صورت اختلاف SKU، category_id، SHA256 نام، حذف، غیرفعال شدن یا تفاوت مجموعه شناسه‌ها. فقط پس از PASS می‌توان بسته APPLY را آماده کرد.
+
+۴. توسعه مهاجرت محدودِ **approved-only** با کنترل تراکنشی تعداد سطرها، Audit Log روی `product_change_logs`، سند Rollback و بررسی عدم تغییر قیمت/موجودی/نام/اسلاگ/فعالیت. اجرای APPLY مستلزم **مجوز مستقل مالک** خواهد بود.
+
+۵. ممیزی نمایش مگامنو و دسته‌ها روی Storefront، Build و تست محلی (بدون GitHub Actions) و سنجش محصول به محصول پس از APPLY؛ سپس حذف برچسب‌های قدیمی از ناوبری.
+
+**نتیجه:** تمام ۱٬۳۸۵ کالا ممیزی و ثبت شده‌اند؛ اما **مسئله هنوز Production-closed نیست**. این PR عامدانه Draft و بدون DML/DDL است تا موارد مسدود به تغییر خطرناک تبدیل نشوند.
