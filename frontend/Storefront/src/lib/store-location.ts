@@ -1,7 +1,7 @@
 /**
  * Single source of truth for KarZar Tools storefront contact / map identity.
  * STORE_ADDRESS_FA is the company/seller street address for UI + PDFs + JSON-LD.
- * Map + routing: Neshan (نشان) place embed and directions.
+ * Map identity: owner-confirmed Neshan (نشان) share link.
  */
 
 export const STORE_NAME = "KarZar Tools";
@@ -26,25 +26,11 @@ export const STORE_ADDRESS_MAP_CAPTION_FA =
 export const STORE_ADDRESS_LOCALITY = "تهران";
 export const STORE_ADDRESS_COUNTRY = "IR";
 
-/** Neshan place id for storefront location. */
-export const STORE_NESHAN_PLACE_ID = "bf220a8c1cf5f0240b6587c9e6f98197";
+/** Owner-confirmed Neshan share link (2026-11-14). Do not infer a place ID or coordinates from the short URL. */
+export const STORE_MAPS_URL = "https://nshn.ir/71_bvEA-_xO63F";
 
-export const STORE_GEO = {
-  latitude: 35.68701695469828,
-  longitude: 51.404487515344236,
-} as const;
-
-/** Public Neshan place page (schema hasMap + address links). */
-export const STORE_MAPS_URL = `https://neshan.org/maps/places/${STORE_NESHAN_PLACE_ID}`;
-
-/**
- * Neshan routing from current location → store.
- * Web primary (`target=_blank`). Native deep-link pattern: `nshn:lat,lng`.
- */
-export const STORE_NESHAN_DIRECTIONS_URL = `https://neshan.org/maps#/dir/currentLocation/${STORE_GEO.latitude},${STORE_GEO.longitude}`;
-
-/** Neshan iframe embed src (place + camera hash from Neshan share). */
-export const STORE_NESHAN_EMBED_URL = `https://neshan.org/maps/iframe/places/${STORE_NESHAN_PLACE_ID}#c35.687-51.405-20z-0p/${STORE_GEO.latitude}/${STORE_GEO.longitude}`;
+/** Open the exact owner-shared pin; visitors can request directions inside Neshan. */
+export const STORE_NESHAN_DIRECTIONS_URL = STORE_MAPS_URL;
 
 export const STORE_EMAIL = "info@karzartools.com";
 
