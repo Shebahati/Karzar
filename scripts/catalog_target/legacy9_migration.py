@@ -296,12 +296,28 @@ def manifest_digest(moves:list[dict],cats:list[dict],release:dict) -> str:
         'moves':moves,'cats':cats},sort_keys=True,ensure_ascii=False).encode()).hexdigest()
 
 def render_sql(a: Audit, moves:list[dict], cats:list[dict], release:dict,
-               *, commit:bool) -> str:
+               *, commit:bool, sandbox_test_database: str | None = None) -> str:
     """Postgres 14+: validates whole locked cohort under row locks before writes.
 
     Even validate-only executes its trial mutations inside SERIALIZABLE and
     ALWAYS ROLLBACKs. Production COMMIT exists only with explicit owner artifact.
     """
+    # Defense in depth: an internal direct caller cannot emit production COMMIT
+    # SQL unless the independently reviewed release explicitly authorizes APPLY.
+    # The integration test uses a DIFFERENT, fixed disposable database name;
+    # its trial SQL will therefore reject the live karzar_staging database.
+    if sandbox_test_database is None:
+        if commit and release.get('authorize_production_apply') is not True:
+            raise GateError('production_apply_not_explicitly_authorized_at_sql_renderer')
+        target_database = EXPECTED_DB
+    else:
+        if sandbox_test_database != 'karzar_legacy9_sandbox':
+            raise GateError('sandbox_database_identity_not_allowed')
+        if release.get('approval_reference') != 'KARZAR-LEGACY9-ISOLATED-TEST-NOT-PRODUCTION':
+            raise GateError('sandbox_owner_reference_not_allowed')
+        if release.get('authorize_production_apply') is True:
+            raise GateError('sandbox_must_not_have_production_authorization')
+        target_database = sandbox_test_database
     approval=release['approval_reference']
     mh=manifest_digest(moves,cats,release)
     reason='legacy9 PR598 owner-approved category move manifest_sha256='+mh
@@ -338,7 +354,7 @@ DECLARE
   v_id integer;
   r record;
 BEGIN
-  IF current_database() <> {sqlstr(EXPECTED_DB)} THEN
+  IF current_database() <> {sqlstr(target_database)} THEN
     RAISE EXCEPTION 'LEGACY9 wrong database %', current_database();
   END IF;
   IF current_setting('server_version_num')::int < 140000 THEN
