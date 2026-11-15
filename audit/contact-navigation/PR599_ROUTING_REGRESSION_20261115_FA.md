@@ -52,3 +52,20 @@ npx eslint src/components/contact/contact-view.tsx src/components/contact/neshan
 **Required acceptance:** inspect `/contact` on real Android/iOS and desktop, click both external links, verify the destination coordinates and that Google Maps opens a usable route/route preview. For Neshan the expected flow is **pin opens, user selects Route**; no automatic turn-by-turn Neshan guarantee. Repeat smoke tests when a candidate image is built.
 
 **Safety:** This is a code PR only. **NO DB changes, NO admin/backend changes, NO deployment, NO automatic merge.** Previous validated Production version `875a3175` remains running until owner reviews and authorizes another release.
+
+## Correction from owner — wrong business destination (2026-11-15)
+
+**Critical new evidence:** The coordinates previously taken from the Neshan iframe, `35.687073995675725,51.404335992844516`, route Google Maps near the separate business **Abzar moghiim (ابزار مقیم)**. The owner supplied a second Google Maps listing explicitly identifying **KarZar Tools**. Its map listing provides:
+
+- Business: `KarZar Tools`, Tehran, Imam Khomeini St
+- Corrected owner-confirmed business coordinates: **`35.6873,51.40428`**
+- Google Maps listing feature identifier (NOT a Maps URLs API `destination_place_id`): `0x3f8e01002501921b:0xf1af8e0b47b31b9f`
+- Google Maps listing semantic ID from user URL: `/g/11ntgsmq22`
+
+**Safeguard:** The original owner link embeds a particular user's starting location and route. Never copy that complete routing URL into public storefront navigation; instead use the officially documented `maps/dir/?api=1&destination=35.6873%2C51.40428&travelmode=driving&dir_action=navigate`, with NO fixed origin. This uses the explicitly confirmed business coordinates.
+
+`STORE_GEO` now represents the actual KarZar Tools listing and also updates storefront LocalBusiness JSON-LD geocoordinates. The Neshan embed has a **separate** `STORE_NESHAN_EMBED_GEO` constant for the originally supplied URL: its pin may not coincide with the corrected Google listing, so we have NOT quietly rewritten the iframe, the Neshan place ID or the owner-provided Neshan share URL. An owner-confirmed corrected Neshan place share/iframe is needed before asserting Neshan's pin is the same exact shop.
+
+The regression tests pin **both** the corrected Google coordinates and the historical Neshan iframe coordinates, forbidding their accidental conflation. An additional `json-ld.test.ts` expectation was updated to verify the corrected business geometry.
+
+**Release gate:** Rebuild any Docker image from the NEW SHA after these corrections. The previous local package `KARZAR_STOREFRONT_600_7eb4394a` is **STALE / DO NOT DEPLOY** because it contains the wrong Google destination. The full Vitest, TypeScript, ESLint, build and candidate browser checks have NOT been executed for this corrected revision.
