@@ -58,7 +58,8 @@ export const STORE_NESHAN_EMBED_GEO = {
 export const STORE_MAPS_URL = "https://nshn.ir/71_bvEA-_xO63F";
 
 /**
- * Opens the previously provided Neshan place pin; its alignment with the
+ * Opens the previously provided Neshan place pin. Whether it matches
+ * the corrected Google business location requires separate confirmation.
  * Do not advertise a fabricated Neshan web directions hash route: Neshan's
  * cross-platform routing deep links are not reliable browser fallbacks.
  * A visitor can choose "Route" from the opened Neshan place page/app.
