@@ -196,8 +196,8 @@ export function ContactView() {
               </div>
               <NeshanMapEmbed className="rounded-none ring-0" />
               <p className="px-4 py-2.5 text-xs leading-5 text-muted-foreground">
-                مسیریابی مستقیم با گوگل مپس انجام می‌شود. برای مسیریابی در نشان،
-                پس از باز شدن موقعیت فروشگاه گزینه «مسیر» را انتخاب کنید.
+                مسیریابی مستقیم با گوگل مپس انجام می‌شود. در نشان، ابتدا صحت
+                موقعیت نمایش‌داده‌شده را بررسی کرده و سپس «مسیر» را انتخاب کنید.
               </p>
             </section>
           </motion.aside>
