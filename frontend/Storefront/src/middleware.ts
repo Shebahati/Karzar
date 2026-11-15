@@ -19,7 +19,7 @@ function apiConnectOrigins(): string {
   return Array.from(origins).join(" ");
 }
 
-function buildCsp(nonce: string): string {
+function buildCsp(nonce: string, allowNeshanEmbed: boolean): string {
   const scriptSrc = [
     "'self'",
     `'nonce-${nonce}'`,
@@ -49,7 +49,9 @@ function buildCsp(nonce: string): string {
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
     `connect-src ${connectSrc}`,
-    "frame-src https://www.googletagmanager.com",
+    // Only /contact needs the Neshan iframe. Preserve a tight frame allowlist
+    // everywhere else and do not change frame-ancestors or script-src.
+    `frame-src https://www.googletagmanager.com${allowNeshanEmbed ? " https://neshan.org https://*.neshan.org" : ""}`,
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -84,7 +86,10 @@ function categoryPathSlug(pathname: string): string | null {
 
 export async function middleware(request: NextRequest) {
   const nonce = newNonce();
-  const csp = buildCsp(nonce);
+  const allowNeshanEmbed =
+    request.nextUrl.pathname === "/contact" ||
+    request.nextUrl.pathname === "/contact/";
+  const csp = buildCsp(nonce, allowNeshanEmbed);
 
   const categorySlug = categoryPathSlug(request.nextUrl.pathname);
   if (categorySlug) {
