@@ -22,7 +22,7 @@ export function NeshanDirectionsButton({
   return (
     <a
       href={STORE_NESHAN_DIRECTIONS_URL}
-      aria-label="مشاهده موقعیت فروشگاه در نشان؛ برای مسیریابی گزینه مسیر را انتخاب کنید"
+      aria-label="مسیریابی با نشان تا فروشگاه کارزار؛ پس از باز شدن نشان گزینه مسیر را انتخاب کنید"
       target="_blank"
       rel="noopener noreferrer"
       className={cn(
@@ -40,7 +40,7 @@ export function NeshanDirectionsButton({
       )}
     >
       <Discovery set="bold" size="small" />
-      <span>مشاهده در نشان</span>
+      <span>مسیریابی با نشان</span>
     </a>
   );
 }
