@@ -69,3 +69,36 @@ npx eslint src/components/contact/contact-view.tsx src/components/contact/neshan
 The regression tests pin **both** the corrected Google coordinates and the historical Neshan iframe coordinates, forbidding their accidental conflation. An additional `json-ld.test.ts` expectation was updated to verify the corrected business geometry.
 
 **Release gate:** Rebuild any Docker image from the NEW SHA after these corrections. The previous local package `KARZAR_STOREFRONT_600_7eb4394a` is **STALE / DO NOT DEPLOY** because it contains the wrong Google destination. The full Vitest, TypeScript, ESLint, build and candidate browser checks have NOT been executed for this corrected revision.
+
+## Owner-requested final refinements — 2026-11-15
+
+1. Remove the instruction paragraph below the map entirely.
+2. Set exactly these two visible button labels: **«مسیریابی با گوگل‌مپ»** and **«مسیریابی با نشان»**.
+3. **Block the raw-coordinate Google Maps URL even at 35.6873/51.40428**: the owner reports it still resolves to a neighboring business instead of the registered KarZar Tools listing. Use the business-specific Google Maps directions link instead.
+
+### Correct business identity and URL contract
+
+Business feature ID from the **owner-supplied KarZar Tools listing**, NOT the neighboring store:
+`0x3f8e01002501921b:0xf1af8e0b47b31b9f`
+
+Wrong neighboring business (Abzar moghiim) feature ID from owner's first URL:
+`0x3f8e0122412edbb1:0x3c771d9d3cae8977`
+
+Google Places API's `googleMapsLinks.directionsUri` example uses exactly this business-feature-based form:
+
+```
+https://www.google.com/maps/dir//''/data=!4m7!4m6!1m1!4e2!1m2!1m1!1s<FEATURE_ID>!3e0
+```
+
+We substitute ONLY the exact owner-provided KarZar Tools feature ID. Do NOT copy the original browser URL's embedded user-origin or route and do NOT reinterpret the `0x...:0x...` feature ID as an API `destination_place_id` (which requires a different ID format).
+
+**Reference:** https://developers.google.com/maps/documentation/places/web-service/maps-links — `googleMapsLinks.directionsUri` business-specific directions example.
+
+Neshan's URL still points to the owner's previously shared place. **The action labelled «مسیریابی با نشان» opens that place; the user may need to choose the Route action inside Neshan.** There is no supported one-click cross-platform Neshan route URI established here. The visible instruction paragraph was intentionally deleted per owner request.
+
+### Release quarantine / proof requirements
+
+- **DO NOT deploy** `KARZAR_STOREFRONT_600_7eb4394a` or the 7ab... follow-up revision; both use raw Google coordinates and risk reaching Abzar moghiim.
+- New tests check business-feature identifier, exclude the neighboring business identifier, and prohibit raw destination coordinates.
+- Needs: Vitest 5 new navigation tests + existing JSON-LD tests, TypeScript, lint, docker build, exact-source manual browser click checks. These checks have NOT yet run for this revision.
+- This correction is code-only, Draft PR #600. Live Production stays at `875a3175` until proper release gates and owner authorization.
