@@ -54,11 +54,11 @@ export const STORE_NESHAN_EMBED_GEO = {
   longitude: 51.404335992844516,
 } as const;
 
-/** Original owner-confirmed shared pin; used by address links and structured data. */
+/** Original owner-supplied Neshan share link; exact alignment with the corrected Google listing is pending confirmation. */
 export const STORE_MAPS_URL = "https://nshn.ir/71_bvEA-_xO63F";
 
 /**
- * The owner-confirmed Neshan place URL opens the exact store pin.
+ * Opens the previously provided Neshan place pin; its alignment with the
  * Do not advertise a fabricated Neshan web directions hash route: Neshan's
  * cross-platform routing deep links are not reliable browser fallbacks.
  * A visitor can choose "Route" from the opened Neshan place page/app.
