@@ -185,20 +185,16 @@ export function ContactView() {
                     href={STORE_GOOGLE_DIRECTIONS_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    aria-label="مسیریابی مستقیم تا فروشگاه کارزار در گوگل مپس"
+                    aria-label="مسیریابی با گوگل‌مپ تا فروشگاه ابزار کارزار"
                     className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-primary px-3.5 text-xs font-bold text-white transition-colors hover-fine:bg-karzar-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:w-auto"
                   >
                     <Location set="bold" size="small" />
-                    <span>مسیریابی مستقیم</span>
+                    <span>مسیریابی با گوگل‌مپ</span>
                   </a>
                   <NeshanDirectionsButton size="sm" className="w-full sm:w-auto" />
                 </div>
               </div>
               <NeshanMapEmbed className="rounded-none ring-0" />
-              <p className="px-4 py-2.5 text-xs leading-5 text-muted-foreground">
-                مسیریابی مستقیم با گوگل مپس انجام می‌شود. در نشان، ابتدا صحت
-                موقعیت نمایش‌داده‌شده را بررسی کرده و سپس «مسیر» را انتخاب کنید.
-              </p>
             </section>
           </motion.aside>
 
