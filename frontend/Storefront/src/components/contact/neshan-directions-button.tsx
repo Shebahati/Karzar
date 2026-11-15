@@ -10,7 +10,7 @@ type NeshanDirectionsButtonProps = {
 };
 
 /**
- * CTA — routes from the visitor's current location to the confirmed store coordinates.
+ * Opens the owner's verified Neshan place pin; users can select Route in Neshan.
  */
 export function NeshanDirectionsButton({
   className,
@@ -22,6 +22,7 @@ export function NeshanDirectionsButton({
   return (
     <a
       href={STORE_NESHAN_DIRECTIONS_URL}
+      aria-label="مشاهده موقعیت فروشگاه در نشان؛ برای مسیریابی گزینه مسیر را انتخاب کنید"
       target="_blank"
       rel="noopener noreferrer"
       className={cn(
@@ -34,12 +35,12 @@ export function NeshanDirectionsButton({
         size === "lg" && "h-11 gap-2 px-5 text-[15px]",
         isDark
           ? "bg-primary text-white shadow-btn-primary hover-fine:bg-karzar-600"
-          : "bg-primary text-white hover-fine:bg-karzar-600",
+          : "border border-primary/30 bg-card text-primary hover-fine:bg-primary/5",
         className,
       )}
     >
       <Discovery set="bold" size="small" />
-      <span>مسیریابی با نشان</span>
+      <span>مشاهده در نشان</span>
     </a>
   );
 }
