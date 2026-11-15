@@ -29,8 +29,27 @@ export const STORE_ADDRESS_COUNTRY = "IR";
 /** Neshan place ID supplied by the owner via the official iframe embed. */
 export const STORE_NESHAN_PLACE_ID = "711a38050ef9c20948d8dc88589869e0";
 
-/** Exact confirmed marker coordinates from the Neshan iframe URL. */
+/**
+ * KarZar Tools business location, owner-corrected from the Google Maps
+ * "KarZar Tools" listing on 2026-11-15. The previous Neshan iframe
+ * coordinates were associated with the neighboring "Abzar moghiim" listing
+ * in Google Maps and MUST NOT be used for direct Google directions.
+ *
+ * Owner-provided listing feature key:
+ * 0x3f8e01002501921b:0xf1af8e0b47b31b9f
+ * This Google feature key is NOT a Google Maps URL API destination_place_id.
+ */
 export const STORE_GEO = {
+  latitude: 35.6873,
+  longitude: 51.40428,
+} as const;
+
+/**
+ * Exact original coordinates encoded in the owner-supplied Neshan iframe.
+ * Kept separately so the iframe is not silently rewritten to coordinates
+ * inconsistent with its Neshan place ID. Verify the Neshan place separately.
+ */
+export const STORE_NESHAN_EMBED_GEO = {
   latitude: 35.687073995675725,
   longitude: 51.404335992844516,
 } as const;
@@ -48,7 +67,7 @@ export const STORE_NESHAN_DIRECTIONS_URL = STORE_MAPS_URL;
 
 /**
  * Google's documented cross-platform directions URL opens a driving route
- * to the identical, owner-confirmed Neshan coordinates. With device location
+ * to the owner's corrected Google Maps KarZar Tools listing location. With device location
  * available it can launch navigation; otherwise it asks for an origin.
  * https://developers.google.com/maps/documentation/urls/get-started
  */
@@ -56,7 +75,7 @@ export const STORE_GOOGLE_DIRECTIONS_URL =
   `https://www.google.com/maps/dir/?api=1&destination=${STORE_GEO.latitude}%2C${STORE_GEO.longitude}&travelmode=driving&dir_action=navigate`;
 
 /** Embedded map exactly as shared by the store owner. */
-export const STORE_NESHAN_EMBED_URL = `https://neshan.org/maps/iframe/places/711a38050ef9c20948d8dc88589869e0#c35.687-51.410-15z-0p/35.687073995675725/51.404335992844516`;
+export const STORE_NESHAN_EMBED_URL = `https://neshan.org/maps/iframe/places/${STORE_NESHAN_PLACE_ID}#c35.687-51.410-15z-0p/${STORE_NESHAN_EMBED_GEO.latitude}/${STORE_NESHAN_EMBED_GEO.longitude}`;
 
 export const STORE_EMAIL = "info@karzartools.com";
 
