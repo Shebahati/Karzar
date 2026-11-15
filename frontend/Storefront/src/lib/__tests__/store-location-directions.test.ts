@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   STORE_GEO,
   STORE_GOOGLE_DIRECTIONS_URL,
+  STORE_GOOGLE_MAPS_FEATURE_ID,
   STORE_MAPS_URL,
   STORE_NESHAN_DIRECTIONS_URL,
   STORE_NESHAN_EMBED_URL,
@@ -23,21 +24,37 @@ describe("store contact navigation links", () => {
     expect(STORE_GEO).not.toEqual(STORE_NESHAN_EMBED_GEO);
   });
 
-  it("routes to KarZar Tools on Google's published Maps URLs contract", () => {
-    const url = new URL(STORE_GOOGLE_DIRECTIONS_URL);
-    expect(url.protocol).toBe("https:");
-    expect(url.hostname).toBe("www.google.com");
-    expect(url.pathname).toBe("/maps/dir/");
-    expect(url.searchParams.get("api")).toBe("1");
-    expect(url.searchParams.get("destination")).toBe(
-      "35.6873,51.40428",
+  it("uses the exact KarZar business ID from the owner-supplied Google Maps place URL", () => {
+    expect(STORE_GOOGLE_MAPS_FEATURE_ID).toBe(
+      "0x3f8e01002501921b:0xf1af8e0b47b31b9f",
     );
-    expect(url.searchParams.get("destination")).not.toBe(
-      "35.687073995675725,51.404335992844516",
+    // Nearby Abzar moghiim is a different registered Google Maps business.
+    expect(STORE_GOOGLE_MAPS_FEATURE_ID).not.toBe(
+      "0x3f8e0122412edbb1:0x3c771d9d3cae8977",
     );
-    expect(url.searchParams.get("travelmode")).toBe("driving");
-    expect(url.searchParams.get("dir_action")).toBe("navigate");
-    expect(url.searchParams.has("origin")).toBe(false);
+  });
+
+  it("routes by the KarZar business entity, not by reverse-geocoded coordinates", () => {
+    // Google's documented Places API directionsUri contains a 1s<feature-id>
+    // entity target. No fixed origin or nearby point coordinates are used.
+    const route = new URL(STORE_GOOGLE_DIRECTIONS_URL);
+    expect(route.protocol).toBe("https:");
+    expect(route.hostname).toBe("www.google.com");
+    expect(route.pathname).toContain("/maps/dir/");
+    expect(route.pathname).toContain(
+      "1s0x3f8e01002501921b:0xf1af8e0b47b31b9f",
+    );
+    expect(route.pathname).toContain("!3e0");
+    expect(STORE_GOOGLE_DIRECTIONS_URL).not.toContain(
+      "0x3f8e0122412edbb1:0x3c771d9d3cae8977",
+    );
+    expect(STORE_GOOGLE_DIRECTIONS_URL).not.toContain(
+      "destination=35.6873",
+    );
+    expect(STORE_GOOGLE_DIRECTIONS_URL).not.toContain(
+      "35.687073995675725",
+    );
+    expect(STORE_GOOGLE_DIRECTIONS_URL).not.toContain("51.399468");
   });
 
   it("does not silently move the still-unverified Neshan iframe place marker", () => {
