@@ -38,9 +38,22 @@ export const STORE_GEO = {
 /** Original owner-confirmed shared pin; used by address links and structured data. */
 export const STORE_MAPS_URL = "https://nshn.ir/71_bvEA-_xO63F";
 
-/** Open Neshan routing with the store coordinates as the destination. */
-export const STORE_NESHAN_DIRECTIONS_URL =
-  `https://neshan.org/maps#/dir/currentLocation/${STORE_GEO.latitude},${STORE_GEO.longitude}`;
+/**
+ * The owner-confirmed Neshan place URL opens the exact store pin.
+ * Do not advertise a fabricated Neshan web directions hash route: Neshan's
+ * cross-platform routing deep links are not reliable browser fallbacks.
+ * A visitor can choose "Route" from the opened Neshan place page/app.
+ */
+export const STORE_NESHAN_DIRECTIONS_URL = STORE_MAPS_URL;
+
+/**
+ * Google's documented cross-platform directions URL opens a driving route
+ * to the identical, owner-confirmed Neshan coordinates. With device location
+ * available it can launch navigation; otherwise it asks for an origin.
+ * https://developers.google.com/maps/documentation/urls/get-started
+ */
+export const STORE_GOOGLE_DIRECTIONS_URL =
+  `https://www.google.com/maps/dir/?api=1&destination=${STORE_GEO.latitude}%2C${STORE_GEO.longitude}&travelmode=driving&dir_action=navigate`;
 
 /** Embedded map exactly as shared by the store owner. */
 export const STORE_NESHAN_EMBED_URL = `https://neshan.org/maps/iframe/places/711a38050ef9c20948d8dc88589869e0#c35.687-51.410-15z-0p/35.687073995675725/51.404335992844516`;
