@@ -207,6 +207,47 @@ describe("CSP nonce request/response propagation", () => {
   });
 });
 
+describe("Contact-only Neshan iframe CSP", () => {
+  it.each(["/contact", "/contact/"])(
+    "allows the Neshan iframe only on %s, preserving nonce and clickjacking protections",
+    async (pathname) => {
+      const res = await middleware(
+        new NextRequest(`https://www.karzartools.com${pathname}`),
+      );
+      const csp = res.headers.get("content-security-policy") ?? "";
+      const requestCsp = middlewareRequestHeader(
+        res,
+        "content-security-policy",
+      );
+
+      expect(csp).toContain(
+        "frame-src https://www.googletagmanager.com https://neshan.org https://*.neshan.org",
+      );
+      expect(requestCsp).toBe(csp);
+      expect(csp).toContain("frame-ancestors 'none'");
+      expect(res.headers.get("x-frame-options")).toBe("DENY");
+      expect(scriptSrcDirective(csp)).not.toContain("neshan.org");
+      expect(csp).toMatch(/'nonce-[^']+'/);
+    },
+  );
+
+  it.each(["/", "/catalog", "/contact-us"])(
+    "does not permit Neshan framing on %s",
+    async (pathname) => {
+      const res = await middleware(
+        new NextRequest(`https://www.karzartools.com${pathname}`),
+      );
+      const csp = res.headers.get("content-security-policy") ?? "";
+      expect(csp).toContain(
+        "frame-src https://www.googletagmanager.com;",
+      );
+      expect(csp).not.toContain("https://neshan.org");
+      expect(csp).not.toContain("https://*.neshan.org");
+      expect(res.headers.get("x-frame-options")).toBe("DENY");
+    },
+  );
+});
+
 describe("category slug HTTP 301 (middleware)", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
