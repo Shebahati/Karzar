@@ -225,8 +225,8 @@ describe("buildSitewideJsonLd", () => {
       },
       geo: {
         "@type": "GeoCoordinates",
-        latitude: 35.687073995675725,
-        longitude: 51.404335992844516,
+        latitude: 35.6873,
+        longitude: 51.40428,
       },
     });
     expect(org).not.toHaveProperty("openingHours");
