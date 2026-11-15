@@ -10,7 +10,7 @@ type NeshanDirectionsButtonProps = {
 };
 
 /**
- * Opens the owner's verified Neshan place pin; users can select Route in Neshan.
+ * Opens the previously supplied Neshan pin; verify the address before selecting Route.
  */
 export function NeshanDirectionsButton({
   className,
