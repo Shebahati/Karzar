@@ -23,6 +23,7 @@ import { useSubmitContact } from "@/features/checkout/queries";
 import {
   STORE_ADDRESS_FA,
   STORE_ADDRESS_MAP_CAPTION_FA,
+  STORE_GOOGLE_DIRECTIONS_URL,
   STORE_EMAIL,
   STORE_LANDLINE_DISPLAY,
   STORE_LANDLINE_E164,
@@ -179,7 +180,19 @@ export function ContactView() {
                     {STORE_ADDRESS_MAP_CAPTION_FA}
                   </p>
                 </div>
-                <NeshanDirectionsButton size="sm" className="w-full shrink-0 sm:w-auto" />
+                <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+                  <a
+                    href={STORE_GOOGLE_DIRECTIONS_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="مسیریابی با گوگل‌مپ تا فروشگاه ابزار کارزار"
+                    className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-primary px-3.5 text-xs font-bold text-white transition-colors hover-fine:bg-karzar-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:w-auto"
+                  >
+                    <Location set="bold" size="small" />
+                    <span>مسیریابی با گوگل‌مپ</span>
+                  </a>
+                  <NeshanDirectionsButton size="sm" className="w-full sm:w-auto" />
+                </div>
               </div>
               <NeshanMapEmbed className="rounded-none ring-0" />
             </section>
