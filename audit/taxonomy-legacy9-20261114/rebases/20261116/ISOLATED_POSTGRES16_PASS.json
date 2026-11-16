@@ -1,0 +1,20 @@
+{
+  "status": "PASS",
+  "mode": "ISOLATED_NETWORK_NONE_DISPOSABLE_POSTGRES_16",
+  "original_snapshot_not_live": true,
+  "temporary_owner_approval_not_valid_for_production": true,
+  "products": 1385,
+  "category_baseline": 135,
+  "moved": 377,
+  "new_categories_test_only": 6,
+  "stages": [
+    "SANDBOX_SEEDED_1385_135",
+    "VALIDATE_ONLY_ROLLBACK_PASS",
+    "NAME_HASH_DRIFT_BLOCKED",
+    "ISOLATED_APPLY_PASS_377",
+    "ISOLATED_ROLLBACK_PASS_377",
+    "REPLAY_ROLLBACK_BLOCKED"
+  ],
+  "production_access": false,
+  "production_write": false
+}

@@ -197,6 +197,7 @@ class TestLegacy9(unittest.TestCase):
         self.assertIn('kz9_affected',sql)
         self.assertIn('LEGACY9 update mismatch % expected 377',sql)
         self.assertIn('categories=6',sql)
+        self.assertRegex(sql, r"RAISE NOTICE 'LEGACY9_TRANSACTION_GATES_PASS moved=% categories=6 manifest=[a-f0-9]{64}', n;")
         self.assertTrue(sql.endswith('ROLLBACK;\n'))
         self.assertNotIn('COMMIT;',sql)
 

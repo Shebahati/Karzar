@@ -458,7 +458,7 @@ BEGIN
   FROM kz9_affected a;
   GET DIAGNOSTICS logs = ROW_COUNT;
   IF logs <> {len(moves)} THEN RAISE EXCEPTION 'LEGACY9 audit log count %',logs; END IF;
-  RAISE NOTICE 'LEGACY9_TRANSACTION_GATES_PASS moved=% categories={len(cats)} manifest={mh}';
+  RAISE NOTICE 'LEGACY9_TRANSACTION_GATES_PASS moved=% categories={len(cats)} manifest={mh}', n;
 END
 $kz9$;
 '''

@@ -30,6 +30,10 @@ from legacy9_migration import audit, load_owner_release, render_sql, GateError, 
 from legacy9_rollback import render_rollback_sql
 
 POSTGRES_IMAGE = "postgres:16-bookworm"
+ALLOWED_POSTGRES_IMAGES = {
+    "postgres:16-bookworm",
+    "postgres:16-alpine",
+}
 DB = "karzar_legacy9_sandbox"
 DB_USER = "legacy9_sandbox"
 
@@ -44,7 +48,7 @@ def call(args: list[str], *, check: bool = True) -> subprocess.CompletedProcess:
     return result
 
 
-def assert_local_docker() -> None:
+def assert_local_docker(image: str = POSTGRES_IMAGE) -> None:
     if os.environ.get("DOCKER_HOST") or os.environ.get("DOCKER_CONTEXT"):
         raise GateError("remote_or_overridden_docker_context_forbidden")
     host = socket.gethostname()
@@ -56,7 +60,7 @@ def assert_local_docker() -> None:
     daemon = call(["docker", "info", "--format", "{{.Name}}"]).stdout.strip()
     if daemon == "srv5944957438" or "karzar-vps" in daemon:
         raise GateError("production_docker_daemon_forbidden")
-    call(["docker", "image", "inspect", POSTGRES_IMAGE])
+    call(["docker", "image", "inspect", image])
 
 
 def build_csv(rows: list[dict[str, str]], columns: list[str]) -> str:
@@ -128,9 +132,9 @@ def check_assignments(container: str, original: dict[str, str]) -> None:
 
 
 def run(products: Path, categories: Path, report: Path, image: str) -> dict:
-    if image != POSTGRES_IMAGE:
+    if image not in ALLOWED_POSTGRES_IMAGES:
         raise GateError("unapproved_postgres_image")
-    assert_local_docker()
+    assert_local_docker(image)
     root = Path(__file__).resolve().parents[2] / "audit/taxonomy-legacy9-20261114"
     a = audit(products, categories, root / "locked_sku_decisions_1385.csv",
               root / "sku_evidence_1385.csv", root / "category_proposals_v2.csv")
@@ -190,14 +194,39 @@ CREATE TABLE product_change_logs (
               "-e", "POSTGRES_DB=" + DB, image])
         stages = []
         try:
-            for _ in range(100):
-                ready = call(["docker", "exec", container, "pg_isready", "-U", DB_USER, "-d", DB],
-                             check=False)
-                if ready.returncode == 0:
+            # Wait for the FINAL server, not the temporary initdb server.
+            for _ in range(120):
+                pid1 = call(
+                    ["docker", "exec", container, "sh", "-c",
+                     "cat /proc/1/comm"],
+                    check=False,
+                )
+                if pid1.returncode != 0 or pid1.stdout.strip() != "postgres":
+                    time.sleep(0.5)
+                    continue
+
+                ready = call(
+                    ["docker", "exec", container, "pg_isready",
+                     "-U", DB_USER, "-d", DB],
+                    check=False,
+                )
+                if ready.returncode != 0:
+                    time.sleep(0.5)
+                    continue
+
+                probe = call(
+                    ["docker", "exec", container, "psql",
+                     "-X", "-A", "-t", "-v", "ON_ERROR_STOP=1",
+                     "-U", DB_USER, "-d", DB,
+                     "-c", "SELECT current_database()"],
+                    check=False,
+                )
+                if probe.returncode == 0 and probe.stdout.strip() == DB:
                     break
-                time.sleep(0.3)
+
+                time.sleep(0.5)
             else:
-                raise RuntimeError("isolated_postgres_start_failed")
+                raise RuntimeError("isolated_postgres_final_server_not_ready")
             execute_file(container, td / "schema.sql", "/tmp/schema.sql")
             for name in ("categories", "products"):
                 call(["docker", "cp", str(td / (name + ".csv")),
@@ -247,7 +276,15 @@ CREATE TABLE product_change_logs (
             stages.append("REPLAY_ROLLBACK_BLOCKED")
 
         finally:
-            call(["docker", "rm", "-f", container], check=False)
+            logs = call(["docker", "logs", container], check=False)
+            try:
+                report.parent.mkdir(parents=True, exist_ok=True)
+                Path(str(report) + ".docker.log").write_text(
+                    logs.stdout + logs.stderr,
+                    encoding="utf-8",
+                )
+            finally:
+                call(["docker", "rm", "-f", container], check=False)
     output = {
         "status": "PASS", "mode": "ISOLATED_NETWORK_NONE_DISPOSABLE_POSTGRES_16",
         "original_snapshot_not_live": True, "temporary_owner_approval_not_valid_for_production": True,
