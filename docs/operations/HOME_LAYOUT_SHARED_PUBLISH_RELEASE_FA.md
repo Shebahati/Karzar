@@ -41,8 +41,13 @@
    هیچ کانتینر candidate/DB/API را لمس نکنید.
 ۲. نسخهٔ Admin را از کانتینر فعلی **قبل از هر بازاستقرار** بردارید و در جای امن
    backup کنید. هش هر دو فایل و ID کانتینرها را حفظ کنید.
-۳. فضای میزبان پیشنهادشده: `/opt/karzar/state/home-layout/`. فقط اپراتور
-   مجاز آن را بسازد؛ با مجوز مناسب UID/GID واقعی runtime، نه `chmod 777`.
+۳. فضای میزبان پیشنهادشده: `/opt/karzar/state/home-layout/`. بررسی واقعی
+   2026-11-17 نشان داد هر دو کانتینر با `uid=1001(nextjs)` و
+   `gid=65534(nogroup)` اجرا می‌شوند و `HostConfig.Binds=null` است.
+   مسیر میزبان با `owner=1001:65534` و `mode=0750`، فایل با
+   `owner=1001:65534` و `mode=0640` ساخته شود؛ هرگز `chmod 777` نشود.
+   `docker cp` از کانتینر را root-owned فرض کنید و پس از کپی، مالکیت
+   فایل مشترک را صریحاً تعیین کنید. فایل backup جداگانه و root-only بماند.
 ۴. مقدار اولیهٔ `home-layout.json` باید دقیقاً فایل فعلی `karzar_admin`
    باشد. با `python3 -m json.tool` اعتبارسنجی کنید. علاوه بر آن **assert**
    کنید `publishedAt` برابر Snapshot بالا و `carousel-industrial.enabled`
@@ -95,3 +100,14 @@
 
 Hero Studio و API-read هیرو، انتخاب محصولات پرفروش، taxonomy phase 1،
 و مهاجرت مرکزی Home Layout به PostgreSQL در این PR تغییر نمی‌کنند.
+
+## وضعیت runtime مشاهده‌شده (2026-11-17)
+
+```
+karzar_admin: User=nextjs, uid=1001, gid=65534, Binds=null
+karzar_shop:  User=nextjs, uid=1001, gid=65534, Binds=null
+```
+
+این داده‌ها فقط وضعیت زمان بررسی را توصیف می‌کنند. پیش از cutover باید دوباره
+`docker inspect` و `docker exec ... id` بررسی شوند. تا زمان تصویب و اجرای
+release، هیچ تغییر برنامه‌ای در این دو کانتینر نباید اعمال شود.
