@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 
 import {
   normalizeHomeLayoutPack,
@@ -150,6 +150,9 @@ export async function POST(request: NextRequest) {
 
 /** Admin reads the shared source after cutover; legacy local snapshot before it. */
 export async function GET() {
+  if (process.env.HOME_LAYOUT_SHARED_DIR?.trim() && !sharedFile()) {
+    return noStore({ error: "invalid_shared_layout_config" }, 503);
+  }
   const target = sharedFile() ??
     path.join(process.cwd(), "public", "home-layout.json");
   try {
