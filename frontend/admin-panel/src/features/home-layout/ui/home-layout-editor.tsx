@@ -59,6 +59,7 @@ export function HomeLayoutEditor() {
 
   const [pack, setPack] = useState<HomeLayoutPack | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -67,16 +68,18 @@ export function HomeLayoutEditor() {
     let cancelled = false;
     (async () => {
       setLoading(true);
+      setLoadError(null);
       try {
         const loaded = await loadHomeLayoutPack();
         if (!cancelled) {
           setPack(loaded);
           setDirty(false);
         }
-      } catch {
+      } catch (err) {
         if (!cancelled) {
-          setPack(createDefaultHomeLayoutPack());
-          toast.error("بارگذاری چیدمان هوم ناموفق بود — پیش‌فرض بارگذاری شد");
+          setPack(null);
+          setLoadError(err instanceof Error ? err.message : "بارگذاری چیدمان ناموفق بود");
+          toast.error("بارگذاری چیدمان هوم ناموفق بود؛ انتشار تا رفع خطا غیرفعال است");
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -168,6 +171,19 @@ export function HomeLayoutEditor() {
     } finally {
       setPublishing(false);
     }
+  }
+
+  if (!loading && !pack) {
+    return (
+      <div role="alert" className="mx-auto max-w-3xl rounded-xl border border-destructive/40 p-6">
+        <p className="font-bold text-destructive">دریافت تنظیمات صفحه اصلی ناموفق بود</p>
+        <p className="mt-2 text-sm">{loadError ?? "منبع منتشرشده در دسترس نیست"}</p>
+        <p className="mt-2 text-sm">برای جلوگیری از بازنویسی تنظیمات، ویرایش و انتشار متوقف شده است.</p>
+        <Button type="button" className="mt-4" onClick={() => window.location.reload()}>
+          تلاش دوباره
+        </Button>
+      </div>
+    );
   }
 
   if (loading || !pack) {
