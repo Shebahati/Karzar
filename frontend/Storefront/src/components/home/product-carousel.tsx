@@ -6,7 +6,6 @@ import { ChevronLeft } from "react-iconly";
 import { ProductCard, ProductCardSkeleton } from "@/components/product/product-card";
 import { AutoCarousel } from "@/components/ui/auto-carousel";
 import { isPlpLcpIndex } from "@/lib/cwv";
-import { hasPublicProductImage } from "@/lib/product-image";
 import { CuratedCategoryIconImg } from "@/components/ui/curated-category-icon-img";
 import { cn } from "@/lib/utils";
 import type { ProductSummary } from "@/types/product";
@@ -190,7 +189,7 @@ export function ProductCarousel({
         ? "w-[167px] md:w-[196px]"
         : "w-[210px] sm:w-[250px]";
   const leadWidth = "w-[148px]";
-  const visibleProducts = products.filter(hasPublicProductImage);
+  const visibleProducts = products;
 
   if (isLoading) {
     if (isDeal && lead) {
