@@ -96,6 +96,44 @@
 معنای «وضعیت نامشخص» است و **به معنی rollback خودکار نیست**.
 هیچ UPDATE/DELETE در دیتابیس یا تغییر category انجام نمی‌شود.
 
+## استقرار از وضعیت واقعی ۱۷ نوامبر ۲۰۲۶
+
+بررسی مالک در VPS (خواندنی):
+
+| سرویس | Image revision | Image digest |
+| --- | --- | --- |
+| Shop | `ce04154af8db541ed6e6eea493dffa7e62bb9f08` | `sha256:6d9d0fc3cf721419ee0b2aecdb32538bd6f8f5c2f34f404a4eed920b7d2d0677` |
+| Admin | `f6dfe3c3a43d52b86e2b2220c05447df18a25df9` | `sha256:26b4485c6248556a4261ea38f25ca4fd67693ece1d7421c7d7df61186bf0f130` |
+
+- هر دو `bridge`، `unless-stopped`، `Binds=null` هستند. Shop روی
+  `127.0.0.1:3000` و Admin روی `127.0.0.1:3001` فعال‌اند. در زمان
+  بررسی `3010` و `3011` شنونده نداشتند؛ هنگام candidate دوباره چک شوند.
+- فضای خالی root filesystem حدود **۱۵ GiB** است (۸۵٪ پر). **روی VPS build نکنید**؛
+  تنها images از قبل ساخته‌شده با بررسی digest و برچسب revision وارد شود.
+  قبل از `docker load` اندازهٔ bundle و `docker system df` بررسی شود.
+- **Admin روی `f6dfe3c3` قدیمی‌تر از Shop روی `ce04154a` است**؛
+  جهش به یک image ساخته‌شده از main به‌معنی تغییرات غیرمرتبط Admin نیز
+  هست. انتشار مستقل Admin/Shop نیازمند diff audit و تأیید مالک است؛
+  فرض برسان‌بودن کد تولید وجود ندارد.
+- فایل مشترک روی میزبان **با تأیید کاربر ساخته شده**، بدون تعویض کانتینر:
+  `/opt/karzar/state/home-layout/home-layout.json` (UID 1001,
+  GID 65534, mode 0640). فایل پشتیبان:
+  `/opt/karzar/state/home-layout-backups/admin-20261117T094047Z.json`.
+  SHA256 مشترک:
+  `41dc02419b9762360cc3112d4b2234af7fca27b0de8f7e22adf9b8f8e09bc5a5`.
+  بعد از هر مرحله قبل از publish جدید، وضعیت را دوباره چک کنید.
+- **`deploy-frontend.sh` فعلی unsafe است**: هر دو container را حذف
+  و بدون volume و rollback می‌سازد. برای این پروژه از آن استفاده
+  نکنید. حتی deploymentهای storefront-only/admin-only فعلی snapshot
+  کانتینر **قدیمی و بدون mount** را capture می‌کنند؛ پس قبل از اولین
+  cutover به release path اختصاصی و تست‌شده برای inject کردن mount
+  و runtime env نیاز است، نه اجرای اسکریپت قدیمی به‌شکل عادی.
+- Candidate باید فایل stage جدا از live داشته باشد؛ هرگز کپی shared live
+  را با Admin candidate در حالت write mount نکنید. برای smoke publish،
+  آدرس verify باید Shop candidate را هدف بگیرد، نه Shop اصلی.
+- گیت‌های CI قبلی pass نشده‌اند. PR باید Draft بماند تا typecheck،
+  lint، test و candidate smoke واقعی با نتیجه ثبت‌شده تمام شود.
+
 ## خارج از محدوده
 
 Hero Studio و API-read هیرو، انتخاب محصولات پرفروش، taxonomy phase 1،
