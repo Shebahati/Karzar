@@ -2,12 +2,9 @@
 
 import { useQuery } from "@tanstack/react-query";
 import {
-  defaultHomeLayoutPack,
   normalizeHomeLayoutPack,
   type HomeLayoutPack,
 } from "@/types/home-layout";
-
-const PLACEHOLDER_PACK = defaultHomeLayoutPack();
 
 async function fetchHomeLayoutPack(): Promise<HomeLayoutPack> {
   const res = await fetch("/api/storefront/home-layout", { cache: "no-store" });
@@ -21,6 +18,5 @@ export function useHomeLayoutPack() {
     queryFn: fetchHomeLayoutPack,
     staleTime: 30_000,
     retry: false,
-    placeholderData: PLACEHOLDER_PACK,
   });
 }
