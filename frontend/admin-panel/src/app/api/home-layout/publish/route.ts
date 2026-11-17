@@ -1,90 +1,170 @@
-import { promises as fs } from "fs";
-import path from "path";
-import { NextResponse } from "next/server";
+import { randomUUID } from "node:crypto";
+import { promises as fs } from "node:fs";
+import path from "node:path";
+import { NextRequest, NextResponse } from "next/server";
 
 import {
   normalizeHomeLayoutPack,
   validateHomeLayoutPack,
   type HomeLayoutPack,
 } from "@/entities/home-layout";
+import { matchesPublishedHomeLayout } from "@/features/home-layout/lib/verify-home-layout";
+import { ADMIN_SESSION_COOKIE } from "@/lib/session-cookie";
+import { verifyAdminSessionValue } from "@/lib/admin-session-token";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
-function resolveWriteTargets(): string[] {
-  const adminPublic = path.join(process.cwd(), "public", "home-layout.json");
-  const targets = [adminPublic];
-
-  const storefrontPublic = path.resolve(
-    process.cwd(),
-    "..",
-    "Storefront",
-    "public",
-    "home-layout.json",
-  );
-  targets.push(storefrontPublic);
-
-  return targets;
+function sharedFile(): string | null {
+  const dir = process.env.HOME_LAYOUT_SHARED_DIR?.trim();
+  if (!dir || !path.isAbsolute(dir)) return null;
+  return path.join(dir, "home-layout.json");
 }
 
-export async function POST(request: Request) {
-  let body: unknown;
+function verificationUrl(): URL | null {
   try {
-    body = await request.json();
+    const url = new URL(process.env.HOME_LAYOUT_VERIFY_URL ?? "");
+    if (url.pathname !== "/api/storefront/home-layout") return null;
+    if (url.protocol !== "https:" &&
+        !(process.env.NODE_ENV !== "production" && url.hostname === "localhost")) {
+      return null;
+    }
+    return url;
   } catch {
-    return NextResponse.json({ ok: false, error: "invalid_json" }, { status: 400 });
+    return null;
+  }
+}
+
+function noStore(body: unknown, status = 200) {
+  return NextResponse.json(body, {
+    status,
+    headers: { "Cache-Control": "no-store" },
+  });
+}
+
+/**
+ * Publish only through a host-persisted, shared mount. Never treat an admin-local
+ * file write as a successful storefront publish. The read-back gate checks the
+ * actual public Storefront BFF before reporting success.
+ */
+export async function POST(request: NextRequest) {
+  const signedCookie = request.cookies.get(ADMIN_SESSION_COOKIE)?.value;
+  if (!(await verifyAdminSessionValue(signedCookie))) {
+    return noStore({ ok: false, error: "unauthorized" }, 401);
+  }
+  const expectedOrigin = process.env.HOME_LAYOUT_ADMIN_ORIGIN?.trim() ||
+    new URL(request.url).origin;
+  if (!request.headers.get("origin") ||
+      request.headers.get("origin") !== expectedOrigin) {
+    return noStore({ ok: false, error: "invalid_origin" }, 403);
+  }
+  if (!request.headers.get("content-type")?.startsWith("application/json")) {
+    return noStore({ ok: false, error: "invalid_content_type" }, 415);
   }
 
-  const pack = normalizeHomeLayoutPack(body);
+  const target = sharedFile();
+  const verifyUrl = verificationUrl();
+  if (!target || !verifyUrl) {
+    return noStore({
+      ok: false,
+      error: "publication_not_configured",
+      message_fa: "انتشار صفحه اصلی فعال نیست: مسیر مشترک یا آدرس تأیید فروشگاه تنظیم نشده است.",
+    }, 503);
+  }
+
+  let input: unknown;
+  try {
+    input = await request.json();
+  } catch {
+    return noStore({ ok: false, error: "invalid_json" }, 400);
+  }
+  if (!input || typeof input !== "object" ||
+      (input as { version?: unknown }).version !== 1 ||
+      !Array.isArray((input as { sections?: unknown }).sections) ||
+      !(input as { sections: unknown[] }).sections.length) {
+    return noStore({ ok: false, error: "invalid_pack" }, 400);
+  }
+
+  const pack = normalizeHomeLayoutPack(input);
+  if (pack.sections.length !== (input as { sections: unknown[] }).sections.length) {
+    return noStore({ ok: false, error: "invalid_sections" }, 400);
+  }
   const issues = validateHomeLayoutPack(pack);
   if (issues.length) {
-    return NextResponse.json(
-      { ok: false, error: "invalid_pack", issues },
-      { status: 400 },
-    );
+    return noStore({ ok: false, error: "invalid_pack", issues }, 400);
   }
 
   const published: HomeLayoutPack = {
     ...pack,
     publishedAt: new Date().toISOString(),
   };
+  let tempFile: string | null = null;
+  try {
+    // Refuse first publish until operations has seeded the shared volume with
+    // the actual Admin snapshot. This preserves the owner's 2026-11-15 edits.
+    const current = await fs.stat(target);
+    if (!current.isFile()) throw new Error("shared file not regular");
+    tempFile = path.join(path.dirname(target), `.home-layout.${randomUUID()}.tmp`);
+    await fs.writeFile(tempFile, JSON.stringify(published, null, 2), { flag: "wx" });
+    await fs.rename(tempFile, target);
+    tempFile = null;
+  } catch {
+    return noStore({
+      ok: false,
+      error: "shared_write_failed",
+      message_fa: "فایل مشترک صفحه اصلی در دسترس یا قابل نوشتن نیست. انتشار انجام نشد.",
+    }, 503);
+  } finally {
+    if (tempFile) await fs.unlink(tempFile).catch(() => undefined);
+  }
 
-  const payload = JSON.stringify(published, null, 2);
-  const written: string[] = [];
-  const failed: string[] = [];
-
-  for (const target of resolveWriteTargets()) {
-    try {
-      await fs.mkdir(path.dirname(target), { recursive: true });
-      await fs.writeFile(target, payload, "utf8");
-      written.push(target);
-    } catch {
-      failed.push(target);
+  try {
+    verifyUrl.searchParams.set("_published", published.publishedAt!);
+    const response = await fetch(verifyUrl, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(8_000),
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok || !matchesPublishedHomeLayout(published, await response.json())) {
+      throw new Error("storefront returned different layout");
     }
+  } catch {
+    // The shared write MAY have succeeded. Do not report a false green publish;
+    // operators must check Storefront BFF before trying again.
+    return noStore({
+      ok: false,
+      error: "storefront_not_verified",
+      publishedAt: published.publishedAt,
+      message_fa: "تنظیمات در مسیر مشترک نوشته شدند اما نمایش همان نسخه در فروشگاه تأیید نشد؛ وضعیت انتشار نامشخص است.",
+    }, 502);
   }
 
-  if (!written.length) {
-    return NextResponse.json(
-      { ok: false, error: "write_failed", failed },
-      { status: 500 },
-    );
-  }
-
-  return NextResponse.json({
+  return noStore({
     ok: true,
+    verified: true,
     publishedAt: published.publishedAt,
     sectionCount: published.sections.length,
     enabledCount: published.sections.filter((s) => s.enabled).length,
-    written,
-    failed,
   });
 }
 
+/** Admin reads the shared source after cutover; legacy local snapshot before it. */
 export async function GET() {
-  const target = path.join(process.cwd(), "public", "home-layout.json");
+  const target = sharedFile() ??
+    path.join(process.cwd(), "public", "home-layout.json");
   try {
-    const raw = await fs.readFile(target, "utf8");
-    return NextResponse.json(normalizeHomeLayoutPack(JSON.parse(raw)));
+    const data: unknown = JSON.parse(await fs.readFile(target, "utf8"));
+    if (!data || typeof data !== "object" ||
+        (data as { version?: unknown }).version !== 1 ||
+        !Array.isArray((data as { sections?: unknown }).sections) ||
+        !(data as { sections: unknown[] }).sections.length) {
+      throw new Error("invalid layout file");
+    }
+    return noStore(normalizeHomeLayoutPack(data));
   } catch {
-    return NextResponse.json(normalizeHomeLayoutPack(null));
+    if (sharedFile()) {
+      return noStore({ error: "shared_layout_unavailable" }, 503);
+    }
+    return noStore(normalizeHomeLayoutPack(null));
   }
 }
