@@ -61,11 +61,9 @@ export async function publishHomeLayoutPack(pack: HomeLayoutPack): Promise<{
 }
 
 export async function loadHomeLayoutPack(): Promise<HomeLayoutPack> {
-  try {
-    const res = await fetch("/api/home-layout/publish", { cache: "no-store" });
-    if (!res.ok) throw new Error(`بارگذاری تنظیمات صفحه اصلی ناموفق بود (HTTP ${res.status})`);
-    return normalizeHomeLayoutPack(await res.json());
-  } catch (err) {
-    throw err;
+  const res = await fetch("/api/home-layout/publish", { cache: "no-store" });
+  if (!res.ok) {
+    throw new Error(`بارگذاری تنظیمات صفحه اصلی ناموفق بود (HTTP ${res.status})`);
   }
+  return normalizeHomeLayoutPack(await res.json());
 }
