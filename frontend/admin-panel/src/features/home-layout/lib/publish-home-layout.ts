@@ -26,9 +26,12 @@ export async function publishHomeLayoutPack(pack: HomeLayoutPack): Promise<{
     try {
       const err = (await fileRes.json()) as {
         error?: string;
+        message_fa?: string;
         issues?: { message: string }[];
       };
-      if (err.issues?.length) {
+      if (err.message_fa) {
+        detail = err.message_fa;
+      } else if (err.issues?.length) {
         detail = err.issues.map((i) => i.message).join("؛ ");
       } else if (err.error) {
         detail = err.error;
@@ -60,9 +63,9 @@ export async function publishHomeLayoutPack(pack: HomeLayoutPack): Promise<{
 export async function loadHomeLayoutPack(): Promise<HomeLayoutPack> {
   try {
     const res = await fetch("/api/home-layout/publish", { cache: "no-store" });
-    if (!res.ok) return normalizeHomeLayoutPack(null);
+    if (!res.ok) throw new Error(`بارگذاری تنظیمات صفحه اصلی ناموفق بود (HTTP ${res.status})`);
     return normalizeHomeLayoutPack(await res.json());
-  } catch {
-    return normalizeHomeLayoutPack(null);
+  } catch (err) {
+    throw err;
   }
 }
