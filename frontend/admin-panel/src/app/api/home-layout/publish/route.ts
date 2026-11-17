@@ -105,7 +105,7 @@ export async function POST(request: NextRequest) {
     const current = await fs.stat(target);
     if (!current.isFile()) throw new Error("shared file not regular");
     tempFile = path.join(path.dirname(target), `.home-layout.${randomUUID()}.tmp`);
-    await fs.writeFile(tempFile, JSON.stringify(published, null, 2), { flag: "wx" });
+    await fs.writeFile(tempFile, JSON.stringify(published, null, 2), { flag: "wx", mode: 0o640 });
     await fs.rename(tempFile, target);
     tempFile = null;
   } catch {
