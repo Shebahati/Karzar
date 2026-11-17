@@ -44,11 +44,24 @@ export async function publishHomeLayoutPack(pack: HomeLayoutPack): Promise<{
 
   try {
     const data = (await fileRes.json()) as {
-      publishedAt?: string;
+      ok?: unknown;
+      verified?: unknown;
+      publishedAt?: unknown;
     };
+    if (
+      data.ok !== true ||
+      data.verified !== true ||
+      typeof data.publishedAt !== "string" ||
+      !Number.isFinite(Date.parse(data.publishedAt))
+    ) {
+      return {
+        fileOk: false,
+        detail: "انتشار تأیید نشد؛ پاسخ تأیید فروشگاه نامعتبر است.",
+      };
+    }
     const refreshed = normalizeHomeLayoutPack({
       ...payload,
-      publishedAt: data.publishedAt ?? payload.publishedAt,
+      publishedAt: data.publishedAt,
     });
     return {
       fileOk: true,
@@ -56,7 +69,10 @@ export async function publishHomeLayoutPack(pack: HomeLayoutPack): Promise<{
       pack: refreshed,
     };
   } catch {
-    return { fileOk: true, pack: payload };
+    return {
+      fileOk: false,
+      detail: "انتشار تأیید نشد؛ دریافت پاسخ معتبر از فروشگاه ممکن نبود.",
+    };
   }
 }
 
