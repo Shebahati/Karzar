@@ -1,0 +1,167 @@
+{
+  "decision_id": "IR-MARKET-NAMING-SEO-OWNER-DISPLAY-LABELS-20261103",
+  "date": "2026-11-03",
+  "source": "Explicit Owner confirmation in ChatGPT immediately after review of 7 L1 plus 3 Metrology L2 Persian names",
+  "decision_scope": "Owner-approved Persian display names only; no approval of H1, SEO title, slug, redirect, deploy or product-category mapping",
+  "approval_status": "OWNER_APPROVED_TEN_DISPLAY_LABELS",
+  "accepted_label_count": 10,
+  "l1_count": 7,
+  "l2_count": 3,
+  "labels": [
+    {
+      "level": "L1",
+      "stable_code": "KZ.CAT.BUYER_METROLOGY",
+      "display_name_fa": "ابزار اندازه‌گیری",
+      "name_en_architecture": "Metrology & Inspection",
+      "decision": "OWNER_APPROVED_DISPLAY_NAME"
+    },
+    {
+      "level": "L1",
+      "stable_code": "KZ.CAT.BUYER_CUTTING_TOOLS",
+      "display_name_fa": "ابزار برشی و براده‌برداری",
+      "name_en_architecture": "Cutting Tools",
+      "decision": "OWNER_APPROVED_DISPLAY_NAME"
+    },
+    {
+      "level": "L1",
+      "stable_code": "KZ.CAT.BUYER_TOOLHOLDING",
+      "display_name_fa": "ابزارگیر و کولت",
+      "name_en_architecture": "Toolholding",
+      "decision": "OWNER_APPROVED_DISPLAY_NAME"
+    },
+    {
+      "level": "L1",
+      "stable_code": "KZ.CAT.BUYER_WORKHOLDING",
+      "display_name_fa": "سه‌نظام، گیره و فیکسچر",
+      "name_en_architecture": "Workholding & Fixturing",
+      "decision": "OWNER_APPROVED_DISPLAY_NAME"
+    },
+    {
+      "level": "L1",
+      "stable_code": "KZ.CAT.BUYER_MACHINES",
+      "display_name_fa": "ماشین‌آلات و دستگاه‌های صنعتی",
+      "name_en_architecture": "Industrial Machines",
+      "decision": "OWNER_APPROVED_DISPLAY_NAME"
+    },
+    {
+      "level": "L1",
+      "stable_code": "KZ.CAT.BUYER_THREAD_REPAIR",
+      "display_name_fa": "هلی‌کویل و ترمیم رزوه",
+      "name_en_architecture": "Thread Repair & Inserts",
+      "decision": "OWNER_APPROVED_DISPLAY_NAME"
+    },
+    {
+      "level": "L1",
+      "stable_code": "KZ.CAT.BUYER_FLUIDS",
+      "display_name_fa": "روغن و سیالات صنعتی",
+      "name_en_architecture": "Metalworking Fluids",
+      "decision": "OWNER_APPROVED_DISPLAY_NAME"
+    },
+    {
+      "level": "L2",
+      "stable_code": "KZ.CAT.METROLOGY_FAMILY_PRECISION",
+      "display_name_fa": "اندازه‌گیری دقیق",
+      "name_en_architecture": "Precision Measuring Tools",
+      "decision": "OWNER_APPROVED_DISPLAY_NAME"
+    },
+    {
+      "level": "L2",
+      "stable_code": "KZ.CAT.METROLOGY_FAMILY_CNC",
+      "display_name_fa": "اندازه‌گیری و تنظیم CNC",
+      "name_en_architecture": "CNC Machine Metrology",
+      "decision": "OWNER_APPROVED_DISPLAY_NAME"
+    },
+    {
+      "level": "L2",
+      "stable_code": "KZ.CAT.METROLOGY_FAMILY_LABORATORY",
+      "display_name_fa": "تجهیزات آزمون و کنترل کیفیت",
+      "name_en_architecture": "Laboratory Metrology",
+      "decision": "OWNER_APPROVED_DISPLAY_NAME"
+    }
+  ],
+  "methodology": {
+    "gsc_for_market_demand_naming": "NOT_REQUIRED_DUE_TO_NEW_SITE",
+    "why": "Short site history and insufficient maturity; GSC remains useful for technical and post-release verification",
+    "evidence_types": [
+      "Iranian market terms seen in specialist stores",
+      "Technical identity and actual B1/B2 category subtree",
+      "Google Search Central documentation"
+    ],
+    "search_volume_claims": "NONE"
+  },
+  "evidence": {
+    "architecture_prs": [
+      "https://github.com/Shebahati/Karzar/pull/533",
+      "https://github.com/Shebahati/Karzar/pull/534",
+      "https://github.com/Shebahati/Karzar/pull/535"
+    ],
+    "reference_files": [
+      "audit/taxonomy-phase1b-route-b-target-design-2026-10-18/C-TARGET-TAXONOMY-TREE.csv",
+      "audit/taxonomy-phase1b-owner-architecture-decision-journal-2026-10-18/02-GATE-IR-MARKET-NAMING-SEO.json",
+      "audit/taxonomy-phase1b-owner-architecture-decision-journal-2026-10-18/15-EXECUTION-GATES-REGISTER.json"
+    ],
+    "market_examples": [
+      "https://partineh.com/category/types-of-measuring-instruments",
+      "https://golchinmachinery.com/product-category/precision-measuring/",
+      "https://abzarooz.ir/",
+      "https://tabrizcarbide.ir/",
+      "https://jahanoilco.com/shop/"
+    ],
+    "seo_guidance": [
+      "https://developers.google.com/search/docs/appearance/title-link",
+      "https://developers.google.com/search/docs/specialty/ecommerce/help-google-understand-your-ecommerce-site-structure",
+      "https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes"
+    ]
+  },
+  "gates": {
+    "owner_display_names": "APPROVED",
+    "h1_and_seo_titles": "PENDING_INDIVIDUAL_PAGE_VALIDATION",
+    "urls_slugs_redirects": "PENDING_LIVE_INVENTORY_AND_OWNER_EXECUTION_APPROVAL",
+    "product_level_mapping": "PENDING",
+    "technical_semantic_review": "PENDING",
+    "megamenu_release": "PENDING",
+    "existing_canonical_gate_file": "UNCHANGED",
+    "overall_ir_market_naming_seo_execution_gate": "NOT_CLOSED",
+    "category_apply": "NO",
+    "seo_deploy": "NO",
+    "production_mutation": "NO"
+  },
+  "technical_holds": [
+    {
+      "code": "KZ.CAT.CUTTING_COUNTERSINK",
+      "problem": "English Countersinks vs Persian برقو",
+      "resolution": "Audit exact SKU/product type; countersink is not synonymous with reamer"
+    },
+    {
+      "code": "KZ.CAT.MACHINES_BROACHING",
+      "problem": "English Broaching Machines vs Persian دستگاه کرگیری",
+      "resolution": "Audit exact products before technical mapping"
+    },
+    {
+      "code": "KZ.CAT.BUYER_TOOLHOLDING",
+      "problem": "Differentiate machine-spindle holders (BT/HSK/VDI) from insert holders under CUTTING",
+      "resolution": "Technical boundary matrix and breadcrumb/internal-links QA"
+    },
+    {
+      "code": "KZ.CAT.BUYER_FLUIDS",
+      "problem": "27 protected products in category 156 may not all be metalworking cutting fluids",
+      "resolution": "Read-only SKU-level identity check before copy/SEO publication"
+    },
+    {
+      "code": "KZ.CAT.THREAD_REPAIR_HELICOIL_KITS",
+      "problem": "Stable code suggests kits while existing category may include coils and accessories",
+      "resolution": "Validate 29 products before leaf label change"
+    },
+    {
+      "code": "KZ.CAT.BUYER_WORKHOLDING",
+      "problem": "611 product-level-required in 116/117/118",
+      "resolution": "Hold per-product rehome pending evidence"
+    }
+  ],
+  "safety": {
+    "design_and_decision_only": true,
+    "no_auto_merge": true,
+    "no_category_delete": true,
+    "no_historical_b2_rewrite": true
+  }
+}

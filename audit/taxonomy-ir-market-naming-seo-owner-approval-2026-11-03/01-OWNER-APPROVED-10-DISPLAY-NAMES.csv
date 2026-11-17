@@ -1,0 +1,11 @@
+level,stable_code,owner_approved_display_name_fa,architecture_label_en,owner_decision,decision_date,seo_title_h1_slug_approved,product_reassignment_authorized,category_apply_authorized,production_mutation_authorized
+"L1","KZ.CAT.BUYER_METROLOGY","ابزار اندازه‌گیری","Metrology & Inspection","OWNER_APPROVED_DISPLAY_NAME","2026-11-03","NO","NO","NO","NO"
+"L1","KZ.CAT.BUYER_CUTTING_TOOLS","ابزار برشی و براده‌برداری","Cutting Tools","OWNER_APPROVED_DISPLAY_NAME","2026-11-03","NO","NO","NO","NO"
+"L1","KZ.CAT.BUYER_TOOLHOLDING","ابزارگیر و کولت","Toolholding","OWNER_APPROVED_DISPLAY_NAME","2026-11-03","NO","NO","NO","NO"
+"L1","KZ.CAT.BUYER_WORKHOLDING","سه‌نظام، گیره و فیکسچر","Workholding & Fixturing","OWNER_APPROVED_DISPLAY_NAME","2026-11-03","NO","NO","NO","NO"
+"L1","KZ.CAT.BUYER_MACHINES","ماشین‌آلات و دستگاه‌های صنعتی","Industrial Machines","OWNER_APPROVED_DISPLAY_NAME","2026-11-03","NO","NO","NO","NO"
+"L1","KZ.CAT.BUYER_THREAD_REPAIR","هلی‌کویل و ترمیم رزوه","Thread Repair & Inserts","OWNER_APPROVED_DISPLAY_NAME","2026-11-03","NO","NO","NO","NO"
+"L1","KZ.CAT.BUYER_FLUIDS","روغن و سیالات صنعتی","Metalworking Fluids","OWNER_APPROVED_DISPLAY_NAME","2026-11-03","NO","NO","NO","NO"
+"L2","KZ.CAT.METROLOGY_FAMILY_PRECISION","اندازه‌گیری دقیق","Precision Measuring Tools","OWNER_APPROVED_DISPLAY_NAME","2026-11-03","NO","NO","NO","NO"
+"L2","KZ.CAT.METROLOGY_FAMILY_CNC","اندازه‌گیری و تنظیم CNC","CNC Machine Metrology","OWNER_APPROVED_DISPLAY_NAME","2026-11-03","NO","NO","NO","NO"
+"L2","KZ.CAT.METROLOGY_FAMILY_LABORATORY","تجهیزات آزمون و کنترل کیفیت","Laboratory Metrology","OWNER_APPROVED_DISPLAY_NAME","2026-11-03","NO","NO","NO","NO"
