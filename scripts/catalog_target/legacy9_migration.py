@@ -320,6 +320,17 @@ def render_sql(a: Audit, moves:list[dict], cats:list[dict], release:dict,
         if release.get('authorize_production_apply') is True:
             raise GateError('sandbox_must_not_have_production_authorization')
         target_database = sandbox_test_database
+    # The 2026-11-18 rebased 1,365-row plan is a SANDBOX-ONLY test
+    # cohort. The original 1,385-row production release contract stays
+    # intentionally unchanged until a separate review and authorization.
+    cohort_size = len(a.plan)
+    if cohort_size not in (1385, 1365):
+        raise GateError('unsupported_locked_cohort_size')
+    if cohort_size == 1365:
+        if sandbox_test_database != 'karzar_legacy9_sandbox':
+            raise GateError('current_rebase_production_renderer_not_authorized')
+        if len(moves) != 542 or len(cats) != 17:
+            raise GateError('current_rebase_sandbox_exact_count_mismatch')
     approval=release['approval_reference']
     mh=manifest_digest(moves,cats,release)
     reason='legacy9 PR598 owner-approved category move manifest_sha256='+mh
@@ -362,23 +373,23 @@ BEGIN
   IF current_setting('server_version_num')::int < 140000 THEN
     RAISE EXCEPTION 'LEGACY9 sha256(bytea) requires PostgreSQL 14+';
   END IF;
-  IF (SELECT COUNT(*) FROM kz9_locked) <> 1385 OR
+  IF (SELECT COUNT(*) FROM kz9_locked) <> {cohort_size} OR
      (SELECT COUNT(*) FROM kz9_move) <> {len(moves)} THEN
     RAISE EXCEPTION 'LEGACY9 staging count mismatch';
   END IF;
   IF (SELECT COUNT(*) FROM products WHERE category_id IN (47,55,116,117,125,156,158,160,164)
-        AND deleted_at IS NULL) <> 1385 THEN
+        AND deleted_at IS NULL) <> {cohort_size} THEN
     RAISE EXCEPTION 'LEGACY9 source category cohort drift';
   END IF;
-  -- Lock all 1,385 target identities; no category edit is allowed until all gates pass.
+  -- Lock every explicitly reviewed target identity before any category change.
   PERFORM p.id FROM products p JOIN kz9_locked l ON l.id=p.id
    ORDER BY p.id FOR UPDATE OF p;
   SELECT count(*) INTO v_count FROM products p JOIN kz9_locked l ON l.id=p.id
     WHERE p.deleted_at IS NULL AND p.is_active IS TRUE
       AND p.sku=l.sku AND p.category_id=l.old_id
       AND encode(sha256(convert_to(p.name,'UTF8')),'hex')=l.name_sha;
-  IF v_count <> 1385 THEN
-    RAISE EXCEPTION 'LEGACY9 product identity mismatch % of 1385',v_count;
+  IF v_count <> {cohort_size} THEN
+    RAISE EXCEPTION 'LEGACY9 product identity mismatch % of {cohort_size}',v_count;
   END IF;
   -- Guard all 135 historical category IDs, names, parents and slugs before change.
   SELECT count(*) INTO v_count FROM categories c JOIN kz9_existing_category b ON b.id=c.id
