@@ -80,7 +80,7 @@ def create_release(a) -> dict:
             "code": p["code"],
             "name_fa": p["name_fa"],
             "parent_id": int(p["parent_existing_id"]),
-            "slug": "pr598-isolated-" + p["code"].lower().replace("_", "-"),
+            "slug": p.get("slug") or "pr598-isolated-" + p["code"].lower().replace("_", "-"),
         }
         for p in a.proposals if p["code"] in used_codes
     ]
@@ -131,13 +131,19 @@ def check_assignments(container: str, original: dict[str, str]) -> None:
         )
 
 
-def run(products: Path, categories: Path, report: Path, image: str) -> dict:
+def run(products: Path, categories: Path, report: Path, image: str,
+        review_ledger: Path | None = None) -> dict:
     if image not in ALLOWED_POSTGRES_IMAGES:
         raise GateError("unapproved_postgres_image")
     assert_local_docker(image)
     root = Path(__file__).resolve().parents[2] / "audit/taxonomy-legacy9-20261114"
     a = audit(products, categories, root / "locked_sku_decisions_1385.csv",
               root / "sku_evidence_1385.csv", root / "category_proposals_v2.csv")
+    if review_ledger is not None:
+        from legacy9_step9_overlay import review_overlay
+        a = review_overlay(a, review_ledger)
+    expected_move = 550 if review_ledger is not None else 377
+    expected_new_categories = 17 if review_ledger is not None else 6
     if len(a.plan) != 1385:
         raise GateError("invalid_1385_cohort")
     release = create_release(a)
@@ -146,7 +152,7 @@ def run(products: Path, categories: Path, report: Path, image: str) -> dict:
         owner = td / "synthetic_not_owner_approval.json"
         owner.write_text(json.dumps(release, ensure_ascii=False), encoding="utf8")
         moves, new_cats, approved = load_owner_release(a, owner, require_commit=False)
-        if len(moves) != 377 or len(new_cats) != 6:
+        if len(moves) != expected_move or len(new_cats) != expected_new_categories:
             raise GateError("unexpected_test_cohort")
         validate = td / "validate_only.sql"
         apply = td / "isolated_apply.sql"
@@ -259,16 +265,25 @@ CREATE TABLE product_change_logs (
             stages.append("NAME_HASH_DRIFT_BLOCKED")
 
             execute_file(container, apply, "/tmp/isolated_apply.sql")
-            assert scalar(container, "SELECT COUNT(*) FROM product_change_logs") == 377
-            assert scalar(container, "SELECT COUNT(*) FROM categories") == 141
+            assert scalar(container, "SELECT COUNT(*) FROM product_change_logs") == expected_move
+            assert scalar(container, "SELECT COUNT(*) FROM categories") == 135 + expected_new_categories
             assert scalar(container, "SELECT COUNT(*) FROM products") == 1385
-            stages.append("ISOLATED_APPLY_PASS_377")
+            if review_ledger is not None:
+                approved_ids = {row["product_id"] for row in moves}
+                current = call(["docker", "exec", container, "psql", "-X", "-A", "-t", "-F", ",",
+                                "-U", DB_USER, "-d", DB, "-c", "SELECT id,category_id FROM products ORDER BY id"])
+                current_map = dict(csv.reader(io.StringIO(current.stdout)))
+                protected = {pid for pid in original if pid not in approved_ids}
+                if len(protected) != 835 or any(current_map[pid] != original[pid] for pid in protected):
+                    raise AssertionError("protected_835_assignments_changed")
+                stages.append("PROTECTED_835_UNCHANGED_PASS")
+            stages.append(f"ISOLATED_APPLY_PASS_{expected_move}")
 
             execute_file(container, rollback, "/tmp/isolated_rollback.sql")
-            assert scalar(container, "SELECT COUNT(*) FROM product_change_logs") == 754
-            assert scalar(container, "SELECT COUNT(*) FROM categories") == 141
+            assert scalar(container, "SELECT COUNT(*) FROM product_change_logs") == expected_move * 2
+            assert scalar(container, "SELECT COUNT(*) FROM categories") == 135 + expected_new_categories
             check_assignments(container, original)
-            stages.append("ISOLATED_ROLLBACK_PASS_377")
+            stages.append(f"ISOLATED_ROLLBACK_PASS_{expected_move}")
 
             again = execute_file(container, rollback, "/tmp/isolated_rollback.sql", check=False)
             if again.returncode == 0:
@@ -288,8 +303,9 @@ CREATE TABLE product_change_logs (
     output = {
         "status": "PASS", "mode": "ISOLATED_NETWORK_NONE_DISPOSABLE_POSTGRES_16",
         "original_snapshot_not_live": True, "temporary_owner_approval_not_valid_for_production": True,
-        "products": 1385, "category_baseline": 135, "moved": 377,
-        "new_categories_test_only": 6, "stages": stages, "production_access": False,
+        "products": 1385, "category_baseline": 135, "moved": expected_move,
+        "new_categories_test_only": expected_new_categories, "stages": stages,
+        "review_ledger_used": review_ledger is not None, "production_access": False,
         "production_write": False,
     }
     report.parent.mkdir(parents=True, exist_ok=True)
@@ -303,9 +319,10 @@ def main() -> int:
     p.add_argument("--categories", type=Path, required=True)
     p.add_argument("--report", type=Path, required=True)
     p.add_argument("--image", default=POSTGRES_IMAGE)
+    p.add_argument("--review-ledger", type=Path, help="Review-only 550/835 overlay; never authorizes Production")
     args = p.parse_args()
     try:
-        result = run(args.products, args.categories, args.report, args.image)
+        result = run(args.products, args.categories, args.report, args.image, args.review_ledger)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
     except (RuntimeError, ValueError, OSError, AssertionError, GateError, subprocess.TimeoutExpired) as exc:
