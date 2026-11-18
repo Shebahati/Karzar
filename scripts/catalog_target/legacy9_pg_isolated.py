@@ -132,20 +132,36 @@ def check_assignments(container: str, original: dict[str, str]) -> None:
 
 
 def run(products: Path, categories: Path, report: Path, image: str,
-        review_ledger: Path | None = None) -> dict:
+        review_ledger: Path | None = None, *, audit_override=None) -> dict:
     if image not in ALLOWED_POSTGRES_IMAGES:
         raise GateError("unapproved_postgres_image")
     assert_local_docker(image)
     root = Path(__file__).resolve().parents[2] / "audit/taxonomy-legacy9-20261114"
-    a = audit(products, categories, root / "locked_sku_decisions_1385.csv",
-              root / "sku_evidence_1385.csv", root / "category_proposals_v2.csv")
-    if review_ledger is not None:
-        from legacy9_step9_overlay import review_overlay
-        a = review_overlay(a, review_ledger)
-    expected_move = 550 if review_ledger is not None else 377
-    expected_new_categories = 17 if review_ledger is not None else 6
-    if len(a.plan) != 1385:
-        raise GateError("invalid_1385_cohort")
+    if audit_override is not None:
+        if review_ledger is not None:
+            raise GateError("rebased_and_historical_review_must_not_mix")
+        a = audit_override
+        expected_product_count = 1365
+        expected_move = 542
+        expected_new_categories = 17
+        expected_protected = 823
+        if len(a.plan) != expected_product_count or len(a.products) != expected_product_count:
+            raise GateError("invalid_rebased_1365_cohort")
+        if sum(row["decision"] in {"MOVE_EXISTING_REVIEW", "MOVE_NEW_REVIEW"}
+               for row in a.plan) != expected_move:
+            raise GateError("invalid_rebased_542_move_cohort")
+    else:
+        a = audit(products, categories, root / "locked_sku_decisions_1385.csv",
+                  root / "sku_evidence_1385.csv", root / "category_proposals_v2.csv")
+        if review_ledger is not None:
+            from legacy9_step9_overlay import review_overlay
+            a = review_overlay(a, review_ledger)
+        expected_product_count = 1385
+        expected_move = 550 if review_ledger is not None else 377
+        expected_new_categories = 17 if review_ledger is not None else 6
+        expected_protected = 835 if review_ledger is not None else 1385 - expected_move
+        if len(a.plan) != expected_product_count:
+            raise GateError("invalid_1385_cohort")
     release = create_release(a)
     with tempfile.TemporaryDirectory(prefix="pr598-isolated-test-") as tmp:
         td = Path(tmp)
@@ -240,10 +256,10 @@ CREATE TABLE product_change_logs (
             execute_psql(container, r"\copy categories(id,name,slug,parent_id) FROM '/tmp/categories.csv' WITH (FORMAT csv, HEADER true)")
             execute_psql(container, "SELECT setval(pg_get_serial_sequence('categories','id'),(SELECT MAX(id) FROM categories))")
             execute_psql(container, r"\copy products(id,sku,name,category_id,is_active) FROM '/tmp/products.csv' WITH (FORMAT csv, HEADER true)")
-            assert scalar(container, "SELECT COUNT(*) FROM products") == 1385
+            assert scalar(container, "SELECT COUNT(*) FROM products") == expected_product_count
             assert scalar(container, "SELECT COUNT(*) FROM categories") == 135
             check_assignments(container, original)
-            stages.append("SANDBOX_SEEDED_1385_135")
+            stages.append(f"SANDBOX_SEEDED_{expected_product_count}_135")
 
             result = execute_file(container, validate, "/tmp/validate.sql")
             if "LEGACY9_TRANSACTION_GATES_PASS" not in result.stderr:
@@ -267,16 +283,16 @@ CREATE TABLE product_change_logs (
             execute_file(container, apply, "/tmp/isolated_apply.sql")
             assert scalar(container, "SELECT COUNT(*) FROM product_change_logs") == expected_move
             assert scalar(container, "SELECT COUNT(*) FROM categories") == 135 + expected_new_categories
-            assert scalar(container, "SELECT COUNT(*) FROM products") == 1385
-            if review_ledger is not None:
+            assert scalar(container, "SELECT COUNT(*) FROM products") == expected_product_count
+            if review_ledger is not None or audit_override is not None:
                 approved_ids = {row["product_id"] for row in moves}
                 current = call(["docker", "exec", container, "psql", "-X", "-A", "-t", "-F", ",",
                                 "-U", DB_USER, "-d", DB, "-c", "SELECT id,category_id FROM products ORDER BY id"])
                 current_map = dict(csv.reader(io.StringIO(current.stdout)))
                 protected = {pid for pid in original if pid not in approved_ids}
-                if len(protected) != 835 or any(current_map[pid] != original[pid] for pid in protected):
-                    raise AssertionError("protected_835_assignments_changed")
-                stages.append("PROTECTED_835_UNCHANGED_PASS")
+                if len(protected) != expected_protected or any(current_map[pid] != original[pid] for pid in protected):
+                    raise AssertionError(f"protected_{expected_protected}_assignments_changed")
+                stages.append(f"PROTECTED_{expected_protected}_UNCHANGED_PASS")
             stages.append(f"ISOLATED_APPLY_PASS_{expected_move}")
 
             execute_file(container, rollback, "/tmp/isolated_rollback.sql")
@@ -303,9 +319,10 @@ CREATE TABLE product_change_logs (
     output = {
         "status": "PASS", "mode": "ISOLATED_NETWORK_NONE_DISPOSABLE_POSTGRES_16",
         "original_snapshot_not_live": True, "temporary_owner_approval_not_valid_for_production": True,
-        "products": 1385, "category_baseline": 135, "moved": expected_move,
+        "products": expected_product_count, "category_baseline": 135, "moved": expected_move,
         "new_categories_test_only": expected_new_categories, "stages": stages,
-        "review_ledger_used": review_ledger is not None, "production_access": False,
+        "review_ledger_used": review_ledger is not None,
+        "rebased_review_used": audit_override is not None, "production_access": False,
         "production_write": False,
     }
     report.parent.mkdir(parents=True, exist_ok=True)
