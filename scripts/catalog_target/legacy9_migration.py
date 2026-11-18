@@ -262,6 +262,8 @@ def load_owner_release(a: Audit, releasepath: Path, *, require_commit: bool) -> 
             raise GateError('invalid_category_slug:'+code)
         if not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*',slug):
             raise GateError('slug_requires_ascii_canonical_form:'+code)
+        if old.get('slug') and slug != old['slug']:
+            raise GateError('owner_canonical_slug_mismatch:'+code)
         if any(c['slug']==slug for c in a.categories):
             raise GateError('category_slug_collision:'+code)
         approved.append({'code':code,'name_fa':x['name_fa'],'parent_id':old['parent_existing_id'],'slug':slug})
@@ -476,10 +478,14 @@ def main(argv:list[str]|None=None) -> int:
     parser.add_argument('--products',type=Path,required=True)
     parser.add_argument('--categories',type=Path,required=True)
     parser.add_argument('--owner-release',type=Path)
+    parser.add_argument('--review-ledger',type=Path,help='Optional checked-in 550/835 owner classification overlay; NEVER grants APPLY')
     parser.add_argument('--output',type=Path,required=True)
     args=parser.parse_args(argv)
     try:
         a=audit(args.products,args.categories,args.plan,args.evidence,args.proposals)
+        if args.review_ledger:
+            from legacy9_step9_overlay import review_overlay
+            a=review_overlay(a,args.review_ledger)
         args.output.mkdir(parents=True,exist_ok=True)
         (args.output/'LEGACY9_PREFLIGHT.json').write_text(
             json.dumps(a.summary(),ensure_ascii=False,indent=2)+'\n',encoding='utf8')
