@@ -84,20 +84,36 @@ const DEFERRED_GROUP_SUPPLEMENT: Record<string, number[]> = {
   "KZ.CAT.BUYER_THREAD_REPAIR": [55],
 };
 
-/** PR #598: resolve newly approved leaf categories ONLY from the real live API tree.
- * A proposed code is not a DB category ID; never invent category links pre-migration.
- * Exact name AND parent ID are required; zero-product/missing categories remain hidden.
+/** PR #598 owner-approved 18 taxonomy CONCEPTS (one has no approved rows).
+ * Never fabricate DB category IDs. Resolve only exact name, parent and slug from
+ * the live API tree, and only for nonempty categories. This is presentation only.
+ * OEM_LATHE_CHUCK_SPARES must not be created as a zero-product category.
  */
-const PR598_LIVE_NEW_LEAVES: ReadonlyArray<{
+export const PR598_LIVE_NEW_LEAVES: ReadonlyArray<{
+  code: string;
   buyerGroupKey: string;
   parentCategoryId: number;
   categoryName: string;
+  canonicalSlug: string;
 }> = [
-  { buyerGroupKey: "KZ.CAT.BUYER_CUTTING_TOOLS", parentCategoryId: 5, categoryName: "گردبر مگنت (Annular Cutter)" },
-  { buyerGroupKey: "KZ.CAT.BUYER_CUTTING_TOOLS", parentCategoryId: 5, categoryName: "مته خزینه‌زن" },
-  { buyerGroupKey: "KZ.CAT.BUYER_CUTTING_TOOLS", parentCategoryId: 5, categoryName: "پیش‌مته و مته نقطه‌زن" },
-  { buyerGroupKey: "KZ.CAT.BUYER_TOOLHOLDING", parentCategoryId: 1, categoryName: "سه‌نظام مته و دریل" },
-  { buyerGroupKey: "KZ.CAT.BUYER_TOOLHOLDING", parentCategoryId: 1, categoryName: "دنباله و آربور سه‌نظام مته" },
+  { code: "CUT_ANNULAR", buyerGroupKey: "KZ.CAT.BUYER_CUTTING_TOOLS", parentCategoryId: 5, categoryName: "گردبر مگنت (Annular Cutter)", canonicalSlug: "annular-cutters" },
+  { code: "CUT_COUNTERSINK", buyerGroupKey: "KZ.CAT.BUYER_CUTTING_TOOLS", parentCategoryId: 5, categoryName: "مته خزینه‌زن", canonicalSlug: "countersinks" },
+  { code: "CUT_SPOT_DRILL", buyerGroupKey: "KZ.CAT.BUYER_CUTTING_TOOLS", parentCategoryId: 5, categoryName: "پیش‌مته و مته نقطه‌زن", canonicalSlug: "spot-drills" },
+  { code: "TOOL_DRILL_CHUCK", buyerGroupKey: "KZ.CAT.BUYER_TOOLHOLDING", parentCategoryId: 1, categoryName: "سه‌نظام مته و دریل", canonicalSlug: "drill-chucks" },
+  { code: "TOOL_DRILL_ARBOR", buyerGroupKey: "KZ.CAT.BUYER_TOOLHOLDING", parentCategoryId: 1, categoryName: "دنباله و آربور سه‌نظام مته", canonicalSlug: "drill-chuck-arbors" },
+  { code: "TOOL_TAP_HOLDER", buyerGroupKey: "KZ.CAT.BUYER_TOOLHOLDING", parentCategoryId: 1, categoryName: "قلاویزگیر کامل", canonicalSlug: "tapping-holders" },
+  { code: "TOOL_TAP_COLLET_HEAD", buyerGroupKey: "KZ.CAT.BUYER_TOOLHOLDING", parentCategoryId: 1, categoryName: "فشنگی، هد و متعلقات قلاویزگیر", canonicalSlug: "tapping-collets" },
+  { code: "TOOL_DRILL_CHUCK_ACCESSORY", buyerGroupKey: "KZ.CAT.BUYER_TOOLHOLDING", parentCategoryId: 1, categoryName: "آچار و فک سه‌نظام مته", canonicalSlug: "drill-chuck-accessories" },
+  { code: "TOOL_INDEPENDENT_C_COLLET", buyerGroupKey: "KZ.CAT.BUYER_TOOLHOLDING", parentCategoryId: 12, categoryName: "فشنگی مستقل مونو فورس", canonicalSlug: "straight-collets" },
+  { code: "TOOL_COLLET_SERVICE_PART", buyerGroupKey: "KZ.CAT.BUYER_TOOLHOLDING", parentCategoryId: 12, categoryName: "مهره و آچار کلت", canonicalSlug: "er-collet-nuts-wrenches" },
+  { code: "TOOL_CNC_DRILL_CHUCK", buyerGroupKey: "KZ.CAT.BUYER_TOOLHOLDING", parentCategoryId: 12, categoryName: "سه‌نظام CNC با ابزارگیر یکپارچه", canonicalSlug: "cnc-drill-chucks" },
+  { code: "TOOL_NT_COLLET_HOLDER", buyerGroupKey: "KZ.CAT.BUYER_TOOLHOLDING", parentCategoryId: 12, categoryName: "فشنگی‌گیر NT", canonicalSlug: "nt-collet-holders" },
+  { code: "TOOL_FACE_MILL_HOLDER", buyerGroupKey: "KZ.CAT.BUYER_TOOLHOLDING", parentCategoryId: 12, categoryName: "کف‌تراش‌گیر CNC", canonicalSlug: "cnc-face-mill-holders" },
+  { code: "TOOL_PULL_STUD_ACCESSORY", buyerGroupKey: "KZ.CAT.BUYER_TOOLHOLDING", parentCategoryId: 12, categoryName: "ابزار و متعلقات پولستاد", canonicalSlug: "pull-stud-holder-tools" },
+  { code: "IND_MACHINE_COOLANT_NOZZLE", buyerGroupKey: "KZ.CAT.BUYER_MACHINES", parentCategoryId: 163, categoryName: "نازل خنک‌کار دستگاه", canonicalSlug: "machine-coolant-nozzles" },
+  { code: "MAG_DRILL_PILOT_PINS", buyerGroupKey: "KZ.CAT.BUYER_MACHINES", parentCategoryId: 163, categoryName: "پین راهنمای گردبر مگنت", canonicalSlug: "mag-drill-pilot-pins" },
+  { code: "IND_CLEANER", buyerGroupKey: "KZ.CAT.BUYER_FLUIDS", parentCategoryId: 154, categoryName: "شوینده و پاک‌کننده صنعتی", canonicalSlug: "industrial-cleaners" },
+  { code: "OEM_LATHE_CHUCK_SPARES", buyerGroupKey: "KZ.CAT.BUYER_WORKHOLDING", parentCategoryId: 114, categoryName: "قطعات یدکی سه‌نظام تراش", canonicalSlug: "lathe-chuck-spare-parts" },
 ];
 
 function supplementApprovedLegacy9Leaves(
@@ -112,6 +128,7 @@ function supplementApprovedLegacy9Leaves(
     const matches = [...byId.values()].filter((cat) =>
       cat.parent_id === spec.parentCategoryId &&
       cat.name === spec.categoryName &&
+      cat.slug === spec.canonicalSlug &&
       (cat.product_count ?? 0) > 0,
     );
     if (matches.length !== 1) continue; // no ambiguous, guessed or duplicate links
