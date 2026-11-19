@@ -70,6 +70,10 @@ class ReleaseReviewTests(unittest.TestCase):
         self.assertIn("CREATE TRIGGER trg_products_updated_at", sandbox)
         self.assertIn("UPDATED_AT_ONLY_ALLOWED_OTHER_COLUMNS_BLOCKED", sandbox)
         self.assertIn("unrelated_column_trigger_did_not_fail_closed", sandbox)
+        self.assertEqual(sandbox.count("RETURNS trigger AS $pr598$"), 3)
+        self.assertEqual(sandbox.count("END;\n$pr598$ LANGUAGE plpgsql;"), 1)
+        self.assertEqual(sandbox.count("END; $pr598$ LANGUAGE plpgsql"), 2)
+        self.assertNotIn("RETURNS trigger AS $\n", sandbox)
 
     def test_release_sql_prep_refuses_missing_independent_approval(self):
         with tempfile.TemporaryDirectory(prefix="pr598-missing-approval-") as folder:
