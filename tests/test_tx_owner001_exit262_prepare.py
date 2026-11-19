@@ -61,6 +61,8 @@ class Exit262Tests(unittest.TestCase):
         self.assertIn("INSERT INTO product_change_logs", sql)
         self.assertIn("jsonb_build_object", sql)
         self.assertEqual(sql.count("UPDATE products p"), 1)
+        self.assertEqual(sql.count("END;\n$txexit$;"), 2)
+        self.assertNotIn("END $txexit$;", sql)
         self.assertNotIn("DELETE FROM products", sql)
         self.assertNotIn("DROP TABLE products", sql)
         self.assertTrue(sql.rstrip().endswith("COMMIT;"))
