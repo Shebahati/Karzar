@@ -126,7 +126,8 @@ BEGIN
                AND reason='TX-OWNER-001 catalog_exit 262 cat158-160 2026-11-19') THEN
     RAISE EXCEPTION 'EXIT262 prior apply audit record present';
   END IF;
-END $txexit$;
+END;
+$txexit$;
 
 CREATE TEMP TABLE kz_exit_before ON COMMIT DROP AS
  SELECT p.id,p.is_active AS old_active,p.is_available AS old_available,
@@ -177,7 +178,8 @@ BEGIN
   GET DIAGNOSTICS logs=ROW_COUNT;
   IF logs<>262 THEN RAISE EXCEPTION 'EXIT262 audit log mismatch %',logs; END IF;
   RAISE NOTICE 'TX_OWNER001_EXIT262_TRANSACTION_GATES_PASS moved=262 available_before=167 audit=262';
-END $txexit$;
+END;
+$txexit$;
 COMMIT;
 """
     return first
