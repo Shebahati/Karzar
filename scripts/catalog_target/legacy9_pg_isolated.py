@@ -197,8 +197,21 @@ CREATE TABLE products (
   id integer PRIMARY KEY, sku varchar(50) NOT NULL,
   name varchar(255) NOT NULL, category_id integer NOT NULL REFERENCES categories(id),
   is_active boolean NOT NULL, deleted_at timestamptz,
-  base_price numeric(15,2), is_available boolean DEFAULT true
+  base_price numeric(15,2), is_available boolean DEFAULT true,
+  updated_at timestamptz NOT NULL DEFAULT NOW()
 );
+-- Reproduce the real Production BEFORE UPDATE trigger; this caught
+-- a release-only problem absent in the earlier synthetic PG16 fixture.
+CREATE OR REPLACE FUNCTION set_updated_at()
+RETURNS trigger AS $
+BEGIN
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$ LANGUAGE plpgsql;
+CREATE TRIGGER trg_products_updated_at
+BEFORE UPDATE ON products FOR EACH ROW
+EXECUTE FUNCTION set_updated_at();
 CREATE TABLE product_change_logs (
   id serial PRIMARY KEY, product_id integer NOT NULL REFERENCES products(id),
   field_name varchar(32), old_value text, new_value text, reason varchar(255),
@@ -268,6 +281,29 @@ CREATE TABLE product_change_logs (
             assert scalar(container, "SELECT COUNT(*) FROM categories") == 135
             assert scalar(container, "SELECT COUNT(*) FROM product_change_logs") == 0
             stages.append("VALIDATE_ONLY_ROLLBACK_PASS")
+            # A buggy trigger changing a business column MUST fail-closed.
+            # Only category_id + automatic updated_at may change.
+            execute_psql(container, """
+CREATE OR REPLACE FUNCTION set_updated_at() RETURNS trigger AS $
+BEGIN
+ NEW.updated_at = NOW();
+ NEW.base_price = COALESCE(NEW.base_price, 0) + 1;
+ RETURN NEW;
+END; $ LANGUAGE plpgsql
+""")
+            blocked = execute_file(container, validate, "/tmp/validate.sql", check=False)
+            if blocked.returncode == 0 or "LEGACY9 protected columns changed" not in blocked.stderr:
+                raise AssertionError("unrelated_column_trigger_did_not_fail_closed")
+            assert scalar(container, "SELECT COUNT(*) FROM categories") == 135
+            assert scalar(container, "SELECT COUNT(*) FROM product_change_logs") == 0
+            execute_psql(container, """
+CREATE OR REPLACE FUNCTION set_updated_at() RETURNS trigger AS $
+BEGIN
+ NEW.updated_at = NOW();
+ RETURN NEW;
+END; $ LANGUAGE plpgsql
+""")
+            stages.append("UPDATED_AT_ONLY_ALLOWED_OTHER_COLUMNS_BLOCKED")
 
             sample = moves[0]
             pid = int(sample["product_id"])
