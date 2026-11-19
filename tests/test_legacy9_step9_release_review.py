@@ -12,6 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "catalo
 import legacy9_migration as legacy
 import legacy9_step9_prepare_release_review as prepare
 import legacy9_step9_release_sql as release_files
+import legacy9_rollback as rollback
+import legacy9_pg_isolated as isolated
 
 
 class ReleaseReviewTests(unittest.TestCase):
@@ -54,6 +56,20 @@ class ReleaseReviewTests(unittest.TestCase):
                          "5a82529b1909b53b8f794238edf45e50e7d12eb7")
         self.assertEqual(prepare.SNAPSHOT_TIME,
                          "2026-11-19 08:42:51.472242+00")
+
+    def test_trigger_aware_protection_excludes_only_category_and_updated_at(self):
+        forward = Path(legacy.__file__).read_text(encoding="utf-8")
+        reverse = Path(rollback.__file__).read_text(encoding="utf-8")
+        sandbox = Path(isolated.__file__).read_text(encoding="utf-8")
+        self.assertEqual(
+            forward.count("to_jsonb(p) - 'category_id' - 'updated_at'"), 2
+        )
+        self.assertEqual(
+            reverse.count("to_jsonb(p)-'category_id'-'updated_at'"), 2
+        )
+        self.assertIn("CREATE TRIGGER trg_products_updated_at", sandbox)
+        self.assertIn("UPDATED_AT_ONLY_ALLOWED_OTHER_COLUMNS_BLOCKED", sandbox)
+        self.assertIn("unrelated_column_trigger_did_not_fail_closed", sandbox)
 
     def test_release_sql_prep_refuses_missing_independent_approval(self):
         with tempfile.TemporaryDirectory(prefix="pr598-missing-approval-") as folder:
