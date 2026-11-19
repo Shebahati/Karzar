@@ -103,6 +103,7 @@ class Audit:
     plan_sha256: str
     products_sha256: str
     categories_sha256: str
+    proposals_sha256: str = ""
 
     def summary(self) -> dict:
         counts = Counter(r['decision'] for r in self.plan)
@@ -202,7 +203,7 @@ def audit(snapshot_products: Path, snapshot_categories: Path, planpath: Path,
         if n!=int(prop['required_migration_count']):
             raise GateError(f'proposal_population_drift:{code}:{n}')
     return Audit(plan,evidence,proposals,products,categories,cat,e,live,
-                 sha(planpath),sha(snapshot_products),sha(snapshot_categories))
+                 sha(planpath),sha(snapshot_products),sha(snapshot_categories),sha(proposalpath))
 
 
 def load_owner_release(a: Audit, releasepath: Path, *, require_commit: bool) -> tuple[list[dict],list[dict],dict]:
@@ -320,17 +321,39 @@ def render_sql(a: Audit, moves:list[dict], cats:list[dict], release:dict,
         if release.get('authorize_production_apply') is True:
             raise GateError('sandbox_must_not_have_production_authorization')
         target_database = sandbox_test_database
-    # The 2026-11-18 rebased 1,365-row plan is a SANDBOX-ONLY test
-    # cohort. The original 1,385-row production release contract stays
-    # intentionally unchanged until a separate review and authorization.
+    # Nov19 review: only the byte-exact, approved 1365/542 candidate may be
+    # prepared for Production. This function NEVER executes SQL; COMMIT
+    # additionally requires an independently approved owner release object.
+    # Historical 1385 paths remain compatible for old tests only.
     cohort_size = len(a.plan)
     if cohort_size not in (1385, 1365):
         raise GateError('unsupported_locked_cohort_size')
     if cohort_size == 1365:
-        if sandbox_test_database != 'karzar_legacy9_sandbox':
-            raise GateError('current_rebase_production_renderer_not_authorized')
         if len(moves) != 542 or len(cats) != 17:
-            raise GateError('current_rebase_sandbox_exact_count_mismatch')
+            raise GateError('current_rebase_exact_move_or_category_count_mismatch')
+        if {p['product_id'] for p in moves} != {
+                p['product_id'] for p in a.plan if p['decision'] in MOVE_STATUSES}:
+            raise GateError('current_rebase_approved_set_mismatch')
+        if sandbox_test_database is None:
+            expected = {
+                'plan': 'e068dcc6bcb372e43a442c32c51a8d6aff51a7193ec03d7e114745b0b703211c',
+                'products': 'ec26309e443a1bbc8d2aa35f457c75d1330295aed107740400f041567fb8c553',
+                'categories': '3a365483e73583e4f4c331f6f038ec06bc4022583d011f2089de14bb20da4ffe',
+                'proposals': '6cbf4eb0507fc9dab9545e264d33d5eda5b4ddb517fea609c9ed912bee298af5'
+            }
+            if (a.plan_sha256 != expected['plan']
+                or a.products_sha256 != expected['products']
+                or a.categories_sha256 != expected['categories']
+                or a.proposals_sha256 != expected['proposals']):
+                raise GateError('current_rebase_source_SHA_mismatch')
+            if (release.get('source_pr_head') !=
+                    '5a82529b1909b53b8f794238edf45e50e7d12eb7'
+                or release.get('source_snapshot_time') !=
+                    '2026-11-19 08:42:51.472242+00'
+                or release.get('release_scope') != 'PR598_CURRENT_542_ONLY'):
+                raise GateError('current_rebase_release_provenance_missing')
+        elif sandbox_test_database != 'karzar_legacy9_sandbox':
+            raise GateError('current_rebase_sandbox_database_identity_mismatch')
     approval=release['approval_reference']
     mh=manifest_digest(moves,cats,release)
     reason='legacy9 PR598 owner-approved category move manifest_sha256='+mh
