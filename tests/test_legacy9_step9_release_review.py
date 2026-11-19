@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 from types import SimpleNamespace
 
@@ -10,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "catalo
 
 import legacy9_migration as legacy
 import legacy9_step9_prepare_release_review as prepare
+import legacy9_step9_release_sql as release_files
 
 
 class ReleaseReviewTests(unittest.TestCase):
@@ -52,6 +54,19 @@ class ReleaseReviewTests(unittest.TestCase):
                          "5a82529b1909b53b8f794238edf45e50e7d12eb7")
         self.assertEqual(prepare.SNAPSHOT_TIME,
                          "2026-11-19 08:42:51.472242+00")
+
+    def test_release_sql_prep_refuses_missing_independent_approval(self):
+        with tempfile.TemporaryDirectory(prefix="pr598-missing-approval-") as folder:
+            p = Path(folder)
+            with self.assertRaisesRegex(legacy.GateError, "owner_release_missing"):
+                release_files.run("prepare-apply", p, p, p / "NO_APPROVAL.json", p / "out")
+            self.assertFalse((p / "out").exists())
+
+    def test_release_sql_prep_refuses_unsupported_mode(self):
+        with tempfile.TemporaryDirectory(prefix="pr598-bad-mode-") as folder:
+            p = Path(folder)
+            with self.assertRaisesRegex(legacy.GateError, "bad_mode"):
+                release_files.run("execute", p, p, p / "NO_APPROVAL.json", p / "out")
 
     def test_release_runner_cannot_execute_database_or_sql(self):
         source = Path(prepare.__file__).read_text(encoding="utf-8")
