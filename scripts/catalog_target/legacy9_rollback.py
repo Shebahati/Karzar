@@ -97,8 +97,10 @@ BEGIN
    RAISE EXCEPTION 'LEGACY9_ROLLBACK audit receipt drift: %',logs;
  END IF;
 END $kz9$;
+-- BEFORE UPDATE set_updated_at() normally changes updated_at; the only
+-- allowed product changes in rollback are category_id and updated_at.
 CREATE TEMP TABLE kz9_rb_before ON COMMIT DROP AS
-  SELECT p.id, to_jsonb(p)-'category_id' AS protected_json
+  SELECT p.id, to_jsonb(p)-'category_id'-'updated_at' AS protected_json
   FROM products p JOIN kz9_rb_target t ON t.id=p.id;
 CREATE TEMP TABLE kz9_rb_changed(id integer PRIMARY KEY, old_id integer, new_id integer) ON COMMIT DROP;
 WITH changed AS (
@@ -115,7 +117,7 @@ BEGIN
    RAISE EXCEPTION 'LEGACY9_ROLLBACK update count mismatch: %',n;
  END IF;
  SELECT count(*) INTO diffs FROM kz9_rb_before b JOIN products p ON p.id=b.id
- WHERE to_jsonb(p)-'category_id' IS DISTINCT FROM b.protected_json;
+ WHERE to_jsonb(p)-'category_id'-'updated_at' IS DISTINCT FROM b.protected_json;
  IF diffs<>0 THEN
    RAISE EXCEPTION 'LEGACY9_ROLLBACK unrelated columns changed: %',diffs;
  END IF;
