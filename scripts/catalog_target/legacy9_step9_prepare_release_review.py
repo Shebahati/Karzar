@@ -168,6 +168,17 @@ def run(repo: Path, fresh: Path, rebased: Path, output: Path) -> dict:
     gate(not output.exists(), "output_exists")
     a = verify(repo, fresh, rebased)
     template = candidate(a)
+    # Exercise the exact production-target renderer IN MEMORY, ROLLBACK ONLY.
+    # No SQL file is written, no database is opened, and this is not approval.
+    moves = [p for p in a.plan if p["decision"] in legacy.MOVE_STATUSES]
+    preview = legacy.render_sql(
+        a, moves, template["approved_new_categories"], template, commit=False,
+    )
+    gate(preview.rstrip().endswith("ROLLBACK;")
+         and "LEGACY9_TRANSACTION_GATES_PASS" in preview
+         and not preview.rstrip().endswith("COMMIT;"),
+         "validate_only_dry_render_failed")
+    del preview
     # Confirm the candidate cannot be mistaken for an owner-approved release.
     gate(template["approval_status"] != "OWNER_APPROVED"
          and template["authorize_production_apply"] is False,
@@ -184,6 +195,7 @@ def run(repo: Path, fresh: Path, rebased: Path, output: Path) -> dict:
         "new_destination_moves": 484,
         "new_categories": 17,
         "template_sha256": "",
+        "validate_only_in_memory_dry_render": "PASS",
         "sql_emitted": False, "db_access": "NONE",
         "production_apply_authorized": False,
     }
