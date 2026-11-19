@@ -458,9 +458,12 @@ $kz9$;
     # INSERT with explicit column list required after adding id
     data=data.replace('INSERT INTO kz9_new_category VALUES\n',
                       'INSERT INTO kz9_new_category(code,name,parent_id,slug) VALUES\n')
+    # Production products has BEFORE UPDATE set_updated_at() trigger that writes
+    # NEW.updated_at=NOW(). Permit only category_id and this audit timestamp;
+    # all other product columns remain protected by JSON equality.
     data+=f'''CREATE TEMP TABLE kz9_before ON COMMIT DROP AS
   SELECT p.id, p.category_id AS previous_category_id,
-         to_jsonb(p) - 'category_id' AS protected_json
+         to_jsonb(p) - 'category_id' - 'updated_at' AS protected_json
   FROM products p JOIN kz9_move m ON m.id=p.id;
 CREATE TEMP TABLE kz9_affected (id integer PRIMARY KEY, old_id integer NOT NULL, new_id integer NOT NULL) ON COMMIT DROP;
 WITH targets AS (
@@ -485,7 +488,7 @@ BEGIN
   SELECT count(*) INTO n FROM kz9_affected;
   IF n <> {len(moves)} THEN RAISE EXCEPTION 'LEGACY9 update mismatch % expected {len(moves)}', n; END IF;
   SELECT count(*) INTO diff FROM kz9_before b JOIN products p ON p.id=b.id
-    WHERE to_jsonb(p) - 'category_id' IS DISTINCT FROM b.protected_json;
+    WHERE to_jsonb(p) - 'category_id' - 'updated_at' IS DISTINCT FROM b.protected_json;
   IF diff <> 0 THEN RAISE EXCEPTION 'LEGACY9 protected columns changed %', diff; END IF;
   IF EXISTS (SELECT 1 FROM kz9_affected a JOIN products p ON p.id=a.id WHERE p.category_id<>a.new_id)
      THEN RAISE EXCEPTION 'LEGACY9 post-apply category drift'; END IF;
