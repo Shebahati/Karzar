@@ -186,7 +186,10 @@ COMMIT;
 def prepare_postcheck(rows: list[dict[str, str]]) -> str:
     return ("""-- READ ONLY, returns one JSON object, no database writes.
 BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;
-""" + sql_header(rows) + """
+WITH kz_exit_expected(id,sku,category_id,name_sha) AS (
+VALUES
+""" + expected_values(rows) + """
+)
 SELECT json_build_object(
  'database',current_database(),
  'read_only',current_setting('transaction_read_only'),
