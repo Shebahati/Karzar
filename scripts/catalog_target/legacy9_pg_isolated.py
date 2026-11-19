@@ -203,12 +203,12 @@ CREATE TABLE products (
 -- Reproduce the real Production BEFORE UPDATE trigger; this caught
 -- a release-only problem absent in the earlier synthetic PG16 fixture.
 CREATE OR REPLACE FUNCTION set_updated_at()
-RETURNS trigger AS $
+RETURNS trigger AS $pr598$
 BEGIN
   NEW.updated_at = NOW();
   RETURN NEW;
 END;
-$ LANGUAGE plpgsql;
+$pr598$ LANGUAGE plpgsql;
 CREATE TRIGGER trg_products_updated_at
 BEFORE UPDATE ON products FOR EACH ROW
 EXECUTE FUNCTION set_updated_at();
@@ -284,12 +284,12 @@ CREATE TABLE product_change_logs (
             # A buggy trigger changing a business column MUST fail-closed.
             # Only category_id + automatic updated_at may change.
             execute_psql(container, """
-CREATE OR REPLACE FUNCTION set_updated_at() RETURNS trigger AS $
+CREATE OR REPLACE FUNCTION set_updated_at() RETURNS trigger AS $pr598$
 BEGIN
  NEW.updated_at = NOW();
  NEW.base_price = COALESCE(NEW.base_price, 0) + 1;
  RETURN NEW;
-END; $ LANGUAGE plpgsql
+END; $pr598$ LANGUAGE plpgsql
 """)
             blocked = execute_file(container, validate, "/tmp/validate.sql", check=False)
             if blocked.returncode == 0 or "LEGACY9 protected columns changed" not in blocked.stderr:
@@ -297,11 +297,11 @@ END; $ LANGUAGE plpgsql
             assert scalar(container, "SELECT COUNT(*) FROM categories") == 135
             assert scalar(container, "SELECT COUNT(*) FROM product_change_logs") == 0
             execute_psql(container, """
-CREATE OR REPLACE FUNCTION set_updated_at() RETURNS trigger AS $
+CREATE OR REPLACE FUNCTION set_updated_at() RETURNS trigger AS $pr598$
 BEGIN
  NEW.updated_at = NOW();
  RETURN NEW;
-END; $ LANGUAGE plpgsql
+END; $pr598$ LANGUAGE plpgsql
 """)
             stages.append("UPDATED_AT_ONLY_ALLOWED_OTHER_COLUMNS_BLOCKED")
 
