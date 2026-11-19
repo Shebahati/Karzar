@@ -58,7 +58,8 @@ class ReleaseReviewTests(unittest.TestCase):
         self.assertIn('sql_emitted": False', source)
         self.assertIn('db_access": "NONE"', source)
         self.assertIn('approval_status": "PENDING_OWNER_RELEASE"', source)
-        self.assertNotIn("render_sql(", source)
+        self.assertIn("legacy.render_sql(", source)
+        self.assertIn("commit=False", source)
         self.assertNotIn("psql", source)
         self.assertNotIn("docker", source)
 
