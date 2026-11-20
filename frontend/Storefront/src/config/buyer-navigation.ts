@@ -78,16 +78,21 @@ for (const node of plan.groups_and_links) {
   childrenByParent.set(parent, list);
 }
 
-/** Deferred hubs surfaced inside presentation groups (still listed under legacy_access). */
-const DEFERRED_GROUP_SUPPLEMENT: Record<string, number[]> = {
-  "KZ.CAT.BUYER_FLUIDS": [156],
-  "KZ.CAT.BUYER_THREAD_REPAIR": [55],
-};
-
-/** PR #598 owner-approved 18 taxonomy CONCEPTS (one has no approved rows).
- * Never fabricate DB category IDs. Resolve only exact name, parent and slug from
- * the live API tree, and only for nonempty categories. This is presentation only.
- * OEM_LATHE_CHUCK_SPARES must not be created as a zero-product category.
+/** Preserve canonical old-category links inside normal buyer groups.
+ * Categories 158 and 160 have exited the catalog and must stay hidden.
+ */
+export const RETAINED_LEGACY_GROUP_BY_ID: Readonly<Record<number, string>> = {
+  47: "KZ.CAT.BUYER_CUTTING_TOOLS",
+  55: "KZ.CAT.BUYER_THREAD_REPAIR",
+  116: "KZ.CAT.BUYER_WORKHOLDING",
+  117: "KZ.CAT.BUYER_WORKHOLDING",
+  125: "KZ.CAT.BUYER_MACHINES",
+  156: "KZ.CAT.BUYER_FLUIDS",
+  164: "KZ.CAT.BUYER_MACHINES",
+}
+/** PR #598: 19 created categories, including the P3 lathe spare parts
+ * and P5 industrial drill sets. Resolve only exact live name/parent/slug.
+ * Never invent IDs or surface an empty category.
  */
 export const PR598_LIVE_NEW_LEAVES: ReadonlyArray<{
   code: string;
@@ -114,6 +119,7 @@ export const PR598_LIVE_NEW_LEAVES: ReadonlyArray<{
   { code: "MAG_DRILL_PILOT_PINS", buyerGroupKey: "KZ.CAT.BUYER_MACHINES", parentCategoryId: 163, categoryName: "پین راهنمای گردبر مگنت", canonicalSlug: "mag-drill-pilot-pins" },
   { code: "IND_CLEANER", buyerGroupKey: "KZ.CAT.BUYER_FLUIDS", parentCategoryId: 154, categoryName: "شوینده و پاک‌کننده صنعتی", canonicalSlug: "industrial-cleaners" },
   { code: "OEM_LATHE_CHUCK_SPARES", buyerGroupKey: "KZ.CAT.BUYER_WORKHOLDING", parentCategoryId: 114, categoryName: "قطعات یدکی سه‌نظام تراش", canonicalSlug: "lathe-chuck-spare-parts" },
+  { code: "CUT_INDUSTRIAL_DRILL_SETS", buyerGroupKey: "KZ.CAT.BUYER_CUTTING_TOOLS", parentCategoryId: 5, categoryName: "ست مته صنعتی", canonicalSlug: "industrial-drill-bit-sets" },
 ];
 
 function supplementApprovedLegacy9Leaves(
@@ -150,37 +156,37 @@ function supplementApprovedLegacy9Leaves(
   }] : sections;
 }
 
-function legacyRowForCategoryId(categoryId: number): LegacyRow | undefined {
-  return (plan.legacy_access as LegacyRow[]).find((r) => r.category_id === categoryId);
-}
-
-function supplementSections(
+/** A populated retained category belongs to its approved buyer group.
+ * Keep the actual API slug and deduplicate against existing group links.
+ */
+function supplementRetainedLegacyLinks(
   groupKey: string,
   sections: BuyerNavSection[],
   byId: Map<number, CategoryTreeNode>,
 ): BuyerNavSection[] {
-  const ids = DEFERRED_GROUP_SUPPLEMENT[groupKey];
-  if (!ids?.length) return sections;
+  const occupied = new Set(sections.flatMap((section) =>
+    section.links.map((link) => link.categoryId),
+  ));
   const links: BuyerNavLink[] = [];
-  for (const cid of ids) {
-    const row = legacyRowForCategoryId(cid);
-    const cat = byId.get(cid);
-    if (!row || !cat || (cat.product_count ?? 0) <= 0) continue;
+  for (const row of plan.legacy_access as LegacyRow[]) {
+    if (RETAINED_LEGACY_GROUP_BY_ID[row.category_id] !== groupKey) continue;
+    const cat = byId.get(row.category_id);
+    if (!cat || (cat.product_count ?? 0) <= 0 || occupied.has(cat.id)) continue;
+    occupied.add(cat.id);
     links.push({
-      navigationKey: `supplement.${groupKey}.${cid}`,
-      label: row.name,
+      navigationKey: `retained.category.${cat.id}`,
+      label: cat.name || row.name,
       href: categoryHref(cat),
-      categoryId: cid,
+      categoryId: cat.id,
       productCount: cat.product_count ?? 0,
     });
   }
-  if (!links.length) return sections;
-  if (sections.length) {
-    return [...sections, { navigationKey: `${groupKey}.__deferred`, label: "", links }];
-  }
-  return [{ navigationKey: `${groupKey}.__deferred`, label: "", links }];
+  return links.length ? [...sections, {
+    navigationKey: `${groupKey}.__related`,
+    label: "دسته‌های مرتبط",
+    links,
+  }] : sections;
 }
-
 /** Mock/E2E: stub plan category IDs missing from in-memory tree (no production fiction). */
 function augmentTreeFromPlan(tree: CategoryTreeNode[]): CategoryTreeNode[] {
   if (!env.USE_MOCK) return tree;
@@ -352,7 +358,7 @@ export function buildBuyerNavigation(tree: CategoryTreeNode[]): BuyerNavigationM
     const meta = nodesByKey.get(key);
     if (!meta) continue;
     let sections = sectionsForBuyerGroup(key, byId);
-    sections = supplementSections(key, sections, byId);
+    sections = supplementRetainedLegacyLinks(key, sections, byId);
     sections = supplementApprovedLegacy9Leaves(key, sections, byId);
     const categoryIds = [
       ...new Set(sections.flatMap((s) => s.links.map((l) => l.categoryId))),
