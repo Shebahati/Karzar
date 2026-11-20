@@ -4,6 +4,7 @@ import {
   buildBuyerNavigation,
   PR598_LIVE_NEW_LEAVES,
   RETAINED_LEGACY_GROUP_BY_ID,
+  DIRECT_PRODUCT_PARENT_GROUP_BY_ID,
   countDistinctLinkedSubtrees,
   buyerGroupHref,
   BUYER_GROUP_ORDER,
@@ -246,6 +247,50 @@ describe("buyer-navigation", () => {
       expect(links).toHaveLength(1);
       expect(links[0].href).toBe(`/categories/${row.slug}`);
     }
+  });
+  it("links populated structural parent hubs to their single correct buyer group", () => {
+    const expected = new Map<number, string>([
+      [4, "KZ.CAT.BUYER_CUTTING_TOOLS"],
+      [1, "KZ.CAT.BUYER_TOOLHOLDING"],
+      [154, "KZ.CAT.BUYER_FLUIDS"],
+      [5, "KZ.CAT.BUYER_CUTTING_TOOLS"],
+    ]);
+    expect(DIRECT_PRODUCT_PARENT_GROUP_BY_ID).toEqual(Object.fromEntries(expected));
+    const parents = [...expected.keys()].map((id) => ({
+      id, name: `structural-parent-${id}`, slug: `structural-parent-${id}`,
+      parent_id: null as number | null, product_count: 8,
+      subcategories: [{ id: 90000 + id, name: `child-${id}`, slug: `child-${id}`,
+        parent_id: id, product_count: 5, subcategories: [] as never[] }],
+    }));
+    const model = buildBuyerNavigation([...mockTree, ...parents]);
+    for (const [id, target] of expected) {
+      const owners = model.groups.filter((g) => g.categoryIds.includes(id));
+      expect(owners.map((g) => g.navigationKey)).toEqual([target]);
+      const links = owners[0].sections.flatMap((section) => section.links)
+        .filter((link) => link.categoryId === id);
+      expect(links).toHaveLength(1);
+      expect(links[0].href).toBe(`/categories/structural-parent-${id}`);
+      expect(links[0].productCount).toBe(8);
+    }
+  });
+
+  it("omits structural parents without directly assigned active products", () => {
+    const parents = [
+      { id: 4, name: "ابزار انگشتی", slug: "parent-four", parent_id: null,
+        product_count: 5, subcategories: [{ id: 90004, name: "child", slug: "child",
+          parent_id: 4, product_count: 5, subcategories: [] as never[] }] },
+      { id: 1, name: "ابزارگیر", slug: "parent-one", parent_id: null,
+        product_count: 4, subcategories: [{ id: 90001, name: "child", slug: "child",
+          parent_id: 1, product_count: 5, subcategories: [] as never[] }] },
+      { id: 154, name: "لوازم جانبی صنعتی", slug: "parent-154", parent_id: null,
+        product_count: 0, subcategories: [] as never[] },
+    ];
+    const model = buildBuyerNavigation([...mockTree, ...parents]);
+    const ids = model.groups.flatMap((group) => group.categoryIds);
+    expect(ids).not.toContain(4);
+    expect(ids).not.toContain(1);
+    expect(ids).not.toContain(154);
+    expect(ids).not.toContain(5); // missing live parent must not be fabricated
   });
   it("only exposes PR598 new categories when the live tree contains a real, nonempty matching leaf", () => {
     const annular = {
