@@ -6,6 +6,8 @@ import {
   buildBuyerNavigation,
   flattenCategoryTree,
   BUYER_GROUP_ORDER,
+  RETAINED_LEGACY_GROUP_BY_ID,
+  PR598_LIVE_NEW_LEAVES,
 } from "@/config/buyer-navigation";
 import type { CategoryTreeNode } from "@/types/category";
 
@@ -66,6 +68,28 @@ describe.skipIf(process.env.RUN_READONLY_LIVE_CONTRACT !== "1")(
         expect(linked).toBe((byId.get(row.category_id)?.product_count ?? 0) > 0);
       }
 
+      // Retained category hubs must be reachable within their new buyer groups.
+      for (const row of plan.legacy_access) {
+        const groupKey = RETAINED_LEGACY_GROUP_BY_ID[row.category_id];
+        const groups = navigation.groups.filter((g) => g.categoryIds.includes(row.category_id));
+        const count = byId.get(row.category_id)?.product_count ?? 0;
+        expect(groups.map((g) => g.navigationKey), `Legacy ${row.category_id} group`)
+          .toEqual(groupKey && count > 0 ? [groupKey] : []);
+      }
+
+      // Cover all P1/P3/P5 new categories without guessing their DB IDs.
+      expect(PR598_LIVE_NEW_LEAVES).toHaveLength(19);
+      for (const spec of PR598_LIVE_NEW_LEAVES) {
+        const matches = [...byId.values()].filter((cat) =>
+          cat.name === spec.categoryName &&
+          cat.slug === spec.canonicalSlug &&
+          cat.parent_id === spec.parentCategoryId &&
+          (cat.product_count ?? 0) > 0,
+        );
+        expect(matches, `PR598 category ${spec.canonicalSlug}`).toHaveLength(1);
+        const groups = navigation.groups.filter((g) => g.categoryIds.includes(matches[0].id));
+        expect(groups.map((g) => g.navigationKey)).toContain(spec.buyerGroupKey);
+      }
       // A live category can be an unlisted structural parent. That is safe
       // only if every ACTIVE directly assigned product is still reachable from
       // a linked ancestor or the category's own hub. Subtree totals are
