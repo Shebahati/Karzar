@@ -1,0 +1,9 @@
+code,name_fa,parent_existing_id,parent_name,depth,required_migration_count,policy_count,status,reason,create_authorized
+CUT_ANNULAR,گردبر مگنت (Annular Cutter),5,مته,2,187,0,CORE,گردبر یک ابزار برشی است نه دستگاه کرگیری,NO
+TOOL_DRILL_CHUCK,سه‌نظام مته و دریل,1,ابزارگیر,2,141,0,CORE,ابزارگیر مته نه گیرش قطعه تراش,NO
+TOOL_DRILL_ARBOR,دنباله و آربور سه‌نظام مته,1,ابزارگیر,2,24,0,CORE,دنباله مستقل از سه‌نظام کامل,NO
+CUT_COUNTERSINK,مته خزینه‌زن,5,مته,2,2,0,CONDITIONAL,خزینه‌زن با برقو متفاوت است,NO
+CUT_SPOT_DRILL,پیش‌مته و مته نقطه‌زن,5,مته,2,1,0,CONDITIONAL,مته نقطه‌زن با برقو متفاوت است,NO
+IND_CLEANER,شوینده و پاک‌کننده صنعتی,154,لوازم جانبی صنعتی,2,2,0,CONDITIONAL,پاک‌کننده محصول روانکاری نیست,NO
+PNEUMATIC_TOOLS,ابزار بادی و پنوماتیک,157,ابزار دستی,3,0,157,POLICY_BLOCKED,نیازمند تغییر رسمی TX-OWNER-001,NO
+WOOD_ROUTER,تیغ فرز و روتر نجاری,159,ابزار چوبی,3,0,27,POLICY_BLOCKED,نیازمند تغییر رسمی TX-OWNER-001,NO

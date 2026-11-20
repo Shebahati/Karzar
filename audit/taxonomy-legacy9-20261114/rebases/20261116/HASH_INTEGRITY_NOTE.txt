@@ -1,0 +1,6 @@
+PR598 SHA integrity reconciliation (no DB/Git writes)
+The Git-tracked source plan raw SHA-256 at 6894cced is: 4a15628b0c2f16744c675837cbb731257be58b17c62477bb8f071d2ad5c7fcec
+The historical 08_BASELINE_PREFLIGHT.json and pending owner release template contain a stale SHA: 21d9c8ef7a7b0be546f125d836d1d8ac707a9357c8db399fde0bf91ab2628a48
+The new staged plan and pending release template use the actual, content-bound hash.
+Preserve original historical report; do not claim it validates new snapshot.
+PRODUCTION_APPLY_AUTHORIZED=false

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import plan from "@/config/phase1-buyer-navigation.json";
 import {
   buildBuyerNavigation,
+  PR598_LIVE_NEW_LEAVES,
   countDistinctLinkedSubtrees,
   buyerGroupHref,
   BUYER_GROUP_ORDER,
@@ -206,4 +207,78 @@ describe("buyer-navigation", () => {
       expect(link.href).toMatch(/^\/categories\//);
     }
   });
+
+  it("only exposes PR598 new categories when the live tree contains a real, nonempty matching leaf", () => {
+    const annular = {
+      id: 991234, name: "گردبر مگنت (Annular Cutter)", slug: "annular-cutters",
+      parent_id: 5, product_count: 187, subcategories: [] as never[],
+    };
+    const before = buildBuyerNavigation(mockTree);
+    const beforeCutting = before.groups.find((g) => g.navigationKey === "KZ.CAT.BUYER_CUTTING_TOOLS");
+    expect(beforeCutting?.categoryIds).not.toContain(annular.id);
+
+    const after = buildBuyerNavigation([...mockTree, annular]);
+    const cutting = after.groups.find((g) => g.navigationKey === "KZ.CAT.BUYER_CUTTING_TOOLS");
+    const hits = cutting?.sections.flatMap((section) => section.links)
+      .filter((link) => link.categoryId === annular.id) ?? [];
+    expect(hits).toHaveLength(1);
+    expect(hits[0].href).toBe("/categories/annular-cutters");
+    expect(hits[0].productCount).toBe(187);
+    expect(cutting?.categoryIds).toContain(annular.id);
+  });
+
+  it("refuses empty, fake-parent or wrong-name PR598 categories", () => {
+    const invalid = [
+      { id: 991235, name: "گردبر مگنت (Annular Cutter)", slug: "empty-annular",
+        parent_id: 5, product_count: 0, subcategories: [] as never[] },
+      { id: 991236, name: "گردبر مگنت (Annular Cutter)", slug: "wrong-parent",
+        parent_id: 9, product_count: 50, subcategories: [] as never[] },
+      { id: 991237, name: "سه‌نظام عمومی", slug: "fake-drill-chuck",
+        parent_id: 1, product_count: 50, subcategories: [] as never[] },
+    ];
+    const m = buildBuyerNavigation([...mockTree, ...invalid]);
+    const allIds = m.groups.flatMap((g) => g.categoryIds);
+    for (const category of invalid) expect(allIds).not.toContain(category.id);
+  });
+
+  it("maps all 18 approved PR598 concepts to live-only category links without duplicates", () => {
+    expect(PR598_LIVE_NEW_LEAVES).toHaveLength(18);
+    expect(new Set(PR598_LIVE_NEW_LEAVES.map((s) => s.code)).size).toBe(18);
+    expect(new Set(PR598_LIVE_NEW_LEAVES.map((s) => s.canonicalSlug)).size).toBe(18);
+    const live = PR598_LIVE_NEW_LEAVES.map((s, i) => ({
+      id: 990000 + i, name: s.categoryName, slug: s.canonicalSlug,
+      parent_id: s.parentCategoryId, product_count: i === 17 ? 0 : 3,
+      subcategories: [] as never[],
+    }));
+    const model = buildBuyerNavigation([...mockTree, ...live]);
+    for (let i = 0; i < live.length; i++) {
+      const node = live[i];
+      const group = model.groups.find((g) => g.navigationKey === PR598_LIVE_NEW_LEAVES[i].buyerGroupKey);
+      const links = group?.sections.flatMap((s) => s.links).filter((l) => l.categoryId === node.id) ?? [];
+      expect(links).toHaveLength(i === 17 ? 0 : 1);
+      if (i !== 17) expect(links[0].href).toBe(`/categories/${node.slug}`);
+    }
+  });
+
+  it("rejects a category that impersonates an approved leaf with an unapproved slug", () => {
+    const spec = PR598_LIVE_NEW_LEAVES.find((s) => s.code === "TOOL_CNC_DRILL_CHUCK")!;
+    const fake = {
+      id: 998888, name: spec.categoryName, parent_id: spec.parentCategoryId,
+      slug: "unapproved-cnc-drill-chucks", product_count: 40,
+      subcategories: [] as never[],
+    };
+    const model = buildBuyerNavigation([...mockTree, fake]);
+    expect(model.groups.flatMap((g) => g.categoryIds)).not.toContain(fake.id);
+  });
+
+  it("refuses ambiguous duplicate exact-name/parent/slug new categories", () => {
+    const spec = PR598_LIVE_NEW_LEAVES.find((s) => s.code === "IND_CLEANER")!;
+    const dupes = [991111, 991112].map((id) => ({
+      id, name: spec.categoryName, parent_id: spec.parentCategoryId,
+      slug: spec.canonicalSlug, product_count: 5, subcategories: [] as never[],
+    }));
+    const model = buildBuyerNavigation([...mockTree, ...dupes]);
+    for (const node of dupes) expect(model.groups.flatMap((g) => g.categoryIds)).not.toContain(node.id);
+  });
+
 });

@@ -1,0 +1,169 @@
+{
+  "schema": "KARZAR_PR598_REVIEW_ONLY_CLASSIFICATION_LEDGER_V1",
+  "issue": 354,
+  "pr": 598,
+  "historical_head": "a861dfd337d135eab266311b527abe0fc69fbe94",
+  "authorization": "CLASSIFICATION_AND_DESIGN_ONLY",
+  "authorize_production_apply": false,
+  "approve_policy_overrides": false,
+  "expected_mapping_sha256": "0b2d0c7805c95b3d4f93853f2f6bf8570169eda655b9bb7bd5ae85364b181c09",
+  "expected_category_list_sha256": "41efb0b1006fa3ba34461d84007fa5c93d4fc69e6ae968d00a60bbdcf658230c",
+  "expected_approved": 550,
+  "expected_existing": 58,
+  "expected_new": 492,
+  "expected_protected": 835,
+  "source_approval_comment_ids": [
+    6945161865,
+    6945213302,
+    6945263183,
+    6945320879,
+    6946439387,
+    6946751901,
+    6948717678,
+    6948850515,
+    6948913184,
+    6948976272,
+    6949389028,
+    6950077033,
+    6972657029
+  ],
+  "step7_design_approval_comment_id": 6973041685,
+  "approved_ranges": {
+    "existing:41": "2626",
+    "existing:36": "2961-2966",
+    "existing:117": "2872,2873,7616-7620",
+    "existing:120": "7625,7629,7630,7632,7633,7635",
+    "existing:13": "6406-6422",
+    "existing:14": "6398-6403,6423",
+    "existing:17": "6476-6485",
+    "existing:19": "6505-6508",
+    "CUT_ANNULAR": "6834-6889,6893,6898,6903-6904,6906-6907,6914,6916-6917,6925,6929,6931,6938,6943-7008",
+    "TOOL_DRILL_CHUCK": "4287-4289,4295,4297,4299,4300,4309-4317,4320,4322,4324-4328,4335-4337,4339,4340,4343,4353,4355-4363,4367-4370,4372,6223-6228,6230-6259,7602,7603,7605,7606",
+    "TOOL_DRILL_ARBOR": "4251-4266,7102,7103,7626,7627,7631",
+    "CUT_COUNTERSINK": "2657,2658",
+    "CUT_SPOT_DRILL": "2627",
+    "IND_CLEANER": "2665",
+    "TOOL_TAP_COLLET_HEAD": "6324-6377,6387,7106,7108-7112",
+    "TOOL_TAP_HOLDER": "6280-6323,6378-6386,7100",
+    "TOOL_INDEPENDENT_C_COLLET": "6432-6466",
+    "TOOL_CNC_DRILL_CHUCK": "6487-6504,6509-6522",
+    "TOOL_DRILL_CHUCK_ACCESSORY": "6260-6279",
+    "MAG_DRILL_PILOT_PINS": "7009-7020",
+    "TOOL_NT_COLLET_HOLDER": "6388-6397",
+    "TOOL_COLLET_SERVICE_PART": "6405,6424-6426,6467-6470",
+    "IND_MACHINE_COOLANT_NOZZLE": "6524-6529",
+    "TOOL_FACE_MILL_HOLDER": "6427-6431",
+    "TOOL_PULL_STUD_ACCESSORY": "6471-6475"
+  },
+  "new_categories": [
+    [
+      "CUT_ANNULAR",
+      "گردبر مگنت (Annular Cutter)",
+      5,
+      "annular-cutters"
+    ],
+    [
+      "TOOL_DRILL_CHUCK",
+      "سه‌نظام مته و دریل",
+      1,
+      "drill-chucks"
+    ],
+    [
+      "TOOL_DRILL_ARBOR",
+      "دنباله و آربور سه‌نظام مته",
+      1,
+      "drill-chuck-arbors"
+    ],
+    [
+      "CUT_COUNTERSINK",
+      "مته خزینه‌زن",
+      5,
+      "countersinks"
+    ],
+    [
+      "CUT_SPOT_DRILL",
+      "پیش‌مته و مته نقطه‌زن",
+      5,
+      "spot-drills"
+    ],
+    [
+      "IND_CLEANER",
+      "شوینده و پاک‌کننده صنعتی",
+      154,
+      "industrial-cleaners"
+    ],
+    [
+      "TOOL_TAP_HOLDER",
+      "قلاویزگیر کامل",
+      1,
+      "tapping-holders"
+    ],
+    [
+      "TOOL_TAP_COLLET_HEAD",
+      "فشنگی، هد و متعلقات قلاویزگیر",
+      1,
+      "tapping-collets"
+    ],
+    [
+      "TOOL_DRILL_CHUCK_ACCESSORY",
+      "آچار و فک سه‌نظام مته",
+      1,
+      "drill-chuck-accessories"
+    ],
+    [
+      "TOOL_INDEPENDENT_C_COLLET",
+      "فشنگی مستقل مونو فورس",
+      12,
+      "straight-collets"
+    ],
+    [
+      "TOOL_COLLET_SERVICE_PART",
+      "مهره و آچار کلت",
+      12,
+      "er-collet-nuts-wrenches"
+    ],
+    [
+      "TOOL_CNC_DRILL_CHUCK",
+      "سه‌نظام CNC با ابزارگیر یکپارچه",
+      12,
+      "cnc-drill-chucks"
+    ],
+    [
+      "TOOL_NT_COLLET_HOLDER",
+      "فشنگی‌گیر NT",
+      12,
+      "nt-collet-holders"
+    ],
+    [
+      "IND_MACHINE_COOLANT_NOZZLE",
+      "نازل خنک‌کار دستگاه",
+      163,
+      "machine-coolant-nozzles"
+    ],
+    [
+      "TOOL_FACE_MILL_HOLDER",
+      "کف‌تراش‌گیر CNC",
+      12,
+      "cnc-face-mill-holders"
+    ],
+    [
+      "TOOL_PULL_STUD_ACCESSORY",
+      "ابزار و متعلقات پولستاد",
+      12,
+      "pull-stud-holder-tools"
+    ],
+    [
+      "MAG_DRILL_PILOT_PINS",
+      "پین راهنمای گردبر مگنت",
+      163,
+      "mag-drill-pilot-pins"
+    ]
+  ],
+  "optional_no_row_concept": {
+    "code": "OEM_LATHE_CHUCK_SPARES",
+    "name": "قطعات یدکی سه‌نظام تراش",
+    "parent_id": 114,
+    "slug": "lathe-chuck-spare-parts",
+    "create": false
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "status": "PASS",
+  "mode": "READ_ONLY_OFFLINE",
+  "row_count": 1385,
+  "source_counts": {
+    "47": 41,
+    "55": 165,
+    "116": 571,
+    "117": 40,
+    "125": 199,
+    "156": 27,
+    "158": 196,
+    "160": 66,
+    "164": 80
+  },
+  "decisions": {
+    "HOLD": 367,
+    "HOLD_POLICY": 262,
+    "KEEP": 377,
+    "KEEP_REVIEW": 2,
+    "MOVE_EXISTING_REVIEW": 20,
+    "MOVE_NEW_REVIEW": 357
+  },
+  "move_existing": 20,
+  "move_new": 357,
+  "hold": 367,
+  "hold_policy": 262,
+  "plan_sha256": "21d9c8ef7a7b0be546f125d836d1d8ac707a9357c8db399fde0bf91ab2628a48",
+  "products_sha256": "fd304dd51d7266509a01420d934a7e8115ddb1ca4d59703a6857c2fb2ae0fc0b",
+  "categories_sha256": "bdfb6a39d87120a882cf12484dcf309a629c283cc675281cb08cf399df4c31db",
+  "preflight_means_production_apply_authorized": false
+}
