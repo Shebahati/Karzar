@@ -88,6 +88,7 @@ describe("buyer-navigation", () => {
       "مته و سوراخ‌کاری",
       "قلاویز و حدیده",
       "هولدرهای براده‌برداری",
+      "دسته‌های مرتبط",
     ]);
     expect(cutting?.sections.reduce((count, section) => count + section.links.length, 0))
       .toBeGreaterThanOrEqual(26);
@@ -281,8 +282,8 @@ describe("buyer-navigation", () => {
 
   it("maps all 19 created PR598 categories to live-only category links without duplicates", () => {
     expect(PR598_LIVE_NEW_LEAVES).toHaveLength(19);
-    expect(new Set(PR598_LIVE_NEW_LEAVES.map((s) => s.code)).size).toBe(18);
-    expect(new Set(PR598_LIVE_NEW_LEAVES.map((s) => s.canonicalSlug)).size).toBe(18);
+    expect(new Set(PR598_LIVE_NEW_LEAVES.map((s) => s.code)).size).toBe(19);
+    expect(new Set(PR598_LIVE_NEW_LEAVES.map((s) => s.canonicalSlug)).size).toBe(19);
     const live = PR598_LIVE_NEW_LEAVES.map((s, i) => ({
       id: 990000 + i, name: s.categoryName, slug: s.canonicalSlug,
       parent_id: s.parentCategoryId, product_count: 3,
