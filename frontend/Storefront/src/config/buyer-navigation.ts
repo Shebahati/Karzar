@@ -187,6 +187,54 @@ function supplementRetainedLegacyLinks(
     links,
   }] : sections;
 }
+
+/** Structural parent hubs that still contain products assigned directly to them.
+ * These IDs are absent from the frozen 109 category-link plan; without the
+ * parent hub, those direct products cannot be reached through the mega-menu.
+ * Show only when subtree count exceeds the sum of immediate child subtrees.
+ */
+export const DIRECT_PRODUCT_PARENT_GROUP_BY_ID: Readonly<Record<number, string>> = {
+  4: "KZ.CAT.BUYER_CUTTING_TOOLS",
+  1: "KZ.CAT.BUYER_TOOLHOLDING",
+  154: "KZ.CAT.BUYER_FLUIDS",
+  5: "KZ.CAT.BUYER_CUTTING_TOOLS",
+};
+
+function supplementDirectProductParentHubs(
+  groupKey: string,
+  sections: BuyerNavSection[],
+  byId: Map<number, CategoryTreeNode>,
+): BuyerNavSection[] {
+  const occupied = new Set(sections.flatMap((section) =>
+    section.links.map((link) => link.categoryId),
+  ));
+  const links: BuyerNavLink[] = [];
+  for (const [rawId, targetGroup] of Object.entries(DIRECT_PRODUCT_PARENT_GROUP_BY_ID)) {
+    if (targetGroup !== groupKey) continue;
+    const categoryId = Number(rawId);
+    const cat = byId.get(categoryId);
+    if (!cat || occupied.has(categoryId)) continue;
+    const subtreeCount = cat.product_count ?? 0;
+    const childSubtreeCount = (cat.subcategories ?? []).reduce(
+      (sum, child) => sum + (child.product_count ?? 0), 0,
+    );
+    const directlyAssigned = subtreeCount - childSubtreeCount;
+    if (directlyAssigned <= 0) continue;
+    occupied.add(categoryId);
+    links.push({
+      navigationKey: `direct-parent.category.${categoryId}`,
+      label: cat.name,
+      href: categoryHref(cat),
+      categoryId,
+      productCount: subtreeCount,
+    });
+  }
+  return links.length ? [...sections, {
+    navigationKey: `${groupKey}.__direct_parent_hubs`,
+    label: "دسته‌های اصلی",
+    links,
+  }] : sections;
+}
 /** Mock/E2E: stub plan category IDs missing from in-memory tree (no production fiction). */
 function augmentTreeFromPlan(tree: CategoryTreeNode[]): CategoryTreeNode[] {
   if (!env.USE_MOCK) return tree;
@@ -360,6 +408,7 @@ export function buildBuyerNavigation(tree: CategoryTreeNode[]): BuyerNavigationM
     let sections = sectionsForBuyerGroup(key, byId);
     sections = supplementRetainedLegacyLinks(key, sections, byId);
     sections = supplementApprovedLegacy9Leaves(key, sections, byId);
+    sections = supplementDirectProductParentHubs(key, sections, byId);
     const categoryIds = [
       ...new Set(sections.flatMap((s) => s.links.map((l) => l.categoryId))),
     ];
