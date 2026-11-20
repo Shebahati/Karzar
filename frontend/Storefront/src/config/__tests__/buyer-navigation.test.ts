@@ -3,6 +3,7 @@ import plan from "@/config/phase1-buyer-navigation.json";
 import {
   buildBuyerNavigation,
   PR598_LIVE_NEW_LEAVES,
+  RETAINED_LEGACY_GROUP_BY_ID,
   countDistinctLinkedSubtrees,
   buyerGroupHref,
   BUYER_GROUP_ORDER,
@@ -208,6 +209,43 @@ describe("buyer-navigation", () => {
     }
   });
 
+  it("places seven populated former legacy categories inside their approved buyer groups", () => {
+    const expected = new Map<number, string>([
+      [47, "KZ.CAT.BUYER_CUTTING_TOOLS"],
+      [55, "KZ.CAT.BUYER_THREAD_REPAIR"],
+      [116, "KZ.CAT.BUYER_WORKHOLDING"],
+      [117, "KZ.CAT.BUYER_WORKHOLDING"],
+      [125, "KZ.CAT.BUYER_MACHINES"],
+      [156, "KZ.CAT.BUYER_FLUIDS"],
+      [164, "KZ.CAT.BUYER_MACHINES"],
+    ]);
+    expect(Object.entries(RETAINED_LEGACY_GROUP_BY_ID)
+      .map(([id, group]) => [Number(id), group]))
+      .toEqual([...expected.entries()].map(([id, group]) => [id, group]));
+    const legacyTree = plan.legacy_access.map((row) => ({
+      id: row.category_id,
+      name: row.name,
+      slug: row.slug,
+      parent_id: row.parent_id,
+      product_count: 5,
+      subcategories: [] as never[],
+    }));
+    const navigation = buildBuyerNavigation([...mockTree, ...legacyTree]);
+    for (const row of plan.legacy_access) {
+      const owning = navigation.groups.filter((g) => g.categoryIds.includes(row.category_id));
+      const target = expected.get(row.category_id);
+      if (!target) {
+        expect([158, 160]).toContain(row.category_id);
+        expect(owning).toHaveLength(0);
+        continue;
+      }
+      expect(owning.map((g) => g.navigationKey)).toEqual([target]);
+      const links = owning[0].sections.flatMap((section) => section.links)
+        .filter((link) => link.categoryId === row.category_id);
+      expect(links).toHaveLength(1);
+      expect(links[0].href).toBe(`/categories/${row.slug}`);
+    }
+  });
   it("only exposes PR598 new categories when the live tree contains a real, nonempty matching leaf", () => {
     const annular = {
       id: 991234, name: "گردبر مگنت (Annular Cutter)", slug: "annular-cutters",
@@ -241,13 +279,13 @@ describe("buyer-navigation", () => {
     for (const category of invalid) expect(allIds).not.toContain(category.id);
   });
 
-  it("maps all 18 approved PR598 concepts to live-only category links without duplicates", () => {
-    expect(PR598_LIVE_NEW_LEAVES).toHaveLength(18);
+  it("maps all 19 created PR598 categories to live-only category links without duplicates", () => {
+    expect(PR598_LIVE_NEW_LEAVES).toHaveLength(19);
     expect(new Set(PR598_LIVE_NEW_LEAVES.map((s) => s.code)).size).toBe(18);
     expect(new Set(PR598_LIVE_NEW_LEAVES.map((s) => s.canonicalSlug)).size).toBe(18);
     const live = PR598_LIVE_NEW_LEAVES.map((s, i) => ({
       id: 990000 + i, name: s.categoryName, slug: s.canonicalSlug,
-      parent_id: s.parentCategoryId, product_count: i === 17 ? 0 : 3,
+      parent_id: s.parentCategoryId, product_count: 3,
       subcategories: [] as never[],
     }));
     const model = buildBuyerNavigation([...mockTree, ...live]);
@@ -255,8 +293,8 @@ describe("buyer-navigation", () => {
       const node = live[i];
       const group = model.groups.find((g) => g.navigationKey === PR598_LIVE_NEW_LEAVES[i].buyerGroupKey);
       const links = group?.sections.flatMap((s) => s.links).filter((l) => l.categoryId === node.id) ?? [];
-      expect(links).toHaveLength(i === 17 ? 0 : 1);
-      if (i !== 17) expect(links[0].href).toBe(`/categories/${node.slug}`);
+      expect(links).toHaveLength(1);
+      expect(links[0].href).toBe(`/categories/${node.slug}`);
     }
   });
 
