@@ -7,6 +7,7 @@ import {
   flattenCategoryTree,
   BUYER_GROUP_ORDER,
   RETAINED_LEGACY_GROUP_BY_ID,
+  DIRECT_PRODUCT_PARENT_GROUP_BY_ID,
   PR598_LIVE_NEW_LEAVES,
 } from "@/config/buyer-navigation";
 import type { CategoryTreeNode } from "@/types/category";
@@ -90,14 +91,27 @@ describe.skipIf(process.env.RUN_READONLY_LIVE_CONTRACT !== "1")(
         const groups = navigation.groups.filter((g) => g.categoryIds.includes(matches[0].id));
         expect(groups.map((g) => g.navigationKey)).toContain(spec.buyerGroupKey);
       }
+      // Structural parent hubs must expose directly assigned products, not only descendants.
+      // They are missing from the frozen 109-link plan by design.
+      for (const [rawId, groupKey] of Object.entries(DIRECT_PRODUCT_PARENT_GROUP_BY_ID)) {
+        const id = Number(rawId);
+        const node = byId.get(id);
+        expect(node, `Structural parent ${id} is missing from live tree`).toBeDefined();
+        const childCount = (node?.subcategories ?? []).reduce(
+          (total, child) => total + (child.product_count ?? 0), 0,
+        );
+        const directlyAssigned = (node?.product_count ?? 0) - childCount;
+        const linkedGroups = navigation.groups.filter((group) => group.categoryIds.includes(id));
+        expect(linkedGroups.map((group) => group.navigationKey), `Parent ${id}: direct=${directlyAssigned}`)
+          .toEqual(directlyAssigned > 0 ? [groupKey] : []);
+      }
       // A live category can be an unlisted structural parent. That is safe
       // only if every ACTIVE directly assigned product is still reachable from
       // a linked ancestor or the category's own hub. Subtree totals are
       // additive because products have one primary category_id.
-      const reachableCategoryIds = new Set<number>([
-        ...navigation.groups.flatMap((group) => group.categoryIds),
-        ...navigation.legacyAccess.map((link) => link.categoryId),
-      ]);
+      const reachableCategoryIds = new Set<number>(
+        navigation.groups.flatMap((group) => group.categoryIds),
+      );
       const unlinkedWithActiveDirectProducts: Array<{
         id: number;
         name: string;
@@ -123,7 +137,7 @@ describe.skipIf(process.env.RUN_READONLY_LIVE_CONTRACT !== "1")(
       for (const root of tree) inspect(root, false);
       expect(
         unlinkedWithActiveDirectProducts,
-        "Active products outside all buyer-group and legacy links",
+        "Active products outside all displayed buyer-group links",
       ).toEqual([]);
     }, 30_000);
   },
