@@ -31,7 +31,6 @@ import {
   HOME_DEALS_PRODUCTS_PARAMS,
 } from "@/features/home/home-catalog-params";
 import { useHomeLayoutPack } from "@/features/home/use-home-layout";
-import { defaultHomeLayoutPack } from "@/types/home-layout";
 import type { Brand, CategoryTreeNode } from "@/types/category";
 import type { HeroDesignReadMeta } from "@/features/home/hero-design-source";
 import type { DesignedHeroPack } from "@/types/hero-design";
@@ -51,8 +50,8 @@ export function HomeView({
   initialHeroDesignMeta?: HeroDesignReadMeta;
 }) {
   const layoutQuery = useHomeLayoutPack();
-  const sections =
-    layoutQuery.data?.sections ?? defaultHomeLayoutPack().sections;
+  // Never render an image-baked fallback while the live layout source is unavailable.
+  const sections = layoutQuery.data?.sections ?? [];
 
   const catalog = useProducts(HOME_CATALOG_PRODUCTS_PARAMS);
   const dealsQuery = useProducts(HOME_DEALS_PRODUCTS_PARAMS);
@@ -145,6 +144,12 @@ export function HomeView({
             />
             <CategoryGrid />
           </section>
+
+          {layoutQuery.isError && !layoutQuery.data ? (
+            <p role="status" className="py-8 text-center text-sm text-muted-foreground">
+              بارگذاری بخش‌های صفحه اصلی موقتاً ناموفق بود.
+            </p>
+          ) : null}
 
           {sections
             .filter((s) => s.enabled)

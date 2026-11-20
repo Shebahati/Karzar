@@ -35,6 +35,33 @@ SHOP_DIR="$FRONTEND_ROOT/Storefront"
 ADMIN_DIR="$FRONTEND_ROOT/admin-panel"
 [[ -d "$SHOP_DIR" && -d "$ADMIN_DIR" ]] || { echo "Missing Storefront or admin-panel under FRONTEND_ROOT" >&2; exit 1; }
 
+# This legacy script recreates both containers without preserving runtime mounts.
+# Once Home Layout uses a host-persisted bind, fail closed instead of silently
+# breaking Admin-to-Storefront publication on a future deployment.
+karzar_block_unsafe_home_layout_replacement() {
+  local name
+  for name in karzar_shop karzar_admin; do
+    if ! docker inspect "$name" >/dev/null 2>&1; then
+      continue
+    fi
+    if docker inspect "$name" \
+      --format '{{range .Mounts}}{{println .Destination}}{{end}}' 2>/dev/null \
+      | grep -Fxq '/app/runtime/home-layout'; then
+      echo "DEPLOY_BLOCKED: $name has a persistent Home Layout mount. This legacy script would discard it." >&2
+      echo "Use a validated, mount-preserving service deploy procedure with rollback." >&2
+      exit 5
+    fi
+    if docker inspect "$name" \
+      --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null \
+      | grep -q '^HOME_LAYOUT_SHARED_DIR='; then
+      echo "DEPLOY_BLOCKED: $name uses HOME_LAYOUT_SHARED_DIR, which this legacy deploy would discard." >&2
+      exit 5
+    fi
+  done
+}
+
+karzar_block_unsafe_home_layout_replacement
+
 karzar_print_frontend_deploy_diagnostics() {
   local attempted_shop="$1"
   local attempted_admin="$2"

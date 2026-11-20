@@ -2,21 +2,14 @@
 
 import { useQuery } from "@tanstack/react-query";
 import {
-  defaultHomeLayoutPack,
   normalizeHomeLayoutPack,
   type HomeLayoutPack,
 } from "@/types/home-layout";
 
-const PLACEHOLDER_PACK = defaultHomeLayoutPack();
-
 async function fetchHomeLayoutPack(): Promise<HomeLayoutPack> {
-  try {
-    const res = await fetch("/home-layout.json", { cache: "no-store" });
-    if (!res.ok) return defaultHomeLayoutPack();
-    return normalizeHomeLayoutPack(await res.json());
-  } catch {
-    return defaultHomeLayoutPack();
-  }
+  const res = await fetch("/api/storefront/home-layout", { cache: "no-store" });
+  if (!res.ok) throw new Error(`home_layout_read_${res.status}`);
+  return normalizeHomeLayoutPack(await res.json());
 }
 
 export function useHomeLayoutPack() {
@@ -25,6 +18,5 @@ export function useHomeLayoutPack() {
     queryFn: fetchHomeLayoutPack,
     staleTime: 30_000,
     retry: false,
-    placeholderData: PLACEHOLDER_PACK,
   });
 }
