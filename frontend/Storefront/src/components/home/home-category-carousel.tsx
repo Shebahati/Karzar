@@ -34,17 +34,37 @@ export function HomeCategoryCarousel({
 
   const products = selectVisibleHomeCarouselProducts(catalog.data?.data ?? [], limit);
   if (!root) return null;
+  const heading = (
+    <SectionHeading
+      title={section.title || root.name}
+      subtitle={section.subtitle}
+      href={categoryHref(root)}
+      hrefLabel={section.ctaLabel || "مشاهده همه"}
+    />
+  );
+  if (catalog.isError) {
+    return (
+      <section>
+        {heading}
+        <div role="alert" className="rounded-xl border border-border/60 p-5 text-sm text-muted-foreground">
+          دریافت محصولات این بخش ناموفق بود. دسته‌بندی همچنان در دسترس است.
+          <button
+            type="button"
+            className="ms-3 font-semibold text-primary underline"
+            onClick={() => void catalog.refetch()}
+          >
+            تلاش دوباره
+          </button>
+        </div>
+      </section>
+    );
+  }
   // An empty image-eligible pool is not a permission to display unrelated items.
   if (!catalog.isLoading && products.length === 0) return null;
 
   return (
     <section>
-      <SectionHeading
-        title={section.title || root.name}
-        subtitle={section.subtitle}
-        href={categoryHref(root)}
-        hrefLabel={section.ctaLabel || "مشاهده همه"}
-      />
+      {heading}
       <ProductCarousel
         products={products}
         isLoading={catalog.isLoading}
