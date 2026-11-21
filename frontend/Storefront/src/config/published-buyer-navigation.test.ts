@@ -80,6 +80,15 @@ describe("Canon D1 published buyer navigation", () => {
     expect(issues.some((issue) => issue.includes("999"))).toBe(true);
     expect(issues.some((issue) => issue.includes("هم در"))).toBe(true);
     expect(validatePublishedL1Groups(tree, groups)).toEqual([]);
+    expect(validatePublishedL1Groups(tree, groups, [121]).some(
+      (issue) => issue.includes("L1"),
+    )).toBe(true);
+    expect(validatePublishedL1Groups(tree, groups, [9]).some(
+      (issue) => issue.includes("هم در گروه فعال"),
+    )).toBe(true);
+    expect(validatePublishedL1Groups(tree, groups, [999]).some(
+      (issue) => issue.includes("وجود ندارد"),
+    )).toBe(true);
   });
 
   it("does not accidentally show roots of disabled Admin groups as singleton tiles", () => {
