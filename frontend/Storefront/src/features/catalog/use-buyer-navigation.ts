@@ -6,6 +6,7 @@ import { buildBuyerNavigation, type BuyerNavigationModel } from "@/config/buyer-
 import {
   buildPublishedBuyerNavigation,
   resolveLegacyBuyerGroupKey,
+  validatePublishedL1Groups,
 } from "@/config/published-buyer-navigation";
 import { catalogKeys } from "@/features/catalog/keys";
 import { catalogService } from "@/services/catalog";
@@ -17,7 +18,8 @@ export type BuyerNavigationSource =
   | "all-disabled"
   | "unconfigured-compatibility"
   | "api-unavailable-compatibility"
-  | "legacy-gated";
+  | "legacy-gated"
+  | "invalid-publication-compatibility";
 
 const EMPTY: BuyerNavigationModel = { groups: [], legacyAccess: [] };
 
@@ -66,6 +68,17 @@ export function useBuyerNavigation(tree: CategoryTreeNode[]) {
         model: legacy,
         source: "unconfigured-compatibility" as BuyerNavigationSource,
         isLoading: false,
+        resolveKey: (key: string | null) =>
+          key && legacy.groups.some((group) => group.navigationKey === key) ? key : null,
+      };
+    }
+    const invalid = validatePublishedL1Groups(tree, query.data.data);
+    if (invalid.length > 0) {
+      return {
+        model: legacy,
+        source: "invalid-publication-compatibility" as BuyerNavigationSource,
+        isLoading: false,
+        issues: invalid,
         resolveKey: (key: string | null) =>
           key && legacy.groups.some((group) => group.navigationKey === key) ? key : null,
       };
