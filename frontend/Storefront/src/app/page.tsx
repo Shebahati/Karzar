@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import { HomeView } from "@/components/home/home-view";
-import { NAV_GROUPS, navGroupsFromApi } from "@/config/nav-groups";
 import { catalogKeys } from "@/features/catalog/keys";
 import { INDEXABLE_STATIC_CANONICALS, selfCanonicalAlternates } from "@/lib/crawl-hygiene";
 import {
@@ -25,14 +24,6 @@ export default async function HomePage() {
       queryClient.prefetchQuery({
         queryKey: catalogKeys.hero(),
         queryFn: () => catalogService.listHeroSlides(),
-      }),
-      queryClient.prefetchQuery({
-        queryKey: catalogKeys.navGroups(),
-        queryFn: async () => {
-          const rows = await catalogService.listNavGroups();
-          const fromApi = navGroupsFromApi(rows);
-          return fromApi.length > 0 ? fromApi : NAV_GROUPS;
-        },
       }),
       queryClient.prefetchQuery({
         queryKey: catalogKeys.categoriesTree(),
