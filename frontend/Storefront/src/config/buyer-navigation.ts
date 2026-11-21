@@ -61,6 +61,26 @@ export interface BuyerNavigationModel {
   legacyAccess: BuyerNavLink[];
 }
 
+/** Category and ancestor flags are read from the authoritative live taxonomy.
+ * A hidden parent hides its descendants; an as-leaf parent suppresses deeper links.
+ * This only changes navigation, never public category URLs or product assignments.
+ */
+function navigable(
+  node: CategoryTreeNode | undefined,
+  byId: Map<number, CategoryTreeNode>,
+): boolean {
+  if (!node || (node.product_count ?? 0) <= 0) return false;
+  let current: CategoryTreeNode | undefined = node;
+  const seen = new Set<number>();
+  while (current && !seen.has(current.id)) {
+    seen.add(current.id);
+    if (current.megamenu_hidden) return false;
+    if (current.id !== node.id && current.megamenu_as_leaf) return false;
+    current = current.parent_id == null ? undefined : byId.get(current.parent_id);
+  }
+  return true;
+}
+
 const nodesByKey = new Map<string, PlanNode>(
   plan.groups_and_links.map((n) => [n.navigation_key, n]),
 );
@@ -135,7 +155,7 @@ function supplementApprovedLegacy9Leaves(
       cat.parent_id === spec.parentCategoryId &&
       cat.name === spec.categoryName &&
       cat.slug === spec.canonicalSlug &&
-      (cat.product_count ?? 0) > 0,
+      navigable(cat, byId),
     );
     if (matches.length !== 1) continue; // no ambiguous, guessed or duplicate links
     const cat = matches[0];
@@ -171,7 +191,7 @@ function supplementRetainedLegacyLinks(
   for (const row of plan.legacy_access as LegacyRow[]) {
     if (RETAINED_LEGACY_GROUP_BY_ID[row.category_id] !== groupKey) continue;
     const cat = byId.get(row.category_id);
-    if (!cat || (cat.product_count ?? 0) <= 0 || occupied.has(cat.id)) continue;
+    if (!navigable(cat, byId) || occupied.has(cat.id)) continue;
     occupied.add(cat.id);
     links.push({
       navigationKey: `retained.category.${cat.id}`,
@@ -213,7 +233,7 @@ function supplementDirectProductParentHubs(
     if (targetGroup !== groupKey) continue;
     const categoryId = Number(rawId);
     const cat = byId.get(categoryId);
-    if (!cat || occupied.has(categoryId)) continue;
+    if (!navigable(cat, byId) || occupied.has(categoryId)) continue;
     const subtreeCount = cat.product_count ?? 0;
     const childSubtreeCount = (cat.subcategories ?? []).reduce(
       (sum, child) => sum + (child.product_count ?? 0), 0,
@@ -288,12 +308,12 @@ function resolvePlanLink(
   const cid = node.source_category_id;
   if (cid == null) return null;
   const cat = byId.get(cid);
-  if (!cat) return null;
+  if (!navigable(cat, byId)) return null;
   const count = cat.product_count ?? 0;
-  if (count <= 0) return null;
   return {
     navigationKey: node.navigation_key,
-    label: node.display_name,
+    // Category names are authored in Admin. Frozen plan labels must not override them.
+    label: cat.name,
     href: categoryHref(cat),
     categoryId: cid,
     productCount: count,
@@ -432,10 +452,10 @@ export function buildBuyerNavigation(tree: CategoryTreeNode[]): BuyerNavigationM
   const legacyAccess: BuyerNavLink[] = (plan.legacy_access as LegacyRow[])
     .map((row) => {
       const cat = byId.get(row.category_id);
-      if (!cat || (cat.product_count ?? 0) <= 0) return null;
+      if (!navigable(cat, byId)) return null;
       return {
         navigationKey: `legacy.category.${row.category_id}`,
-        label: row.name,
+        label: cat.name,
         href: categoryHref(cat),
         categoryId: row.category_id,
         productCount: cat.product_count ?? 0,
