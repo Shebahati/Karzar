@@ -9,7 +9,6 @@ import {
 } from "@/features/home/curated-bestsellers";
 import { Container } from "@/components/ui/container";
 import { Hero } from "@/components/home/hero";
-import { MobileCategorySection } from "@/components/home/mobile-category-section";
 import { ProductCarousel } from "@/components/home/product-carousel";
 import { BrandStrip } from "@/components/home/brand-strip";
 import { WhyKarzar } from "@/components/home/why-karzar";
@@ -22,7 +21,6 @@ import {
 } from "@/components/home/most-viewed-yesterday-section";
 import { SectionHeading } from "@/components/home/section-heading";
 import { HomeCategoryCarousel } from "@/components/home/home-category-carousel";
-import { CategoryGrid } from "@/components/home/category-grid";
 import { CATEGORY_ICON_BY_SLUG } from "@/config/category-icons";
 import { DISCOUNTS_CATALOG_HREF } from "@/config/l1-categories";
 import { useArticles, useCategoryTree, useProducts } from "@/features/catalog/queries";
@@ -126,25 +124,6 @@ export function HomeView({
 
       <div className="relative mt-5 max-w-full overflow-x-clip bg-background pb-10 md:pb-16">
         <Container className="home-stack pt-3 md:pt-6">
-          {/*
-            Mobile: L1 categories first (not in hero). Desktop: categories stay in hero dock —
-            no separate orbs grid here (avoids duplication).
-          */}
-          <MobileCategorySection initialTree={initialCategoryTree} />
-
-          <section
-            className="hidden md:block"
-            aria-labelledby="home-buyer-groups-heading"
-          >
-            <SectionHeading
-              id="home-buyer-groups-heading"
-              title="دسته‌بندی محصولات"
-              subtitle="گروه‌های خریدارمحور Phase 1"
-              href="/catalog"
-            />
-            <CategoryGrid />
-          </section>
-
           {layoutQuery.isError && !layoutQuery.data ? (
             <p role="status" className="py-8 text-center text-sm text-muted-foreground">
               بارگذاری بخش‌های صفحه اصلی موقتاً ناموفق بود.

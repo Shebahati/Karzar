@@ -103,20 +103,18 @@ test.describe("taxonomy phase 1 buyer navigation", () => {
     expect(await firstLink.getAttribute("href")).toMatch(/^\/categories\//);
   });
 
-  test("home desktop grid exposes buyer tiles", async ({ page }) => {
+  test("home desktop does not render a separate buyer category grid below hero", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await gotoReady(page, "/");
-    await expect(page.getByTestId("buyer-home-grid")).toBeVisible();
-    await expect(
-      page.getByTestId("buyer-home-tile-KZ.CAT.BUYER_METROLOGY"),
-    ).toBeVisible();
+    await expect(page.getByTestId("buyer-home-grid")).toHaveCount(0);
+    await expect(page.getByTestId("buyer-home-tile-KZ.CAT.BUYER_METROLOGY")).toHaveCount(0);
   });
 
-  test("home mobile grid exposes buyer tiles", async ({ page }) => {
+  test("home mobile does not render buyer category cards below hero", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await gotoReady(page, "/");
-    await expect(page.getByTestId("buyer-mobile-home-grid")).toBeVisible();
-    await expect(page.getByText("ابزار اندازه‌گیری", { exact: true })).toBeVisible();
+    await expect(page.getByTestId("buyer-mobile-home-grid")).toHaveCount(0);
+    await expect(page.locator("#home-mobile-categories-heading")).toHaveCount(0);
   });
 
   test("catalog group selection waits for a real category before filtering", async ({ page }) => {
