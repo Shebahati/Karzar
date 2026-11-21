@@ -108,6 +108,10 @@ async def list_nav_groups_public(db: AsyncSession = Depends(get_db)):
     rows = await nav_groups_service.list_nav_groups(db, enabled_only=False)
     return {
         "configured": bool(rows),
+        "disabled_root_category_ids": sorted({
+            root_id for row in rows if not row.is_enabled
+            for root_id in (row.root_category_ids or [])
+        }),
         "data": [
             NavGroupPublicResponse(
                 id=row.id,
