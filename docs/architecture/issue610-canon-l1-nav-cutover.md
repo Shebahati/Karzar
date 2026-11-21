@@ -38,6 +38,8 @@ python3 scripts/issue610_nav_parity_readonly.py \
 
 The report compares the original 109-link frozen plan, the 7 retained legacy IDs and exact-matched 19 PR598 leaves with live Commerce roots and public persisted L1 groups. If the API predates the new `configured` field, the report marks publication status *unknown*, not disabled.
 
+The parity output resolves old `KZ.CAT.BUYER_*` presentation keys to the new API slugs **only where the normalized group display label has one unique match**. Review `confirmed_group_identity_crosswalk`, `unresolved_old_group_identities`, and `unresolved_link_identity_count`; `group_changed: null` is **unknown**, not a movement or a pass. Intentionally disabled roots are excluded from fallback singleton groups. Never treat differing string namespaces alone as a category move.
+
 **Owner/architecture review requirement:** one L1 root cannot simultaneously belong to two buyer groups; the frozen plan may have distributed descendants differently. Do **not** introduce arbitrary child mappings to imitate the old layout. Present the complete old/new group-placement diff and get an explicit UX cutover decision.
 
 ## Safe staged release and rollback
