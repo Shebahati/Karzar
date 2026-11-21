@@ -166,7 +166,23 @@ class TestNavGroupsPublic:
 
         public = client.get("/api/v1/nav-groups/")
         assert public.status_code == 200
+        assert public.json()["configured"] is True
         data = public.json()["data"]
         assert [g["slug"] for g in data] == ["on"]
         assert "is_enabled" not in data[0]
         assert data[0]["root_category_ids"] == [1]
+
+    def test_all_disabled_is_not_mistaken_for_missing_configuration(self, super_admin_headers):
+        payload = {
+            "groups": [{
+                "slug": "disabled", "label": "غیرفعال", "sort_order": 0,
+                "is_enabled": False, "highlight": False, "root_category_ids": [1],
+            }]
+        }
+        result = client.put(
+            "/api/v1/cms/nav-groups", json=payload, headers=super_admin_headers)
+        assert result.status_code == 200, result.text
+        public = client.get("/api/v1/nav-groups/")
+        assert public.status_code == 200
+        assert public.json()["configured"] is True
+        assert public.json()["data"] == []
