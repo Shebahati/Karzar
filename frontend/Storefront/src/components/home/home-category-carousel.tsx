@@ -6,7 +6,10 @@ import { SectionHeading } from "@/components/home/section-heading";
 import { categoryHref } from "@/config/nav-groups";
 import { useProducts } from "@/features/catalog/queries";
 import { resolveCarouselCategory } from "@/features/home/resolve-carousel-category";
-import { isPubliclyAvailable } from "@/lib/public-product-availability";
+import {
+  homeCarouselCandidateLimit,
+  selectVisibleHomeCarouselProducts,
+} from "@/features/home/home-carousel-selection";
 import type { CategoryCarouselSection } from "@/types/home-layout";
 import type { CategoryTreeNode } from "@/types/category";
 
@@ -19,17 +22,19 @@ export function HomeCategoryCarousel({
 }) {
   const root = useMemo(() => resolveCarouselCategory(tree, section), [tree, section]);
   const limit = section.limit && section.limit > 0 ? section.limit : 12;
+  const poolLimit = homeCarouselCandidateLimit(limit);
 
   // Resolve first; never send category_id=0 (which backend treats as all products).
   // Filter in SQL before pagination; defense-in-depth drops contradictory DTOs.
   const catalog = useProducts(
-    { limit, sort: "newest", category_id: root?.id, in_stock: true },
+    { limit: poolLimit, sort: "newest", category_id: root?.id, in_stock: true },
     undefined,
     { enabled: Boolean(root?.id), keepPreviousData: false },
   );
 
-  const products = (catalog.data?.data ?? []).filter(isPubliclyAvailable);
+  const products = selectVisibleHomeCarouselProducts(catalog.data?.data ?? [], limit);
   if (!root) return null;
+  // An empty image-eligible pool is not a permission to display unrelated items.
   if (!catalog.isLoading && products.length === 0) return null;
 
   return (
