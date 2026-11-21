@@ -1,13 +1,12 @@
 """Pure checks for issue610 read-only parity tool (no HTTP)."""
 from scripts.issue610_nav_parity_readonly import (
-    compare,
+    REPO,
     commerce_root,
+    compare,
     flatten,
+    load_pr598_supplements,
     planned_group_lookup,
     published_root_owners,
-    match_old_group_identities,
-    load_pr598_supplements,
-    REPO,
 )
 
 
