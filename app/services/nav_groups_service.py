@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from collections import Counter
+import hashlib
+import json
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.status import HTTP_422_UNPROCESSABLE_CONTENT
 
@@ -12,6 +14,25 @@ from app.core.errors import ErrorCode, api_error
 from app.db.models.content import MegamenuNavGroup
 from app.db.models.product import Category
 from app.schemas.cms import NavGroupReplaceItem, NavGroupReplaceRequest
+
+
+def nav_group_revision(rows: list[MegamenuNavGroup]) -> str:
+    """Stable state hash for optimistic Admin publication, independent of row PKs."""
+    ordered = sorted(rows, key=lambda row: (row.sort_order, row.slug))
+    snapshot = [
+        {
+            "slug": row.slug,
+            "label": row.label,
+            "sort_order": row.sort_order,
+            "is_enabled": row.is_enabled,
+            "highlight": row.highlight,
+            "root_category_ids": list(row.root_category_ids or []),
+        }
+        for row in ordered
+    ]
+    encoded = json.dumps(snapshot, sort_keys=True, ensure_ascii=False,
+                         separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
 
 
 def _slug_ok(slug: str) -> bool:
@@ -127,10 +148,25 @@ async def replace_nav_groups(
     db: AsyncSession,
     payload: NavGroupReplaceRequest,
 ) -> list[MegamenuNavGroup]:
-    """Atomically replace all megamenu nav groups."""
+    """Atomically replace all megamenu nav groups; reject stale Admin revisions."""
+    # PostgreSQL single logical resource: serialize all writers, including
+    # legacy clients without expected_revision. SQLite unit tests run without
+    # this PostgreSQL-specific lock; no schema migration is needed.
+    bind = db.get_bind()
+    if bind is not None and bind.dialect.name == "postgresql":
+        await db.execute(text("SELECT pg_advisory_xact_lock(610606)"))
     await validate_nav_group_payload(db, payload.groups)
 
     existing = await list_nav_groups(db, enabled_only=False)
+    if payload.expected_revision is not None:
+        current_revision = nav_group_revision(existing)
+        if payload.expected_revision != current_revision:
+            raise api_error(
+                409,
+                error_code=ErrorCode.CONFLICT,
+                message="پیکربندی مگامنو پس از باز شدن این فرم تغییر کرده است؛ صفحه را تازه‌سازی کنید",
+                details=[{"field": "expected_revision", "message": "STALE_NAV_GROUPS_REVISION"}],
+            )
     for row in existing:
         await db.delete(row)
     await db.flush()
