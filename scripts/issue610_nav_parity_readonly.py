@@ -111,6 +111,32 @@ def load_legacy_supplements(path: Path) -> dict[int, str]:
         r"(\d+):\s*\"(KZ\.CAT\.BUYER_[A-Z_]+)\"", m.group(1))}
 
 
+def load_pr598_supplements(path: Path, live: dict[int, dict]) -> tuple[dict[int, str], list[dict]]:
+    """Match PR598's 19 approved leaves by exact live slug/name/parent, not guessed IDs."""
+    source = path.read_text(encoding="utf-8")
+    matcher = re.compile(
+        r'\{\s*code:\s*"([^"]+)",\s*buyerGroupKey:\s*"([^"]+)",'
+        r'\s*parentCategoryId:\s*(\d+),\s*categoryName:\s*"([^"]+)",'
+        r'\s*canonicalSlug:\s*"([^"]+)"\s*\}')
+    specs = matcher.findall(source)
+    if len(specs) != 19:
+        raise ValueError(f"PR598 expected 19 specifications; parsed {len(specs)}")
+    mapping: dict[int, str] = {}
+    missing: list[dict] = []
+    for code, group, raw_parent, name, slug in specs:
+        candidates = [
+            node for node in live.values()
+            if node.get("name") == name and node.get("slug") == slug
+            and node.get("parent_id") == int(raw_parent)
+        ]
+        if len(candidates) != 1:
+            missing.append({"code": code, "slug": slug,
+                            "parent_id": int(raw_parent), "matches": len(candidates)})
+        else:
+            mapping[candidates[0]["id"]] = group
+    return mapping, missing
+
+
 def compare(plan: dict, live: dict[int, dict], groups: list[dict],
             configured: bool | None, retained: dict[int, str]) -> dict:
     old = planned_group_lookup(plan)
@@ -183,12 +209,20 @@ def main() -> int:
             configured = None
         plan = json.loads((REPO / "frontend/Storefront/src/config/phase1-buyer-navigation.json")
                           .read_text(encoding="utf-8"))
-        retained = load_legacy_supplements(
-            REPO / "frontend/Storefront/src/config/buyer-navigation.ts")
+        buyer_source = REPO / "frontend/Storefront/src/config/buyer-navigation.ts"
+        retained = load_legacy_supplements(buyer_source)
+        pr598, missing_pr598 = load_pr598_supplements(buyer_source, live)
+        extra_collisions = [cid for cid, group in pr598.items()
+                            if cid in retained and retained[cid] != group]
+        if extra_collisions:
+            raise ValueError(f"Conflicting retained-vs-PR598 placement: {extra_collisions}")
         report = {
             "mode": "READ_ONLY_PUBLIC_GET_NO_APPLY",
             "api": api,
-            "evidence": compare(plan, live, nav["data"], configured, retained),
+            "pr598_new_leaf_matches": len(pr598),
+            "pr598_new_leaf_missing": missing_pr598,
+            "evidence": compare(plan, live, nav["data"], configured,
+                                {**retained, **pr598}),
         }
     except (HTTPError, URLError, TimeoutError, OSError, ValueError, KeyError,
             RuntimeError, json.JSONDecodeError) as exc:
