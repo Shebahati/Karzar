@@ -140,9 +140,12 @@ function MegaMenuContent({ onNavigate, onClose }: Omit<MegaMenuProps, "open">) {
                     className="w-72 shrink-0 overflow-y-auto overscroll-contain border-e border-steel/10 bg-[#F7F7F7] py-2"
                     data-testid="buyer-mega-menu-groups"
                   >
-                    {nav.source === "api-unavailable-compatibility" ? (
+                    {nav.source === "api-unavailable-compatibility" ||
+                    nav.source === "invalid-publication-compatibility" ? (
                       <p role="status" className="mx-3 mb-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-800">
-                        منوی موقت نمایش داده می‌شود؛ دریافت تنظیمات منتشرشده ناموفق بود.
+                        {nav.source === "invalid-publication-compatibility"
+                          ? "نگاشت گروه‌های منتشرشده نامعتبر است؛ منوی سازگار قدیمی نمایش داده شد."
+                          : "منوی موقت نمایش داده می‌شود؛ دریافت تنظیمات منتشرشده ناموفق بود."}
                       </p>
                     ) : null}
                     {groups.map((group) => {
