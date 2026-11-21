@@ -1,7 +1,12 @@
 """Pure local checks for the READ-ONLY home/navigation probe."""
-from scripts.home_nav_readonly_probe import (flatten_tree, resolve_exact_category, total_count,
-    declared_image_candidates, sample_products)
 from scripts import home_nav_readonly_probe as probe
+from scripts.home_nav_readonly_probe import (
+    declared_image_candidates,
+    flatten_tree,
+    resolve_exact_category,
+    sample_products,
+    total_count,
+)
 
 
 def test_flatten_tree_preserves_nested_parent_and_child_ids():
