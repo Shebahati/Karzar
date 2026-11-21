@@ -70,6 +70,8 @@ class NavGroupPublicResponse(BaseModel):
 
 class NavGroupPublicListResponse(BaseModel):
     data: list[NavGroupPublicResponse]
+    # Optional additive contract: distinguish unconfigured from all-disabled.
+    configured: bool = False
 
 
 class ProductCommentResponse(BaseModel):
