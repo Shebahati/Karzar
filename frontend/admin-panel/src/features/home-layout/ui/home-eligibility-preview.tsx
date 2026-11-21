@@ -29,8 +29,8 @@ export function HomeDiscountEligibility() {
     staleTime: 0,
   });
 
-  const count = preview.data?.meta.total_count;
-  const countIsValid = Number.isSafeInteger(count) && count !== undefined && count >= 0;
+  const count = preview.data?.meta.total_count ?? -1;
+  const countIsValid = Number.isSafeInteger(count) && count >= 0;
   const sampled = preview.data?.data ?? [];
   const candidateImages = countProductsWithDeclaredImages(sampled);
   return (
@@ -134,8 +134,8 @@ export function HomeCategoryEligibility({ categoryId }: { categoryId: number }) 
     );
   }
 
-  const count = preview.data?.meta.total_count;
-  if (!Number.isSafeInteger(count) || count === undefined || count < 0) {
+  const count = preview.data?.meta.total_count ?? -1;
+  if (!Number.isSafeInteger(count) || count < 0) {
     return (
       <p role="alert" className="text-sm text-destructive">
         شمارندهٔ محصولات این دسته نامعتبر است؛ صفر بودن موجودی تأیید نشده است.
