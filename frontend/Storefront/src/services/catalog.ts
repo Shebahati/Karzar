@@ -179,6 +179,19 @@ export const catalogService = {
     return data.data;
   },
 
+  /** Strict public publication status: don't conflate API errors with empty data. */
+  async getPublishedNavGroups(): Promise<{ data: NavGroupApiRow[]; configured: boolean }> {
+    if (env.USE_MOCK) return { data: [], configured: false };
+    const { data } = await apiClient.get<{
+      data: NavGroupApiRow[];
+      configured?: boolean;
+    }>("/nav-groups/");
+    if (!data || !Array.isArray(data.data) || typeof data.configured !== "boolean") {
+      throw new Error("Public megamenu publication status is unavailable or incompatible");
+    }
+    return { data: data.data, configured: data.configured };
+  },
+
   async listNavGroups(): Promise<NavGroupApiRow[]> {
     if (env.USE_MOCK) return [];
     try {
