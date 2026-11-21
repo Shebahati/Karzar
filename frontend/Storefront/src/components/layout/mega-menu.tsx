@@ -141,11 +141,14 @@ function MegaMenuContent({ onNavigate, onClose }: Omit<MegaMenuProps, "open">) {
                     data-testid="buyer-mega-menu-groups"
                   >
                     {nav.source === "api-unavailable-compatibility" ||
+                    nav.source === "unconfigured-compatibility" ||
                     nav.source === "invalid-publication-compatibility" ? (
                       <p role="status" className="mx-3 mb-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-800">
                         {nav.source === "invalid-publication-compatibility"
                           ? "نگاشت گروه‌های منتشرشده نامعتبر است؛ منوی سازگار قدیمی نمایش داده شد."
-                          : "منوی موقت نمایش داده می‌شود؛ دریافت تنظیمات منتشرشده ناموفق بود."}
+                          : nav.source === "unconfigured-compatibility"
+                            ? "گروه‌بندی جدید هنوز در پنل تنظیم نشده است؛ منوی سازگار قبلی نمایش داده شد."
+                            : "منوی موقت نمایش داده می‌شود؛ دریافت تنظیمات منتشرشده ناموفق بود."}
                       </p>
                     ) : null}
                     {groups.map((group) => {
