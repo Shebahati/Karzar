@@ -159,6 +159,37 @@ function supplementApprovedLegacy9Leaves(
 /** A populated retained category belongs to its approved buyer group.
  * Keep the actual API slug and deduplicate against existing group links.
  */
+/** Integrate retained and structural category links into existing navigation sections.
+ * Never introduce a generic pseudo-category heading such as "related categories".
+ * Keep the original category ID, slug and SEO route. 
+ */
+function mergeLinksIntoBuyerSections(
+  groupKey: string,
+  sections: BuyerNavSection[],
+  placements: Array<{ link: BuyerNavLink; preferredSectionKey?: string }>,
+): BuyerNavSection[] {
+  if (placements.length === 0) return sections;
+  const merged = sections.map((section) => ({ ...section, links: [...section.links] }));
+  const occupied = new Set(merged.flatMap((section) =>
+    section.links.map((link) => link.categoryId),
+  ));
+  for (const { link, preferredSectionKey } of placements) {
+    if (occupied.has(link.categoryId)) continue;
+    let section = preferredSectionKey
+      ? merged.find((entry) => entry.navigationKey === preferredSectionKey)
+      : undefined;
+    if (!section) {
+      section = merged.find((entry) => entry.navigationKey === `${groupKey}.__direct`);
+    }
+    if (!section) {
+      section = { navigationKey: `${groupKey}.__direct`, label: "", links: [] };
+      merged.unshift(section);
+    }
+    section.links.push(link);
+    occupied.add(link.categoryId);
+  }
+  return merged;
+}
 function supplementRetainedLegacyLinks(
   groupKey: string,
   sections: BuyerNavSection[],
@@ -181,11 +212,12 @@ function supplementRetainedLegacyLinks(
       productCount: cat.product_count ?? 0,
     });
   }
-  return links.length ? [...sections, {
-    navigationKey: `${groupKey}.__related`,
-    label: "دسته‌های مرتبط",
-    links,
-  }] : sections;
+  return mergeLinksIntoBuyerSections(groupKey, sections, links.map((link) => ({
+    link,
+    preferredSectionKey: link.categoryId === 47
+      ? "KZ.CAT.CUTTING_FAMILY_DRILLS"
+      : undefined,
+  })));
 }
 
 /** Structural parent hubs that still contain products assigned directly to them.
@@ -229,11 +261,14 @@ function supplementDirectProductParentHubs(
       productCount: subtreeCount,
     });
   }
-  return links.length ? [...sections, {
-    navigationKey: `${groupKey}.__direct_parent_hubs`,
-    label: "دسته‌های اصلی",
-    links,
-  }] : sections;
+  return mergeLinksIntoBuyerSections(groupKey, sections, links.map((link) => ({
+    link,
+    preferredSectionKey: link.categoryId === 4
+      ? "KZ.CAT.CUTTING_FAMILY_ENDMILLS"
+      : link.categoryId === 5
+        ? "KZ.CAT.CUTTING_FAMILY_DRILLS"
+        : undefined,
+  })));
 }
 /** Mock/E2E: stub plan category IDs missing from in-memory tree (no production fiction). */
 function augmentTreeFromPlan(tree: CategoryTreeNode[]): CategoryTreeNode[] {
