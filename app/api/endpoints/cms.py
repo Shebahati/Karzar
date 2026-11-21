@@ -268,7 +268,10 @@ async def list_nav_groups_admin(
     _: User = Depends(get_current_super_admin),
 ):
     rows = await nav_groups_service.list_nav_groups(db, enabled_only=False)
-    return {"data": [_nav_group_to_response(row) for row in rows]}
+    return {
+        "data": [_nav_group_to_response(row) for row in rows],
+        "revision": nav_groups_service.nav_group_revision(rows),
+    }
 
 
 @router.put("/nav-groups", response_model=NavGroupListResponse, tags=["CMS"])
@@ -278,6 +281,7 @@ async def replace_nav_groups_admin(
     admin_user: User = Depends(get_current_super_admin),
 ):
     rows = await nav_groups_service.replace_nav_groups(db, payload)
+    revision = nav_groups_service.nav_group_revision(rows)
     await record_audit(
         db,
         actor_user_id=admin_user.id,
@@ -287,10 +291,13 @@ async def replace_nav_groups_admin(
         details={
             "count": len(rows),
             "slugs": [row.slug for row in rows],
+            "new_revision": revision,
+            "expected_revision": payload.expected_revision,
         },
     )
     await db.commit()
-    return {"data": [_nav_group_to_response(row) for row in rows]}
+    return {"data": [_nav_group_to_response(row) for row in rows],
+            "revision": revision}
 
 
 @router.get("/contact-submissions", response_model=ContactSubmissionListResponse, tags=["CMS"])
