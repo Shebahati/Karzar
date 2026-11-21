@@ -67,6 +67,28 @@ export function buildPublishedBuyerNavigation(
       iconCategoryId,
     });
   }
+
+  // Existing Admin editor explicitly promises unmatched L1 roots as singleton
+  // groups. This is still Canon D1: one actual commerce L1 root, never a
+  // second leaf-level mapping. An intentionally all-disabled config stays empty.
+  if (published.length) {
+    for (const root of tree) {
+      if (root.parent_id != null || !visible(root) || assignedRoots.has(root.id)) continue;
+      const links = linksInSubtree(root, new Set<number>());
+      if (!links.length) continue;
+      groups.push({
+        navigationKey: `root-${root.id}`,
+        label: root.name,
+        highlight: false,
+        sections: [{ navigationKey: `root.${root.id}`, label: root.name, links }],
+        categoryIds: links.map((link) => link.categoryId),
+        productCount: root.product_count ?? 0,
+        primaryHref: buyerGroupHref(`root-${root.id}`),
+        primaryCategoryId: null,
+        iconCategoryId: root.id,
+      });
+    }
+  }
   return { groups, legacyAccess: [] };
 }
 
