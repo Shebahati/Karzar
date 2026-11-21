@@ -53,6 +53,6 @@ The report compares the original 109-link frozen plan, the 7 retained legacy IDs
 
 - No tests/builds/browser E2E were executed by the GitHub-connected authoring environment.
 - Real Production `/nav-groups/` persisted L1 assignments have not been inspected in an authorized session.
-- Existing Admin bulk replace lacks strict optimistic-concurrency protection; resolve or expressly gate multi-admin publishing before release.
+- Admin bulk replace now includes a state-hash revision, expected-revision 409 conflict protection, and a PostgreSQL transaction advisory lock to serialize writes. Backend and UI tests remain **unrun**; SQLite cannot prove advisory-lock behavior, so the opt-in PostgreSQL test gate and an Admin two-editor browser check are required. Legacy clients that omit the optional precondition remain a compatibility risk until the cutover is complete.
 - API/Storefront deployment requires coordinated ordering; the feature flag does not substitute for API compatibility verification.
 - PRs #607/#608/#609 have independent release gates; discount visibility additionally depends on real public product images.
