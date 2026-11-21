@@ -39,6 +39,10 @@ export default async function HomePage() {
         queryFn: () => catalogService.listCategoriesTree(),
       }),
       queryClient.prefetchQuery({
+        queryKey: catalogKeys.publishedNavGroups(),
+        queryFn: () => catalogService.getPublishedNavGroups(),
+      }),
+      queryClient.prefetchQuery({
         queryKey: catalogKeys.products(HOME_CATALOG_PRODUCTS_PARAMS),
         queryFn: () => catalogService.listProducts(HOME_CATALOG_PRODUCTS_PARAMS),
       }),
