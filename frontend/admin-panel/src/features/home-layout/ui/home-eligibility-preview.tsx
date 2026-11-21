@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { catalogService } from "@/services/catalog";
+import { countProductsWithDeclaredImages } from "./home-image-eligibility";
 
 function formattedCount(value: number): string {
   return value.toLocaleString("fa-IR");
@@ -16,7 +17,7 @@ export function HomeDiscountEligibility() {
     queryKey: ["home-layout", "sale-eligibility"],
     queryFn: () =>
       catalogService.listProducts({
-        limit: 1,
+        limit: 12,
         skip: 0,
         on_sale: true,
         in_stock: true,
@@ -28,6 +29,8 @@ export function HomeDiscountEligibility() {
   });
 
   const count = preview.data?.meta.total_count;
+  const sampled = preview.data?.data ?? [];
+  const candidateImages = countProductsWithDeclaredImages(sampled);
   return (
     <div className="rounded-xl border border-border/60 bg-card px-4 py-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -48,6 +51,32 @@ export function HomeDiscountEligibility() {
             تعداد محصولات فعال، موجود و دارای تخفیف معتبر:{" "}
             <strong>{formattedCount(count ?? 0)}</strong>
           </p>
+          <p className="mt-1">
+            در {formattedCount(sampled.length)} محصول اول، دارای حداقل یک نشانی عکس غیرپیش‌فرض:{" "}
+            <strong>{formattedCount(candidateImages)}</strong>
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            وجود نشانی تصویر به‌تنهایی کافی نیست. فروشگاه آدرس‌ها را با
+            hasPublicProductImage و فهرست میزبان‌های مجاز Next.js هم کنترل می‌کند؛
+            عدد بالا تضمین نمایش کارت نیست.
+          </p>
+          {count !== undefined && count > 0 && candidateImages === 0 ? (
+            <p className="mt-2 text-amber-700">
+              محصولات تخفیف‌دار وجود دارند ولی هیچ تصویر نامزد در نمونه دیده نشد.
+              کروسل فروشگاه می‌تواند به همین علت کاملاً ناپدید شود.
+            </p>
+          ) : null}
+          {sampled.length > 0 ? (
+            <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
+              {sampled.map((product) => (
+                <li key={product.id}>
+                  <span dir="ltr">{product.sku}</span>
+                  {" — "}
+                  {countProductsWithDeclaredImages([product]) ? "دارای نشانی تصویر" : "بدون نشانی تصویر معتبر در DTO"}
+                </li>
+              ))}
+            </ul>
+          ) : null>
           {count === 0 ? (
             <p className="mt-2 text-amber-700">
               کروسل فروشگاه با این شرایط خالی می‌ماند. در محصول باید قیمت فعلی مثبت و
@@ -65,7 +94,7 @@ export function HomeCategoryEligibility({ categoryId }: { categoryId: number }) 
     queryKey: ["home-layout", "category-eligibility", categoryId],
     queryFn: () =>
       catalogService.listProducts({
-        limit: 1,
+        limit: 12,
         skip: 0,
         category_id: categoryId,
         in_stock: true,
@@ -96,6 +125,8 @@ export function HomeCategoryEligibility({ categoryId }: { categoryId: number }) 
   }
 
   const count = preview.data?.meta.total_count ?? 0;
+  const sampled = preview.data?.data ?? [];
+  const candidateImages = countProductsWithDeclaredImages(sampled);
   return (
     <div className="rounded-lg border border-border/60 px-3 py-2 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -104,6 +135,18 @@ export function HomeCategoryEligibility({ categoryId }: { categoryId: number }) 
           بازبینی
         </Button>
       </div>
+      {sampled.length > 0 ? (
+        <p className="mt-2 text-xs text-muted-foreground">
+          در {formattedCount(sampled.length)} محصول اول، دارای نشانی تصویر غیرپیش‌فرض:{" "}
+          {formattedCount(candidateImages)}. این شمارش تضمین نمایش تصویر نیست.
+        </p>
+      ) : null}
+      {count > 0 && candidateImages === 0 ? (
+        <p className="mt-2 text-amber-700">
+          محصولات این دسته موجودند، ولی در نمونه نشانی تصویری دیده نشد؛
+          کروسل ممکن است به دلیل حذف محصولات بدون عکس خالی باشد.
+        </p>
+      ) : null}
       {count === 0 ? (
         <p className="mt-2 text-amber-700">
           این کروسل روی فروشگاه خالی می‌شود. شناسهٔ دسته، زیرمجموعه‌ها و وضعیت
