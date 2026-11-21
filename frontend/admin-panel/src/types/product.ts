@@ -165,6 +165,10 @@ export interface ProductListParams {
   brand_id?: number;
   is_active?: boolean;
   is_deleted?: boolean;
+  /** Mirror storefront facets for Admin read-only eligibility previews. */
+  on_sale?: boolean;
+  in_stock?: boolean;
+  sort?: "discount_desc" | "newest";
   search?: string;
   min_price?: number;
   max_price?: number;
