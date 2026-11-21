@@ -126,25 +126,6 @@ export function HomeView({
 
       <div className="relative mt-5 max-w-full overflow-x-clip bg-background pb-10 md:pb-16">
         <Container className="home-stack pt-3 md:pt-6">
-          {/*
-            Mobile: L1 categories first (not in hero). Desktop: categories stay in hero dock —
-            no separate orbs grid here (avoids duplication).
-          */}
-          <MobileCategorySection initialTree={initialCategoryTree} />
-
-          <section
-            className="hidden md:block"
-            aria-labelledby="home-buyer-groups-heading"
-          >
-            <SectionHeading
-              id="home-buyer-groups-heading"
-              title="دسته‌بندی محصولات"
-              subtitle="گروه‌های خریدارمحور Phase 1"
-              href="/catalog"
-            />
-            <CategoryGrid />
-          </section>
-
           {layoutQuery.isError && !layoutQuery.data ? (
             <p role="status" className="py-8 text-center text-sm text-muted-foreground">
               بارگذاری بخش‌های صفحه اصلی موقتاً ناموفق بود.
@@ -155,6 +136,25 @@ export function HomeView({
             .filter((s) => s.enabled)
             .map((section) => {
               switch (section.type) {
+                case "categories":
+                  return (
+                    <Fragment key={section.id}>
+                      <MobileCategorySection initialTree={initialCategoryTree} />
+                      <section
+                        className="hidden md:block"
+                        aria-labelledby="home-buyer-groups-heading"
+                      >
+                        <SectionHeading
+                          id="home-buyer-groups-heading"
+                          title="دسته‌بندی محصولات"
+                          subtitle="گروه‌های خریدارمحور Phase 1"
+                          href="/catalog"
+                        />
+                        <CategoryGrid />
+                      </section>
+                    </Fragment>
+                  );
+
                 case "discounts":
                   if (!dealsQuery.isLoading && deals.length === 0) return null;
                   return (
