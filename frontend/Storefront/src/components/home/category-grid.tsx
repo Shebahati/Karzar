@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
 import { motion } from "framer-motion";
 import * as Icons from "react-iconly";
 import { ChevronLeft } from "react-iconly";
 import { useCategoryTree } from "@/features/catalog/queries";
+import { useBuyerNavigation } from "@/features/catalog/use-buyer-navigation";
 import { SafeImage } from "@/components/ui/safe-image";
 import { Skeleton } from "@/components/ui/skeleton";
-import { buildBuyerNavigation, type BuyerNavGroup } from "@/config/buyer-navigation";
+import type { BuyerNavGroup } from "@/config/buyer-navigation";
 import { buyerGroupImage, findCategoryInTree } from "@/components/navigation/buyer-group-entry-tile";
 import { CONTENT_IMAGE_QUALITY } from "@/lib/cwv";
 import { resolveCategoryImage } from "@/lib/category-images";
@@ -108,9 +108,9 @@ function BuyerGroupTile({
 /** Buyer-centric Phase-1 groups — links land on real category hubs. */
 export function CategoryGrid() {
   const { data: tree = [], isLoading } = useCategoryTree();
-  const model = useMemo(() => buildBuyerNavigation(tree), [tree]);
+  const { model, source, isLoading: navLoading } = useBuyerNavigation(tree);
 
-  if (isLoading) {
+  if (isLoading || navLoading) {
     return (
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
         {Array.from({ length: 7 }).map((_, i) => (
@@ -126,6 +126,7 @@ export function CategoryGrid() {
     <div
       className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3"
       data-testid="buyer-home-grid"
+      data-nav-source={source}
     >
       {model.groups.map((group, i) => (
         <BuyerGroupTile key={group.navigationKey} group={group} tree={tree} index={i} />
