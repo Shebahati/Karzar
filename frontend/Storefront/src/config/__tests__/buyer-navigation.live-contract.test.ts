@@ -74,7 +74,7 @@ describe.skipIf(process.env.RUN_READONLY_LIVE_CONTRACT !== "1")(
       for (const row of plan.legacy_access) {
         const groupKey = RETAINED_LEGACY_GROUP_BY_ID[row.category_id];
         const groups = navigation.groups.filter((g) => g.categoryIds.includes(row.category_id));
-        expect(groups.map((g) => g.navigationKey), `Legacy ${row.category_id} group`
+        expect(groups.map((g) => g.navigationKey), `Legacy ${row.category_id} group`)
           .toEqual(groupKey && isNavigableBuyerCategory(byId.get(row.category_id), byId) ? [groupKey] : []);
       }
 
