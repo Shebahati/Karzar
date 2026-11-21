@@ -129,13 +129,22 @@ function MegaMenuContent({ onNavigate, onClose }: Omit<MegaMenuProps, "open">) {
                   </div>
                 </div>
               ) : groups.length === 0 ? (
-                <p className="p-8 text-sm text-[#5E5F5E]">دسته‌بندی‌ای یافت نشد.</p>
+                <p className="p-8 text-sm text-[#5E5F5E]">
+                  {nav.source === "all-disabled"
+                    ? "همه گروه‌های مگامنو از پنل غیرفعال شده‌اند."
+                    : "دسته‌بندی‌ای یافت نشد."}
+                </p>
               ) : (
                 <div className="flex max-h-[min(36rem,calc(100dvh-6.5rem))] min-h-[320px]">
                   <aside
                     className="w-72 shrink-0 overflow-y-auto overscroll-contain border-e border-steel/10 bg-[#F7F7F7] py-2"
                     data-testid="buyer-mega-menu-groups"
                   >
+                    {nav.source === "api-unavailable-compatibility" ? (
+                      <p role="status" className="mx-3 mb-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-800">
+                        منوی موقت نمایش داده می‌شود؛ دریافت تنظیمات منتشرشده ناموفق بود.
+                      </p>
+                    ) : null}
                     {groups.map((group) => {
                       const active = activeGroup?.navigationKey === group.navigationKey;
                       return (
