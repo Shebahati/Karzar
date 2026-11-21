@@ -38,10 +38,12 @@ export default async function HomePage() {
         queryKey: catalogKeys.categoriesTree(),
         queryFn: () => catalogService.listCategoriesTree(),
       }),
-      queryClient.prefetchQuery({
-        queryKey: catalogKeys.publishedNavGroups(),
-        queryFn: () => catalogService.getPublishedNavGroups(),
-      }),
+      ...(process.env.NEXT_PUBLIC_CANON_L1_NAV_ENABLED === "true"
+        ? [queryClient.prefetchQuery({
+            queryKey: catalogKeys.publishedNavGroups(),
+            queryFn: () => catalogService.getPublishedNavGroups(),
+          })]
+        : []),
       queryClient.prefetchQuery({
         queryKey: catalogKeys.products(HOME_CATALOG_PRODUCTS_PARAMS),
         queryFn: () => catalogService.listProducts(HOME_CATALOG_PRODUCTS_PARAMS),
