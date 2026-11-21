@@ -54,7 +54,7 @@ export function useBuyerNavigation(tree: CategoryTreeNode[]) {
         resolveKey: (_key: string | null) => null as string | null,
       };
     }
-    if (query.isError) {
+    if (query.isError || !query.data) {
       return {
         model: legacy,
         source: "api-unavailable-compatibility" as BuyerNavigationSource,
@@ -72,7 +72,7 @@ export function useBuyerNavigation(tree: CategoryTreeNode[]) {
           key && legacy.groups.some((group) => group.navigationKey === key) ? key : null,
       };
     }
-    const invalid = validatePublishedL1Groups(tree, query.data.data);
+    const invalid = validatePublishedL1Groups(tree, query.data.data, query.data.disabled_root_category_ids);
     if (invalid.length > 0) {
       return {
         model: legacy,
