@@ -450,7 +450,7 @@ export function HomeLayoutEditor() {
                       ) : null}
                     </div>
                     <div className="sm:col-span-2">
-                      <HomeCategoryEligibility categoryId={section.categoryId} />
+                      <HomeCategoryEligibility categoryId={section.categoryId} displayLimit={section.limit} />
                     </div>
                   </div>
                 ) : null}
