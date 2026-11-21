@@ -9,7 +9,7 @@
 - `MegamenuNavGroup` is the **only persisted presentation-group source**. Each group's ordered `root_category_ids` refers only to existing L1 Commerce Categories, validated by the existing FastAPI Admin endpoint.
 - All deeper links come **only** from the real `GET /categories/tree`, with real ID/name/slug/parent relationships; flags `megamenu_hidden` and `megamenu_as_leaf` apply.
 - Admin `/cms/nav-groups` is restored using the previously shipped but unreachable `NavGroupsEditor`. Existing `/catalog/categories` still manages real Category entities.
-- Public `GET /nav-groups/` now includes a backward-compatible `configured` boolean to distinguish no saved configuration from an intentionally all-disabled configuration.
+- Public `GET /nav-groups/` now includes backward-compatible `configured` and `disabled_root_category_ids` fields, distinguishing no saved configuration, all-disabled configuration, and roots that must not reappear as singleton buyer groups after their Admin group is disabled.
 - Storefront consumption across desktop MegaMenu, mobile-home categories, desktop-home CategoryGrid, and Catalog RootCategoryCarousel is **gated OFF** until verified. No category/product/URL/SEO migration is performed.
 
 ## Release feature gate
