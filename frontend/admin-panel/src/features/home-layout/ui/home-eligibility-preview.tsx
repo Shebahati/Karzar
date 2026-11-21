@@ -82,7 +82,7 @@ export function HomeDiscountEligibility() {
                 </li>
               ))}
             </ul>
-          ) : null>
+          ) : null}
           {count === 0 ? (
             <p className="mt-2 text-amber-700">
               کروسل فروشگاه با این شرایط خالی می‌ماند. در محصول باید قیمت فعلی مثبت و
