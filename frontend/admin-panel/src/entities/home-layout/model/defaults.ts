@@ -7,6 +7,7 @@ import type {
 import { HOME_LAYOUT_VERSION } from "./types";
 
 export const BUILTIN_SECTION_LABELS: Record<BuiltInHomeSectionType, string> = {
+  categories: "دسته‌بندی محصولات",
   discounts: "پرتخفیف‌ها",
   bestsellers: "پرفروش‌ها",
   features: "چرا کارزار (ویژگی‌ها)",
@@ -33,6 +34,7 @@ export function createDefaultHomeLayoutPack(): HomeLayoutPack {
     version: HOME_LAYOUT_VERSION,
     publishedAt: null,
     sections: [
+      { id: "home-categories", type: "categories", enabled: true },
       { id: "discounts", type: "discounts", enabled: true },
       { id: "bestsellers", type: "bestsellers", enabled: true },
       { id: "features", type: "features", enabled: true },
@@ -138,6 +140,12 @@ export function normalizeHomeLayoutPack(raw: unknown): HomeLayoutPack {
   }
 
   if (!sections.length) return fallback;
+
+  // Preserve the pre-PR606 live homepage appearance for existing v1 layouts.
+  // The next Admin publication will persist this section's explicit setting.
+  if (!sections.some((section) => section.type === "categories")) {
+    sections.unshift({ id: "home-categories", type: "categories", enabled: true });
+  }
 
   return {
     version: HOME_LAYOUT_VERSION,
