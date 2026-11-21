@@ -1,7 +1,7 @@
 # Issue #610 — Canon D1 L1 megamenu cutover gates
 
-**Status:** DRAFT IMPLEMENTATION, NOT RELEASE APPROVAL  
-**Authority:** Accepted `SPEC-industrial-taxonomy-model.md` §1.3 / §9; D1  
+**Status:** DRAFT IMPLEMENTATION, NOT RELEASE APPROVAL
+**Authority:** Accepted `SPEC-industrial-taxonomy-model.md` §1.3 / §9; D1
 **Dependencies:** #606; PRs #607, #608, #609; this draft #611
 
 ## What changes
