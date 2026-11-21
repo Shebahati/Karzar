@@ -30,6 +30,7 @@ export function HomeDiscountEligibility() {
   });
 
   const count = preview.data?.meta.total_count;
+  const countIsValid = Number.isSafeInteger(count) && count !== undefined && count >= 0;
   const sampled = preview.data?.data ?? [];
   const candidateImages = countProductsWithDeclaredImages(sampled);
   return (
@@ -45,6 +46,10 @@ export function HomeDiscountEligibility() {
       ) : preview.isError ? (
         <p role="alert" className="mt-2 text-destructive">
           دریافت وضعیت تخفیف‌ها ناموفق بود؛ این خطا به معنی نبود محصول تخفیف‌دار نیست.
+        </p>
+      ) : !countIsValid ? (
+        <p role="alert" className="mt-2 text-destructive">
+          شمارندهٔ API تخفیف‌ها نامعتبر است؛ نمی‌توان تعداد محصولات را صفر در نظر گرفت.
         </p>
       ) : (
         <>
@@ -102,6 +107,8 @@ export function HomeCategoryEligibility({ categoryId }: { categoryId: number }) 
         category_id: categoryId,
         in_stock: true,
         is_active: true,
+        // Match the public HomeCategoryCarousel's first 12 products.
+        sort: "newest",
       }),
     enabled: Number.isInteger(categoryId) && categoryId > 0,
     retry: false,
@@ -127,7 +134,14 @@ export function HomeCategoryEligibility({ categoryId }: { categoryId: number }) 
     );
   }
 
-  const count = preview.data?.meta.total_count ?? 0;
+  const count = preview.data?.meta.total_count;
+  if (!Number.isSafeInteger(count) || count === undefined || count < 0) {
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        شمارندهٔ محصولات این دسته نامعتبر است؛ صفر بودن موجودی تأیید نشده است.
+      </p>
+    );
+  }
   const sampled = preview.data?.data ?? [];
   const candidateImages = countProductsWithDeclaredImages(sampled);
   return (
