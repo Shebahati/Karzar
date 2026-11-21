@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import {
   Sheet,
   SheetContent,
@@ -28,6 +29,8 @@ export type CategoryFormValues = {
   meta_description?: string;
   spec_template_key?: string;
   hesabfa_category_code?: string;
+  megamenu_hidden?: boolean;
+  megamenu_as_leaf?: boolean;
 };
 
 interface CategoryFormDialogProps {
@@ -58,6 +61,8 @@ export function CategoryFormDialog({
   const [metaDescription, setMetaDescription] = useState("");
   const [specKey, setSpecKey] = useState("");
   const [hesabfaCode, setHesabfaCode] = useState("");
+  const [megamenuHidden, setMegamenuHidden] = useState(false);
+  const [megamenuAsLeaf, setMegamenuAsLeaf] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [iconPreviewUrl, setIconPreviewUrl] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -74,6 +79,8 @@ export function CategoryFormDialog({
       setMetaDescription(category?.meta_description ?? "");
       setSpecKey(category?.spec_template_key ?? "");
       setHesabfaCode(category?.hesabfa_category_code ?? "");
+      setMegamenuHidden(category?.megamenu_hidden ?? false);
+      setMegamenuAsLeaf(category?.megamenu_as_leaf ?? false);
       setPreviewUrl(category?.image_url ?? null);
       setIconPreviewUrl(
         category?.icon &&
@@ -98,6 +105,8 @@ export function CategoryFormDialog({
       meta_description: metaDescription.trim() || undefined,
       spec_template_key: specKey.trim() || undefined,
       hesabfa_category_code: hesabfaCode.trim() || undefined,
+      megamenu_hidden: megamenuHidden,
+      megamenu_as_leaf: megamenuAsLeaf,
     });
   }
 
@@ -306,6 +315,28 @@ export function CategoryFormDialog({
                 disabled={pending}
               />
             </Field>
+            <div className="space-y-3 rounded-xl border border-border/60 p-4">
+              <p className="font-semibold">نمایش در مگامنو</p>
+              <label className="flex items-center justify-between gap-3 text-sm">
+                <span>پنهان‌کردن این دسته و زیرمجموعه‌های آن از مگامنو</span>
+                <Switch
+                  checked={megamenuHidden}
+                  onCheckedChange={setMegamenuHidden}
+                  disabled={pending}
+                />
+              </label>
+              <label className="flex items-center justify-between gap-3 text-sm">
+                <span>نمایش فقط همین دسته؛ عدم نمایش زیرمجموعه‌ها در مگامنو</span>
+                <Switch
+                  checked={megamenuAsLeaf}
+                  onCheckedChange={setMegamenuAsLeaf}
+                  disabled={pending}
+                />
+              </label>
+              <p className="text-xs text-muted-foreground">
+                این تنظیمات فقط نمایش ناوبری را تغییر می‌دهند و محصولات، درخت دسته‌بندی یا لینک‌های عمومی را حذف نمی‌کنند.
+              </p>
+            </div>
             <Field label="کد دسته حسابفا (اختیاری)" htmlFor="category-hesabfa-code">
               <Input
                 id="category-hesabfa-code"
@@ -347,6 +378,8 @@ export function toCreatePayload(
     meta_description: values.meta_description,
     spec_template_key: values.spec_template_key,
     hesabfa_category_code: values.hesabfa_category_code,
+    megamenu_hidden: values.megamenu_hidden,
+    megamenu_as_leaf: values.megamenu_as_leaf,
   };
 }
 
@@ -359,5 +392,7 @@ export function toUpdatePayload(values: CategoryFormValues): CategoryUpdatePaylo
     meta_description: values.meta_description ?? null,
     spec_template_key: values.spec_template_key ?? null,
     hesabfa_category_code: values.hesabfa_category_code ?? null,
+    megamenu_hidden: values.megamenu_hidden,
+    megamenu_as_leaf: values.megamenu_as_leaf,
   };
 }
