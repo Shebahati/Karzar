@@ -70,8 +70,11 @@ class NavGroupPublicResponse(BaseModel):
 
 class NavGroupPublicListResponse(BaseModel):
     data: list[NavGroupPublicResponse]
-    # Optional additive contract: distinguish unconfigured from all-disabled.
+    # Additive public contract: distinguish unconfigured from all-disabled.
     configured: bool = False
+    # Roots assigned to intentionally disabled groups must not resurface as
+    # automatically generated singleton buyer groups.
+    disabled_root_category_ids: list[int] = Field(default_factory=list)
 
 
 class ProductCommentResponse(BaseModel):
