@@ -41,6 +41,8 @@ export interface ProductSummary {
   name: string;
   short_description?: string | null;
   thumbnail: string | null;
+  /** Optional public PLP gallery previews; API may omit in some admin responses. */
+  images?: ProductImage[];
   base_price: string | null;
   original_price: string | null;
   discount_percent: number | null;
