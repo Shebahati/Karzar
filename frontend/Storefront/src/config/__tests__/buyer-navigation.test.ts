@@ -60,7 +60,7 @@ describe("buyer-navigation", () => {
     expect(model.groups.flatMap((group) => group.categoryIds))
       .not.toContain(child.id);
     expect(isNavigableBuyerCategory(root.subcategories[0],
-      new Map([[root.id, root], [child.id, root.subcategories[0]]])))
+      new Map<number, typeof root | typeof child>([[root.id, root], [child.id, root.subcategories[0]]])))
       .toBe(false);
   });
 
