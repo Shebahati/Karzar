@@ -154,7 +154,10 @@ export const catalogService = {
 
       const { data } = await apiClient.get<{ data: CategoryFlat[] }>("/categories/");
 
-      return data.data ?? [];
+      if (!data || !Array.isArray(data.data)) {
+        throw new Error("Unexpected /categories/ response; using live tree fallback");
+      }
+      return data.data;
 
     } catch {
 
