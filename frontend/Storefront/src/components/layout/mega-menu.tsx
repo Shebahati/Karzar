@@ -5,9 +5,9 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, Search } from "react-iconly";
 import { useCategoryTree } from "@/features/catalog/queries";
+import { useBuyerNavigation } from "@/features/catalog/use-buyer-navigation";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  buildBuyerNavigation,
   filterBuyerNavigationByQuery,
   type BuyerNavGroup,
 } from "@/config/buyer-navigation";
@@ -33,7 +33,8 @@ export function MegaMenu({ open, onNavigate, onClose }: MegaMenuProps) {
 /** Mount per opening so query and selection reset without effect-driven state writes. */
 function MegaMenuContent({ onNavigate, onClose }: Omit<MegaMenuProps, "open">) {
   const { data: tree = [], isLoading, isError } = useCategoryTree();
-  const navigation = useMemo(() => buildBuyerNavigation(tree), [tree]);
+  const nav = useBuyerNavigation(tree);
+  const navigation = nav.model;
   const [activeGroupKey, setActiveGroupKey] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const searchId = useId();
@@ -105,6 +106,7 @@ function MegaMenuContent({ onNavigate, onClose }: Omit<MegaMenuProps, "open">) {
             className="mx-auto max-w-[1320px] px-5 sm:px-6 lg:px-8"
           >
             <div
+              data-buyer-navigation-source={nav.source}
               className={cn(
                 "max-h-[min(36rem,calc(100dvh-6.5rem))] overflow-hidden rounded-2xl",
                 "border border-steel/10 bg-white shadow-elevated",
@@ -114,7 +116,7 @@ function MegaMenuContent({ onNavigate, onClose }: Omit<MegaMenuProps, "open">) {
                 <p className="p-8 text-sm text-[#5E5F5E]" role="alert">
                   دریافت دسته‌بندی‌ها با مشکل مواجه شد. دوباره تلاش کنید.
                 </p>
-              ) : isLoading ? (
+              ) : isLoading || nav.isLoading ? (
                 <div className="flex min-h-72">
                   <div className="w-64 space-y-2 border-e border-steel/15 p-4">
                     {Array.from({ length: 7 }).map((_, i) => (
