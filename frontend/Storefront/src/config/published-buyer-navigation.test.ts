@@ -82,6 +82,12 @@ describe("Canon D1 published buyer navigation", () => {
     expect(validatePublishedL1Groups(tree, groups)).toEqual([]);
   });
 
+  it("does not accidentally show roots of disabled Admin groups as singleton tiles", () => {
+    const result = buildPublishedBuyerNavigation(tree, groups, [56]);
+    expect(result.groups.map((group) => group.navigationKey)).toEqual(["machines"]);
+    expect(result.groups[0].categoryIds).toContain(121);
+  });
+
   it("treats an intentionally empty public publication as no navigation", () => {
     expect(buildPublishedBuyerNavigation(tree, []).groups).toEqual([]);
   });
