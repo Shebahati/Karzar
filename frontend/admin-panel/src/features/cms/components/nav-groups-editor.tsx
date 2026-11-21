@@ -74,9 +74,11 @@ export function NavGroupsEditor({ embedded = false }: NavGroupsEditorProps) {
 
   const [drafts, setDrafts] = useState<DraftGroup[]>([]);
   const [dirty, setDirty] = useState(false);
+  const [baseRevision, setBaseRevision] = useState<string | null>(null);
 
   useEffect(() => {
     if (!data?.data || dirty) return;
+    setBaseRevision(data.revision ?? null);
     setDrafts(
       toDraft(
         data.data.map((g) => ({
@@ -208,6 +210,7 @@ export function NavGroupsEditor({ embedded = false }: NavGroupsEditorProps) {
 
     try {
       await replaceMutation.mutateAsync({
+        expected_revision: baseRevision ?? undefined,
         groups: drafts.map((g) => ({
           slug: g.slug.trim(),
           label: g.label.trim(),
@@ -230,6 +233,7 @@ export function NavGroupsEditor({ embedded = false }: NavGroupsEditorProps) {
 
   function handleReset() {
     if (!data?.data) return;
+    setBaseRevision(data.revision ?? null);
     setDrafts(
       toDraft(
         data.data.map((g) => ({
