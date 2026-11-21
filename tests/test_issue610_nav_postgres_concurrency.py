@@ -7,9 +7,9 @@ pg_stat_activity to prove a real advisory-lock wait, not a timing guess.
 """
 
 import asyncio
+import os
 
 import pytest
-from conftest import TestingSessionLocal, USE_POSTGRES_TESTS
 from fastapi import HTTPException
 from sqlalchemy import text
 
@@ -21,8 +21,16 @@ from app.services.nav_groups_service import (
 )
 
 pytestmark = pytest.mark.skipif(
-    not USE_POSTGRES_TESTS, reason="requires opt-in disposable PostgreSQL"
+    os.environ.get("USE_POSTGRES_TESTS", "").lower() not in ("1", "true", "yes"),
+    reason="requires opt-in disposable PostgreSQL",
 )
+
+
+def _session_factory():
+    """Load the existing opt-in pytest session factory without a module-level import."""
+    from conftest import TestingSessionLocal
+
+    return TestingSessionLocal
 
 
 @pytest.fixture
@@ -56,7 +64,7 @@ def _payload(label: str, revision: str) -> NavGroupReplaceRequest:
 
 
 async def _current_state() -> tuple[str, list[str]]:
-    async with TestingSessionLocal() as session:
+    async with _session_factory()() as session:
         rows = await list_nav_groups(session)
         result = nav_group_revision(rows), [row.label for row in rows]
         await session.rollback()
@@ -70,7 +78,7 @@ async def _pid(session) -> int:
 async def _wait_for_blocked_writer(pid: int, holder_pid: int) -> None:
     """Fail unless PostgreSQL itself reports this writer waiting on holder's lock."""
     for _ in range(100):
-        async with TestingSessionLocal() as observer:
+        async with _session_factory()() as observer:
             row = (await observer.execute(
                 text(
                     "SELECT wait_event_type, wait_event, pg_blocking_pids(pid) AS blockers "
@@ -93,7 +101,7 @@ async def _two_editor_scenario() -> None:
 
     # Case 1: Editor A publishes; Editor B uses the SAME original revision.
     # The second writer must wait for A's COMMIT, then fail with 409.
-    async with TestingSessionLocal() as first, TestingSessionLocal() as second:
+    async with _session_factory()() as first, _session_factory()() as second:
         await replace_nav_groups(first, _payload("نسخه الف", initial_revision))
         holder = await _pid(first)
         waiter = await _pid(second)
@@ -120,7 +128,7 @@ async def _two_editor_scenario() -> None:
 
     # Case 2: Editor A holds the lock then ROLLS BACK.
     # B must unblock, see the unchanged revision and be able to COMMIT.
-    async with TestingSessionLocal() as first, TestingSessionLocal() as second:
+    async with _session_factory()() as first, _session_factory()() as second:
         await replace_nav_groups(first, _payload("ویرایش برگشتی", committed_revision))
         holder = await _pid(first)
         waiter = await _pid(second)
