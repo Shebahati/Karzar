@@ -12,6 +12,7 @@ def test_public_nav_groups_distinguish_empty_config_from_all_disabled():
     assert unconfigured.data == all_disabled.data == []
     assert unconfigured.configured is False
     assert all_disabled.configured is True
+    assert all_disabled.disabled_root_category_ids == []
 
 
 def test_public_nav_groups_preserve_canonical_l1_ids():
