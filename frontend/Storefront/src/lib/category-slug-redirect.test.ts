@@ -10,6 +10,23 @@ describe("category slug redirects", () => {
     expect(resolveCategorySlugRedirect("andaze-daghigh")).toBeNull();
   });
 
+  it.each([
+    ["انگشتی-پخ-زن(45-درجه-و-60-درجه)", "انگشتی-پخ-زن"],
+    ["مته-کارباید(الماس)", "مته-کارباید"],
+    ["دستگاه-کُر-گیری-(کُر-دریل)", "دستگاه-کُر-گیری"],
+  ])("resolves same-ID historical slug %s to %s", (oldSlug, newSlug) => {
+    expect(resolveCategorySlugRedirect(oldSlug)).toBe(newSlug);
+  });
+
+  it.each([
+    "فنر-هلی-کویل",
+    "قلاویز-هلی-کویل",
+    "کیت-کامل-هلی-کویل",
+    "غیرموجود-بدون-هم‌ارز",
+  ])("does not redirect unapproved or nonexistent historical slug %s", (slug) => {
+    expect(resolveCategorySlugRedirect(slug)).toBeNull();
+  });
+
   it("builds encoded category hub paths", () => {
     expect(categoryHubPath("مته-hss")).toBe(
       `/categories/${encodeURIComponent("مته-hss")}`,
