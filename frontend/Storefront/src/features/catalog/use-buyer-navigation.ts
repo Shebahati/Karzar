@@ -16,21 +16,34 @@ export type BuyerNavigationSource =
   | "published"
   | "all-disabled"
   | "unconfigured-compatibility"
-  | "api-unavailable-compatibility";
+  | "api-unavailable-compatibility"
+  | "legacy-gated";
 
 const EMPTY: BuyerNavigationModel = { groups: [], legacyAccess: [] };
 
 /** One canonical data source for desktop, mobile, home and catalog browse. */
 export function useBuyerNavigation(tree: CategoryTreeNode[]) {
+  // Deliberate safe cutover: no automatic L1 regrouping before parity sign-off.
+  const cutoverEnabled = process.env.NEXT_PUBLIC_CANON_L1_NAV_ENABLED === "true";
   const query = useQuery({
     queryKey: catalogKeys.publishedNavGroups(),
     queryFn: () => catalogService.getPublishedNavGroups(),
+    enabled: cutoverEnabled,
     retry: false,
     staleTime: 30_000,
   });
 
   return useMemo(() => {
     const legacy = buildBuyerNavigation(tree);
+    if (!cutoverEnabled) {
+      return {
+        model: legacy,
+        source: "legacy-gated" as BuyerNavigationSource,
+        isLoading: false,
+        resolveKey: (key: string | null) =>
+          key && legacy.groups.some((group) => group.navigationKey === key) ? key : null,
+      };
+    }
     if (query.isPending) {
       return {
         model: EMPTY,
@@ -64,5 +77,5 @@ export function useBuyerNavigation(tree: CategoryTreeNode[]) {
       isLoading: false,
       resolveKey: (key: string | null) => resolveLegacyBuyerGroupKey(key, legacy, model),
     };
-  }, [tree, query.data, query.isPending, query.isError]);
+  }, [tree, query.data, query.isPending, query.isError, cutoverEnabled]);
 }
