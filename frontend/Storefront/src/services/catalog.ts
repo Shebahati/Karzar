@@ -180,16 +180,20 @@ export const catalogService = {
   },
 
   /** Strict public publication status: don't conflate API errors with empty data. */
-  async getPublishedNavGroups(): Promise<{ data: NavGroupApiRow[]; configured: boolean }> {
-    if (env.USE_MOCK) return { data: [], configured: false };
+  async getPublishedNavGroups(): Promise<{ data: NavGroupApiRow[]; configured: boolean; disabled_root_category_ids: number[] }> {
+    if (env.USE_MOCK) return { data: [], configured: false, disabled_root_category_ids: [] };
     const { data } = await apiClient.get<{
       data: NavGroupApiRow[];
       configured?: boolean;
+      disabled_root_category_ids?: number[];
     }>("/nav-groups/");
-    if (!data || !Array.isArray(data.data) || typeof data.configured !== "boolean") {
+    if (!data || !Array.isArray(data.data) || typeof data.configured !== "boolean" ||
+      !Array.isArray(data.disabled_root_category_ids) ||
+      !data.disabled_root_category_ids.every((id) => Number.isSafeInteger(id) && id > 0)) {
       throw new Error("Public megamenu publication status is unavailable or incompatible");
     }
-    return { data: data.data, configured: data.configured };
+    return { data: data.data, configured: data.configured,
+      disabled_root_category_ids: data.disabled_root_category_ids };
   },
 
   async listNavGroups(): Promise<NavGroupApiRow[]> {
