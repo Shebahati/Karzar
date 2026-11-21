@@ -9,6 +9,7 @@ pg_stat_activity to prove a real advisory-lock wait, not a timing guess.
 import asyncio
 
 import pytest
+from conftest import TestingSessionLocal, USE_POSTGRES_TESTS
 from fastapi import HTTPException
 from sqlalchemy import text
 
@@ -18,7 +19,6 @@ from app.services.nav_groups_service import (
     nav_group_revision,
     replace_nav_groups,
 )
-from conftest import TestingSessionLocal, USE_POSTGRES_TESTS
 
 pytestmark = pytest.mark.skipif(
     not USE_POSTGRES_TESTS, reason="requires opt-in disposable PostgreSQL"
