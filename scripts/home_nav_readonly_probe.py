@@ -59,6 +59,58 @@ def product_count_query(base: str, timeout: int, **filters: object) -> dict:
     return {"count": count, "error": error or ("invalid_total_count" if count is None else None)}
 
 
+def declared_image_candidates(product: dict) -> list[str]:
+    """Non-placeholder URL presence only; *not* Next image allowlist verification."""
+    import re
+
+    fields = [product.get("thumbnail")]
+    fields.extend(image.get("url") for image in (product.get("images") or [])
+                  if isinstance(image, dict))
+    blockers = (
+        r"placeholder", r"woocommerce-placeholder", r"no[-_]?image",
+        r"default[-_]?(?:image|product)", r"karzar-editorial\\.svg",
+        r"/images/placeholders/",
+    )
+    candidates: list[str] = []
+    for value in fields:
+        if not isinstance(value, str) or not value.strip():
+            continue
+        candidate = value.strip()
+        if any(re.search(pattern, candidate, re.I) for pattern in blockers):
+            continue
+        if candidate not in candidates:
+            candidates.append(candidate)
+    return candidates
+
+
+def sample_products(base: str, timeout: int, **filters: object) -> dict:
+    """API GET product sample with image URL presence, not browser renderability."""
+    query = urlencode({"limit": 12, "skip": 0, **filters})
+    body, err = get_json(f"{base.rstrip('/')}/products/?{query}", timeout)
+    if err:
+        return {"error": err, "rows": [], "sample_size": None,
+                "with_image_url_candidates": None}
+    if not isinstance(body, dict) or not isinstance(body.get("data"), list):
+        return {"error": "invalid_product_data", "rows": [], "sample_size": None,
+                "with_image_url_candidates": None}
+    rows = []
+    for p in body["data"]:
+        if not isinstance(p, dict):
+            return {"error": "invalid_product_row", "rows": [], "sample_size": None,
+                    "with_image_url_candidates": None}
+        candidates = declared_image_candidates(p)
+        rows.append({"id": p.get("id"), "sku": p.get("sku"),
+                     "has_declared_image_url": bool(candidates),
+                     "image_url_candidates": len(candidates)})
+    return {
+        "error": None,
+        "sample_size": len(rows),
+        "with_image_url_candidates": sum(row["has_declared_image_url"] for row in rows),
+        "renderable_card_count": None,  # requires Storefront runtime allowlist + browser
+        "rows": rows,
+    }
+
+
 def resolve_exact_category(section: dict, by_id: dict[int, dict]) -> dict:
     category_id = section.get("categoryId", 0)
     if isinstance(category_id, int) and category_id > 0:
@@ -107,7 +159,12 @@ def run(shop: str, api: str, timeout: int) -> dict:
         "active_priced_sale": product_count_query(api, timeout, on_sale="true"),
         "active_available_sale": product_count_query(api, timeout, on_sale="true",
                                                      in_stock="true", sort="discount_desc"),
+        "sample": sample_products(api, timeout, on_sale="true", in_stock="true",
+                                  sort="discount_desc"),
+        "section_enabled": next((item.get("enabled") is not False for item in sections
+                                 if isinstance(item, dict) and item.get("type") == "discounts"), None),
         "rule": "original_price > base_price AND active AND available",
+        "image_note": "Declared URL candidates are NOT validated against Storefront Next image allowlist",
     }
     for section in sections:
         if not isinstance(section, dict) or section.get("type") != "category_carousel":
@@ -121,6 +178,11 @@ def run(shop: str, api: str, timeout: int) -> dict:
             "id": section.get("id"), "title": section.get("title"),
             "enabled": section.get("enabled"), **resolved,
             "available_active_products": count,
+            "image_sample": (
+                sample_products(api, timeout, category_id=resolved["category_id"],
+                                in_stock="true")
+                if resolved["category_id"] else {"error": "unresolved_category"}
+            ),
             "live_subtree_product_count": (by_id.get(resolved["category_id"]) or {}).get("product_count"),
         })
 
@@ -174,6 +236,8 @@ def main() -> int:
     failed |= any(c["available_active_products"].get("error") for c in report["carousels"]
                   if c["enabled"] is not False)
     failed |= bool(report["navigation"].get("error"))
+    failed |= any(c.get("image_sample", {}).get("error") for c in report["carousels"]
+                  if c["enabled"] is not False)
     return 2 if failed else 0
 
 
