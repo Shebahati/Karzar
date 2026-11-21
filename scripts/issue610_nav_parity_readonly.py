@@ -137,12 +137,67 @@ def load_pr598_supplements(path: Path, live: dict[int, dict]) -> tuple[dict[int,
     return mapping, missing
 
 
+def _normalized_group_label(value: str) -> str:
+    """Exact Persian display-label comparison; never fuzzy-match group identity."""
+    return re.sub(
+        r"\s+", " ", value.strip().replace("\u200c", "")
+        .replace("ي", "ی").replace("ك", "ک")
+    ).lower()
+
+
+def match_old_group_identities(plan: dict, published: list[dict]) -> tuple[dict[str, str], list[dict]]:
+    """Only uniquely matching *display labels* can prove equivalent group IDs.
+
+    Frozen KZ.CAT.BUYER_* keys and persisted API slugs are different ID
+    namespaces. Never report 109 false category moves by direct string compare.
+    A renamed/new group remains UNMAPPED until owner approves the crosswalk.
+    """
+    roots = set(plan["buyer_group_order"])
+    labels: dict[str, str] = {
+        node["navigation_key"]: node["display_name"]
+        for node in plan["groups_and_links"]
+        if node.get("navigation_key") in roots
+        and node.get("kind") == "GROUP"
+        and isinstance(node.get("display_name"), str)
+    }
+    by_label: dict[str, list[str]] = {}
+    for row in published:
+        name = row.get("label")
+        slug = row.get("slug")
+        if not isinstance(name, str) or not isinstance(slug, str):
+            continue
+        by_label.setdefault(_normalized_group_label(name), []).append(slug)
+
+    proposed = {
+        key: by_label[_normalized_group_label(label)][0]
+        for key, label in labels.items()
+        if len(by_label.get(_normalized_group_label(label), [])) == 1
+    }
+    seen = set()
+    duplicates = set()
+    for mapped in proposed.values():
+        if mapped in seen:
+            duplicates.add(mapped)
+        seen.add(mapped)
+    confirmed = {key: slug for key, slug in proposed.items() if slug not in duplicates}
+    unresolved = [
+        {"old_group_key": key, "old_group_label": labels.get(key),
+         "reason": "NO_UNIQUE_LABEL_MATCH_OR_RELABELED"}
+        for key in plan["buyer_group_order"] if key not in confirmed
+    ]
+    return confirmed, unresolved
+
+
 def compare(plan: dict, live: dict[int, dict], groups: list[dict],
-            configured: bool | None, retained: dict[int, str]) -> dict:
+            configured: bool | None, retained: dict[int, str],
+            disabled_root_ids: list[int] | None = None) -> dict:
     old = planned_group_lookup(plan)
     for cid, group in retained.items():
         old.setdefault(cid, group)
     new_owners, invalid = published_root_owners(groups, live)
+    disabled = set(disabled_root_ids or [])
+    identities, unresolved = match_old_group_identities(plan, groups)
+    new_labels = {row["slug"]: row.get("label") for row in groups}
     differences: list[dict] = []
     for cid in sorted(set(old) | set(live)):
         if cid not in live:
@@ -153,22 +208,34 @@ def compare(plan: dict, live: dict[int, dict], groups: list[dict],
         node = live[cid]
         root = commerce_root(cid, live)
         target = new_owners.get(root)
-        if configured is True and groups and target is None:
+        if configured is True and groups and target is None and root not in disabled:
             target = f"root-{root}" if root is not None else None
         earlier = old.get(cid)
         if earlier is None and target is None:
             continue
+        expected = identities.get(earlier) if earlier is not None else None
+        # None means UNKNOWN identity, not "no move"; only a confirmed crosswalk
+        # can support a true/false movement claim.
+        moved = (expected != target) if configured is True and expected else None
         differences.append({
             "id": cid, "name": node.get("name"), "slug": node.get("slug"),
             "root_id": root, "product_count": node.get("product_count"),
             "hidden": bool(node.get("megamenu_hidden")),
             "old_group": earlier,
+            "expected_new_group_if_identifiable": expected,
             "new_published_group": target,
-            "group_changed": configured is True and earlier != target,
+            "new_group_label": new_labels.get(target),
+            "disabled_root": root in disabled,
+            "group_changed": moved,
         })
     return {
         "configured": configured,
-        "source_note": "configured=null means old public API; cannot distinguish no config vs disabled",
+        "source_note": (
+            "configured=null means older public API; group_changed=null means "
+            "old and published group identities could not be matched exactly by label"
+        ),
+        "confirmed_group_identity_crosswalk": identities,
+        "unresolved_old_group_identities": unresolved,
         "old_planned_link_count": sum(1 for n in plan["groups_and_links"]
                                        if n.get("kind") == "EXISTING_CATEGORY_LINK"),
         "old_unique_planned_category_count": len(old),
@@ -181,7 +248,11 @@ def compare(plan: dict, live: dict[int, dict], groups: list[dict],
             cid for cid, node in live.items()
             if node.get("parent_id") is None and cid not in new_owners),
         "diff_rows": differences,
-        "group_changes": sum(1 for row in differences if row.get("group_changed")),
+        "group_changes": sum(1 for row in differences if row.get("group_changed") is True),
+        "unresolved_link_identity_count": sum(
+            1 for row in differences
+            if row.get("old_group") is not None and row.get("group_changed") is None
+        ),
     }
 
 
@@ -207,6 +278,11 @@ def main() -> int:
         configured = nav.get("configured")
         if not isinstance(configured, bool):
             configured = None
+        disabled_roots = nav.get("disabled_root_category_ids")
+        if not isinstance(disabled_roots, list):
+            disabled_roots = []
+        elif any(not isinstance(cid, int) or cid < 1 for cid in disabled_roots):
+            raise ValueError("Invalid disabled_root_category_ids public API field")
         plan = json.loads((REPO / "frontend/Storefront/src/config/phase1-buyer-navigation.json")
                           .read_text(encoding="utf-8"))
         buyer_source = REPO / "frontend/Storefront/src/config/buyer-navigation.ts"
@@ -222,7 +298,7 @@ def main() -> int:
             "pr598_new_leaf_matches": len(pr598),
             "pr598_new_leaf_missing": missing_pr598,
             "evidence": compare(plan, live, nav["data"], configured,
-                                {**retained, **pr598}),
+                                {**retained, **pr598}, disabled_roots),
         }
     except (HTTPError, URLError, TimeoutError, OSError, ValueError, KeyError,
             RuntimeError, json.JSONDecodeError) as exc:
