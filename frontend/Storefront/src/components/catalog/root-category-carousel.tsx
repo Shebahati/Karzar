@@ -16,10 +16,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { resolveCategoryIconUrl } from "@/config/category-icons";
 import { filterNonEmptyTree, orderedTaxonomyRoots } from "@/config/nav-groups";
 import { useCategoryTree } from "@/features/catalog/queries";
-import {
-  buildBuyerNavigation,
-  type BuyerNavGroup,
-  type BuyerNavLink,
+import { useBuyerNavigation } from "@/features/catalog/use-buyer-navigation";
+import type {
+  BuyerNavGroup,
+  BuyerNavLink,
 } from "@/config/buyer-navigation";
 import { readHorizontalScrollEdges } from "@/lib/scroll-edges";
 import { cn, formatNumber } from "@/lib/utils";
@@ -136,7 +136,7 @@ export function RootCategoryCarousel({
     () => (data?.length ? data : initialTree) ?? [],
     [data, initialTree],
   );
-  const buyerModel = useMemo(() => buildBuyerNavigation(tree), [tree]);
+  const { model: buyerModel, resolveKey } = useBuyerNavigation(tree);
   const buyerGroups = buyerModel.groups;
   // Keep the original real L1 icon rail independent from the new 7-group
   // megamenu. Only actual live roots are selectable catalog filters.
@@ -148,7 +148,7 @@ export function RootCategoryCarousel({
   const selectedCategoryId = lockedCategoryId ?? params.category_id;
   const selectedRootId = rootContainingCategory(catalogRoots, selectedCategoryId)?.id ?? null;
   const activeBuyerKey = useMemo(() => {
-    const requested = raw.get("buyer_group");
+    const requested = resolveKey(raw.get("buyer_group"));
     const selectedGroup = buyerGroupForCategory(selectedCategoryId, buyerGroups);
     // URL presentation state may outlive a category change via sidebar/deep link.
     // The real category filter must take precedence over an unrelated buyer group.
@@ -162,7 +162,7 @@ export function RootCategoryCarousel({
     return requested && buyerGroups.some((group) => group.navigationKey === requested)
       ? requested
       : null;
-  }, [raw, selectedCategoryId, buyerGroups]);
+  }, [raw, selectedCategoryId, buyerGroups, resolveKey]);
 
   const activeBuyerGroup = useMemo(
     () => buyerGroups.find((group) => group.navigationKey === activeBuyerKey) ?? null,
