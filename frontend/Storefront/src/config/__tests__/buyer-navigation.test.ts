@@ -10,6 +10,7 @@ import {
   BUYER_GROUP_ORDER,
   EXPECTED_BUYER_GROUP_LABELS,
   EXPECTED_METROLOGY_FAMILY_LABELS,
+  isNavigableBuyerCategory,
 } from "@/config/buyer-navigation";
 
 describe("buyer-navigation", () => {
@@ -23,6 +24,45 @@ describe("buyer-navigation", () => {
       product_count: 10,
       subcategories: [] as never[],
     }));
+
+  it("uses the current Admin category name rather than the frozen plan label", () => {
+    const first = mockTree[0];
+    const renamed = mockTree.map((node) => node.id === first.id
+      ? { ...node, name: "نام جدید از پنل ادمین" }
+      : node);
+    const model = buildBuyerNavigation(renamed);
+    const links = model.groups.flatMap((group) => group.sections.flatMap((section) => section.links));
+    expect(links.find((link) => link.categoryId === first.id)?.label)
+      .toBe("نام جدید از پنل ادمین");
+  });
+
+  it("honors Admin hidden flag without deleting the real category or its URL", () => {
+    const first = mockTree[0];
+    const hidden = mockTree.map((node) => node.id === first.id
+      ? { ...node, megamenu_hidden: true }
+      : node);
+    const model = buildBuyerNavigation(hidden);
+    const linked = model.groups.flatMap((group) => group.categoryIds);
+    expect(linked).not.toContain(first.id);
+    expect(hidden.find((node) => node.id === first.id)?.slug).toBe(first.slug);
+  });
+
+  it("respects an ancestor configured as megamenu_as_leaf", () => {
+    const child = mockTree[0];
+    const root = {
+      id: 900001, name: "نمایش فقط والد", slug: "parent-only",
+      parent_id: null as number | null, product_count: 15,
+      megamenu_as_leaf: true,
+      subcategories: [{ ...child, parent_id: 900001 }],
+    };
+    const tree = [root, ...mockTree.slice(1)];
+    const model = buildBuyerNavigation(tree);
+    expect(model.groups.flatMap((group) => group.categoryIds))
+      .not.toContain(child.id);
+    expect(isNavigableBuyerCategory(root.subcategories[0],
+      new Map([[root.id, root], [child.id, root.subcategories[0]]])))
+      .toBe(false);
+  });
 
   it("declares seven approved buyer groups", () => {
     expect(BUYER_GROUP_ORDER).toHaveLength(7);
