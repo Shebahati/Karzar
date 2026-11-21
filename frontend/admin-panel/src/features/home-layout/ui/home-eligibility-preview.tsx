@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { catalogService } from "@/services/catalog";
+import { useFlatCategories } from "@/features/catalog/queries";
 import { countProductsWithDeclaredImages } from "./home-image-eligibility";
 
 function formattedCount(value: number): string {
@@ -90,6 +91,8 @@ export function HomeDiscountEligibility() {
 }
 
 export function HomeCategoryEligibility({ categoryId }: { categoryId: number }) {
+  const { data: categories = [], isError: categoryTreeError } = useFlatCategories();
+  const selected = categories.find((item) => item.id === categoryId);
   const preview = useQuery({
     queryKey: ["home-layout", "category-eligibility", categoryId],
     queryFn: () =>
@@ -129,6 +132,15 @@ export function HomeCategoryEligibility({ categoryId }: { categoryId: number }) 
   const candidateImages = countProductsWithDeclaredImages(sampled);
   return (
     <div className="rounded-lg border border-border/60 px-3 py-2 text-sm">
+      <p className="mb-2 text-muted-foreground">
+        دستهٔ واقعی متصل به این کروسل:{" "}
+        <strong>{selected?.name ?? (categoryTreeError ? "بازیابی نام دسته ناموفق بود" : "شناسه در فهرست فعلی پیدا نشد")}</strong>
+        {" "}— شناسهٔ {formattedCount(categoryId)}
+      </p>
+      <p className="mb-2 text-xs text-muted-foreground">
+        عنوان تبلیغاتی کروسل، دستهٔ محصولات را تعیین نمی‌کند. برای نمایش همهٔ
+        دستگاه‌های صنعتی باید ریشهٔ مربوط به آن گروه انتخاب شود، نه صرفاً یک زیردسته.
+      </p>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span>محصولات فعال و موجود در زیر‌درخت دستهٔ انتخابی: <strong>{formattedCount(count)}</strong></span>
         <Button type="button" size="sm" variant="outline" onClick={() => void preview.refetch()} disabled={preview.isFetching}>
