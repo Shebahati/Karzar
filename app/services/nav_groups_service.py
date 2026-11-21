@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from collections import Counter
 import hashlib
 import json
+from collections import Counter
 
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
