@@ -29,6 +29,7 @@ import {
 import type { CategoryFlat } from "@/types/category";
 import { cn } from "@/lib/utils";
 import { HomeBestsellersEditor } from "./home-bestsellers-editor";
+import { HomeCategoryEligibility, HomeDiscountEligibility } from "./home-eligibility-preview";
 
 function sectionLabel(section: HomeLayoutSection): string {
   if (section.type === "category_carousel") {
@@ -241,6 +242,7 @@ export function HomeLayoutEditor() {
       </div>
 
       <HomeBestsellersEditor />
+      <HomeDiscountEligibility />
 
       <Card className="border-transparent shadow-sm">
         <CardContent className="divide-y divide-gray-100 p-0">
@@ -442,11 +444,13 @@ export function HomeLayoutEditor() {
                       </select>
                       {section.categorySlug && !(section.categoryId > 0) ? (
                         <p className="text-xs text-muted-foreground">
-                          تا انتخاب دستی، فروشگاه با اسلاگ{" "}
-                          <span dir="ltr">{section.categorySlug}</span> دسته را
-                          پیدا می‌کند.
+                          این کروسل هنوز شناسهٔ قطعی دسته ندارد. برای جلوگیری از
+                          نمایش محصولات یک دستهٔ اشتباه، دسته را صریحاً انتخاب کنید.
                         </p>
                       ) : null}
+                    </div>
+                    <div className="sm:col-span-2">
+                      <HomeCategoryEligibility categoryId={section.categoryId} />
                     </div>
                   </div>
                 ) : null}
