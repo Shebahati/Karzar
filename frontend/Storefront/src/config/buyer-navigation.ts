@@ -65,7 +65,7 @@ export interface BuyerNavigationModel {
  * A hidden parent hides its descendants; an as-leaf parent suppresses deeper links.
  * This only changes navigation, never public category URLs or product assignments.
  */
-function navigable(
+export function isNavigableBuyerCategory(
   node: CategoryTreeNode | undefined,
   byId: Map<number, CategoryTreeNode>,
 ): boolean {
@@ -155,7 +155,7 @@ function supplementApprovedLegacy9Leaves(
       cat.parent_id === spec.parentCategoryId &&
       cat.name === spec.categoryName &&
       cat.slug === spec.canonicalSlug &&
-      navigable(cat, byId),
+      isNavigableBuyerCategory(cat, byId),
     );
     if (matches.length !== 1) continue; // no ambiguous, guessed or duplicate links
     const cat = matches[0];
@@ -191,7 +191,7 @@ function supplementRetainedLegacyLinks(
   for (const row of plan.legacy_access as LegacyRow[]) {
     if (RETAINED_LEGACY_GROUP_BY_ID[row.category_id] !== groupKey) continue;
     const cat = byId.get(row.category_id);
-    if (!navigable(cat, byId) || occupied.has(cat.id)) continue;
+    if (!isNavigableBuyerCategory(cat, byId) || occupied.has(cat.id)) continue;
     occupied.add(cat.id);
     links.push({
       navigationKey: `retained.category.${cat.id}`,
@@ -233,7 +233,7 @@ function supplementDirectProductParentHubs(
     if (targetGroup !== groupKey) continue;
     const categoryId = Number(rawId);
     const cat = byId.get(categoryId);
-    if (!navigable(cat, byId) || occupied.has(categoryId)) continue;
+    if (!isNavigableBuyerCategory(cat, byId) || occupied.has(categoryId)) continue;
     const subtreeCount = cat.product_count ?? 0;
     const childSubtreeCount = (cat.subcategories ?? []).reduce(
       (sum, child) => sum + (child.product_count ?? 0), 0,
@@ -308,7 +308,7 @@ function resolvePlanLink(
   const cid = node.source_category_id;
   if (cid == null) return null;
   const cat = byId.get(cid);
-  if (!navigable(cat, byId)) return null;
+  if (!isNavigableBuyerCategory(cat, byId)) return null;
   const count = cat.product_count ?? 0;
   return {
     navigationKey: node.navigation_key,
@@ -452,7 +452,7 @@ export function buildBuyerNavigation(tree: CategoryTreeNode[]): BuyerNavigationM
   const legacyAccess: BuyerNavLink[] = (plan.legacy_access as LegacyRow[])
     .map((row) => {
       const cat = byId.get(row.category_id);
-      if (!navigable(cat, byId)) return null;
+      if (!isNavigableBuyerCategory(cat, byId)) return null;
       return {
         navigationKey: `legacy.category.${row.category_id}`,
         label: cat.name,
