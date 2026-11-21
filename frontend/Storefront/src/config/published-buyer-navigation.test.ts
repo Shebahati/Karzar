@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPublishedBuyerNavigation, resolveLegacyBuyerGroupKey } from "./published-buyer-navigation";
+import { buildPublishedBuyerNavigation, resolveLegacyBuyerGroupKey, validatePublishedL1Groups } from "./published-buyer-navigation";
 import type { CategoryTreeNode } from "@/types/category";
 import type { NavGroupApiRow } from "@/config/nav-groups";
 import type { BuyerNavigationModel } from "@/config/buyer-navigation";
@@ -68,6 +68,18 @@ describe("Canon D1 published buyer navigation", () => {
     expect(result.groups.some((group) => group.navigationKey === "machines")).toBe(false);
     expect(result.groups.map((group) => group.navigationKey).sort())
       .toEqual(["root-56", "root-9"]);
+  });
+
+  it("surfaces stale, child-only and repeated published IDs before cutover", () => {
+    const invalid: NavGroupApiRow[] = [
+      { ...groups[0], root_category_ids: [121, 999] },
+      { ...groups[0], id: 2, slug: "other", root_category_ids: [121] },
+    ];
+    const issues = validatePublishedL1Groups(tree, invalid);
+    expect(issues.some((issue) => issue.includes("L1"))).toBe(true);
+    expect(issues.some((issue) => issue.includes("999"))).toBe(true);
+    expect(issues.some((issue) => issue.includes("هم در"))).toBe(true);
+    expect(validatePublishedL1Groups(tree, groups)).toEqual([]);
   });
 
   it("treats an intentionally empty public publication as no navigation", () => {
