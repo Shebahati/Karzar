@@ -12020,7 +12020,7 @@
           "Storefront"
         ],
         "summary": "List Nav Groups Public",
-        "description": "Enabled megamenu groups for the storefront (empty → FE hardcoded fallback).",
+        "description": "Publish canonical L1 merchandising groups; never invent an implicit fallback.\n\nconfigured=false means the DB has no group rows (migration pending).\nconfigured=true/data=[] means an admin intentionally disabled all groups.",
         "operationId": "list_nav_groups_public_api_v1_nav_groups__get",
         "responses": {
           "200": {
@@ -21642,8 +21642,7 @@
                 "type": "null"
               }
             ],
-            "title": "Revision",
-            "default": null
+            "title": "Revision"
           }
         },
         "type": "object",
@@ -21785,8 +21784,7 @@
                 "type": "null"
               }
             ],
-            "title": "Expected Revision",
-            "default": null
+            "title": "Expected Revision"
           }
         },
         "type": "object",
