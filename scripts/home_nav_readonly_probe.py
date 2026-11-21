@@ -68,7 +68,7 @@ def declared_image_candidates(product: dict) -> list[str]:
                   if isinstance(image, dict))
     blockers = (
         r"placeholder", r"woocommerce-placeholder", r"no[-_]?image",
-        r"default[-_]?(?:image|product)", r"karzar-editorial\\.svg",
+        r"default[-_]?(?:image|product)", r"karzar-editorial\.svg",
         r"/images/placeholders/",
     )
     candidates: list[str] = []
