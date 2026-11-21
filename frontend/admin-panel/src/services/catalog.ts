@@ -20,7 +20,7 @@ import { getMockApi } from "@/lib/get-mock-api";
 
 import { env } from "@/config/env";
 
-import { flattenCategoryTree } from "@/features/catalog/utils/category-tree";
+import { flattenCategoryTree, parseCategoryTreeResponse } from "@/features/catalog/utils/category-tree";
 
 import type { StepUpTokenResponse } from "@/types/auth";
 
@@ -158,9 +158,11 @@ export const catalogService = {
 
     } catch {
 
-      const { data } = await apiClient.get<{ data: CategoryTreeNode[] }>("/categories/tree");
+      const { data } = await apiClient.get<
+        CategoryTreeNode[] | { data: CategoryTreeNode[] }
+      >("/categories/tree");
 
-      return flattenCategoryTree(data.data ?? []);
+      return flattenCategoryTree(parseCategoryTreeResponse(data));
 
     }
 
