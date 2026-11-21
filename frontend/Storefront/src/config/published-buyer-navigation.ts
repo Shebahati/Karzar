@@ -25,6 +25,38 @@ function linksInSubtree(node: CategoryTreeNode, seen: Set<number>): BuyerNavLink
   return [link, ...(node.subcategories ?? []).flatMap((child) => linksInSubtree(child, seen))];
 }
 
+/** Fail visibly on stale/invalid published root memberships before rendering. */
+export function validatePublishedL1Groups(
+  tree: CategoryTreeNode[],
+  published: NavGroupApiRow[],
+): string[] {
+  const all = new Map<number, CategoryTreeNode>();
+  const walk = (node: CategoryTreeNode) => {
+    if (all.has(node.id)) return;
+    all.set(node.id, node);
+    for (const child of node.subcategories ?? []) walk(child);
+  };
+  for (const root of tree) walk(root);
+  const owners = new Map<number, string>();
+  const issues: string[] = [];
+  for (const group of published) {
+    for (const id of group.root_category_ids ?? []) {
+      const category = all.get(id);
+      if (!category) {
+        issues.push(`گروه ${group.slug}: شناسه دسته ${id} در API وجود ندارد`);
+      } else if (category.parent_id != null) {
+        issues.push(`گروه ${group.slug}: شناسه ${id} ریشه L1 نیست`);
+      }
+      if (owners.has(id)) {
+        issues.push(`شناسه ${id} هم در ${owners.get(id)} و هم در ${group.slug} آمده است`);
+      } else {
+        owners.set(id, group.slug);
+      }
+    }
+  }
+  return issues;
+}
+
 /** Descendants of L1 roots are never assigned independently to presentation groups. */
 export function buildPublishedBuyerNavigation(
   tree: CategoryTreeNode[],
