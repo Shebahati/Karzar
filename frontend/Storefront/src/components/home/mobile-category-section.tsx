@@ -35,6 +35,9 @@ export function MobileCategorySection({
 
   const waiting = (isLoading && tree.length === 0) || navLoading;
 
+  // A deliberately all-disabled publication must not leave a title-only block.
+  if (!waiting && model.groups.length === 0) return null;
+
   return (
     <section
       aria-labelledby="home-mobile-categories-heading"
