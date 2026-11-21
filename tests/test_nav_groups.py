@@ -194,6 +194,7 @@ class TestNavGroupsPublic:
         public = client.get("/api/v1/nav-groups/")
         assert public.status_code == 200
         assert public.json()["configured"] is True
+        assert public.json()["disabled_root_category_ids"] == []
         data = public.json()["data"]
         assert [g["slug"] for g in data] == ["on"]
         assert "is_enabled" not in data[0]
@@ -213,3 +214,4 @@ class TestNavGroupsPublic:
         assert public.status_code == 200
         assert public.json()["configured"] is True
         assert public.json()["data"] == []
+        assert public.json()["disabled_root_category_ids"] == [1]
