@@ -1,5 +1,6 @@
 """Pure local checks for the READ-ONLY home/navigation probe."""
-from scripts.home_nav_readonly_probe import flatten_tree, resolve_exact_category, total_count
+from scripts.home_nav_readonly_probe import (flatten_tree, resolve_exact_category, total_count,
+    declared_image_candidates, sample_products)
 from scripts import home_nav_readonly_probe as probe
 
 
@@ -53,3 +54,29 @@ def test_failed_tree_does_not_report_every_planned_category_missing(monkeypatch)
 def test_malformed_count_is_an_error(monkeypatch):
     monkeypatch.setattr(probe, "get_json", lambda *args: ({"data": []}, None))
     assert probe.product_count_query("https://api", 1)["error"] == "invalid_total_count"
+
+
+def test_declared_image_candidates_exclude_known_placeholders_and_dedupe():
+    assert declared_image_candidates({"thumbnail": "/images/placeholders/karzar-editorial.svg"}) == []
+    assert declared_image_candidates({"thumbnail": "/images/no_image.png"}) == []
+    url = "https://api.karzartools.com/static/uploads/products/99/a.jpg"
+    assert declared_image_candidates({
+        "thumbnail": url,
+        "images": [{"url": url, "is_primary": True}],
+    }) == [url]
+
+
+def test_sample_products_never_claims_renderability_without_storefront_runtime(monkeypatch):
+    from scripts import home_nav_readonly_probe as probe
+    image = "https://api.karzartools.com/static/uploads/products/99/a.jpg"
+    def stub_get_json(_url, _timeout):
+        return {"data": [
+            {"id": 1, "sku": "IMG-1", "thumbnail": image},
+            {"id": 2, "sku": "IMG-2", "thumbnail": "/images/placeholders/default-product.jpg"},
+        ]}, None
+    monkeypatch.setattr(probe, "get_json", stub_get_json)
+    report = sample_products("https://api.example.invalid/api/v1", 1, on_sale="true")
+    assert report["error"] is None
+    assert report["sample_size"] == 2
+    assert report["with_image_url_candidates"] == 1
+    assert report["renderable_card_count"] is None
