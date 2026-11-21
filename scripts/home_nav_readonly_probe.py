@@ -55,7 +55,8 @@ def total_count(body: object) -> int | None:
 def product_count_query(base: str, timeout: int, **filters: object) -> dict:
     query = urlencode({"limit": 1, "skip": 0, **filters})
     body, error = get_json(f"{base.rstrip('/')}/products/?{query}", timeout)
-    return {"count": total_count(body), "error": error}
+    count = total_count(body)
+    return {"count": count, "error": error or ("invalid_total_count" if count is None else None)}
 
 
 def resolve_exact_category(section: dict, by_id: dict[int, dict]) -> dict:
@@ -78,6 +79,10 @@ def run(shop: str, api: str, timeout: int) -> dict:
     categories, categories_err = get_json(f"{api.rstrip('/')}/categories/tree", timeout)
     if isinstance(categories, dict):
         categories = categories.get("data")
+    if not isinstance(categories, list) and not categories_err:
+        categories_err = "invalid_categories_tree"
+    if not isinstance(layout, dict) and not layout_err:
+        layout_err = "invalid_home_layout"
     by_id = flatten_tree(categories) if isinstance(categories, list) else {}
     result: dict = {
         "mode": "READ_ONLY_PUBLIC_GET",
@@ -143,6 +148,8 @@ def run(shop: str, api: str, timeout: int) -> dict:
             "as_leaf_live_categories": sorted(n["id"] for n in by_id.values()
                                               if n.get("megamenu_as_leaf") is True),
         }
+        if categories_err:
+            result["navigation"] = {"error": categories_err, "planned_links": len(planned)}
     except (OSError, ValueError, KeyError) as exc:
         result["navigation"] = {"error": str(exc)}
     return result
@@ -165,7 +172,8 @@ def main() -> int:
     failed = any(report["errors"].values())
     failed |= any(v.get("error") for v in report["discounts"].values() if isinstance(v, dict))
     failed |= any(c["available_active_products"].get("error") for c in report["carousels"]
-                  if c["enabled"] is not False and c.get("category_id"))
+                  if c["enabled"] is not False)
+    failed |= bool(report["navigation"].get("error"))
     return 2 if failed else 0
 
 

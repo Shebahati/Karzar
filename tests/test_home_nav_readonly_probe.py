@@ -1,5 +1,6 @@
 """Pure local checks for the READ-ONLY home/navigation probe."""
 from scripts.home_nav_readonly_probe import flatten_tree, resolve_exact_category, total_count
+from scripts import home_nav_readonly_probe as probe
 
 
 def test_flatten_tree_preserves_nested_parent_and_child_ids():
@@ -33,3 +34,22 @@ def test_legacy_slug_is_only_resolved_when_unique():
     assert resolve_exact_category({"categoryId": 0, "categorySlug": "machines"}, two)[
         "status"
     ] == "AMBIGUOUS_SLUG"
+
+
+def test_failed_tree_does_not_report_every_planned_category_missing(monkeypatch):
+    def get_json(url, timeout):
+        if url.endswith("/categories/tree"):
+            return None, "network error"
+        if "home-layout" in url:
+            return {"sections": []}, None
+        return {"meta": {"total_count": 1}}, None
+
+    monkeypatch.setattr(probe, "get_json", get_json)
+    report = probe.run("https://shop", "https://api", 1)
+    assert report["navigation"]["error"] == "network error"
+    assert "missing_planned_ids" not in report["navigation"]
+
+
+def test_malformed_count_is_an_error(monkeypatch):
+    monkeypatch.setattr(probe, "get_json", lambda *args: ({"data": []}, None))
+    assert probe.product_count_query("https://api", 1)["error"] == "invalid_total_count"
