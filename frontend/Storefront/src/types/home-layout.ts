@@ -1,6 +1,7 @@
 /** Consumer types for `/home-layout.json` (mirrors admin HomeLayoutPack). */
 
 export type BuiltInHomeSectionType =
+  | "categories"
   | "discounts"
   | "bestsellers"
   | "features"
@@ -36,6 +37,7 @@ export type HomeLayoutPack = {
 };
 
 const BUILTIN = new Set<string>([
+  "categories",
   "discounts",
   "bestsellers",
   "features",
@@ -51,6 +53,7 @@ export function defaultHomeLayoutPack(): HomeLayoutPack {
     version: 1,
     publishedAt: null,
     sections: [
+      { id: "home-categories", type: "categories", enabled: true },
       { id: "discounts", type: "discounts", enabled: true },
       { id: "bestsellers", type: "bestsellers", enabled: true },
       { id: "features", type: "features", enabled: true },
@@ -131,12 +134,19 @@ export function normalizeHomeLayoutPack(raw: unknown): HomeLayoutPack {
     }
   }
 
-  return sections.length
-    ? {
-        version: 1,
-        publishedAt:
-          typeof data.publishedAt === "string" ? data.publishedAt : null,
-        sections,
-      }
-    : fallback;
+  if (!sections.length) return fallback;
+
+  // Existing published host volumes predate this editable section. Keep the
+  // formerly hardwired category grid visible until an admin explicitly disables it.
+  // Once published, its enabled state and order are authoritative.
+  if (!sections.some((section) => section.type === "categories")) {
+    sections.unshift({ id: "home-categories", type: "categories", enabled: true });
+  }
+
+  return {
+    version: 1,
+    publishedAt:
+      typeof data.publishedAt === "string" ? data.publishedAt : null,
+    sections,
+  };
 }
