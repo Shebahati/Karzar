@@ -34,8 +34,8 @@ import {
   orbHref,
   orbsFromRoots,
 } from "@/config/hero-orbs";
-import { orderedTaxonomyRoots, NAV_GROUPS } from "@/config/nav-groups";
-import { useCategoryTree, useHeroSlides, useNavGroupDefs } from "@/features/catalog/queries";
+import { orderedTaxonomyRoots } from "@/config/nav-groups";
+import { useCategoryTree, useHeroSlides } from "@/features/catalog/queries";
 import { useDesignedHeroPack } from "@/features/home/use-hero-design";
 import { HeroDesignUnavailable } from "@/components/home/hero-design-unavailable";
 import type { HeroDesignReadMeta } from "@/features/home/hero-design-source";
@@ -97,7 +97,6 @@ export function Hero({
     designQuery.readSource ?? initialHeroDesignMeta?.source ?? "static";
   const cmsQuery = useHeroSlides();
   const treeQuery = useCategoryTree();
-  const { data: navDefs = NAV_GROUPS } = useNavGroupDefs();
   const [index, setIndex] = useState(0);
   const [direction, setDirection] = useState(1);
   const [paused, setPaused] = useState(false);
@@ -114,8 +113,8 @@ export function Hero({
   const apiHeroMode = heroReadSource === "api";
 
   const roots = useMemo(
-    () => orderedTaxonomyRoots(treeQuery.data ?? [], navDefs),
-    [treeQuery.data, navDefs],
+    () => orderedTaxonomyRoots(treeQuery.data ?? []),
+    [treeQuery.data],
   );
 
   const slides = useMemo(
