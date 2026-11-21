@@ -20,10 +20,23 @@ from app.services.nav_groups_service import (
 )
 from conftest import TestingSessionLocal, USE_POSTGRES_TESTS
 
-pytestmark = [
-    pytest.mark.skipif(not USE_POSTGRES_TESTS, reason="requires opt-in disposable PostgreSQL"),
-    pytest.mark.usefixtures("override_database"),
-]
+pytestmark = pytest.mark.skipif(
+    not USE_POSTGRES_TESTS, reason="requires opt-in disposable PostgreSQL"
+)
+
+
+@pytest.fixture
+def guarded_local_database(request):
+    """Reject any non-disposable target BEFORE conftest truncates test tables."""
+    from app.core.config import settings
+
+    assert settings.APP_ENV == "development"
+    assert settings.KARZAR_DATA_PLANE == "development"
+    assert settings.POSTGRES_SERVER == "127.0.0.1"
+    assert settings.POSTGRES_DB == "karzar_qa_pg610"
+    assert settings.POSTGRES_USER == "qa610"
+    assert settings.POSTGRES_PORT not in (0, 5432, 55432)
+    request.getfixturevalue("override_database")
 
 
 def _payload(label: str, revision: str) -> NavGroupReplaceRequest:
@@ -131,5 +144,7 @@ async def _two_editor_scenario() -> None:
     assert final_revision != committed_revision
 
 
-def test_two_editors_are_serialized_with_commit_and_rollback() -> None:
+def test_two_editors_are_serialized_with_commit_and_rollback(
+    guarded_local_database,
+) -> None:
     asyncio.run(_two_editor_scenario())
