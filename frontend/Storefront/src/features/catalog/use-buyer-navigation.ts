@@ -83,7 +83,7 @@ export function useBuyerNavigation(tree: CategoryTreeNode[]) {
           key && legacy.groups.some((group) => group.navigationKey === key) ? key : null,
       };
     }
-    const model = buildPublishedBuyerNavigation(tree, query.data.data);
+    const model = buildPublishedBuyerNavigation(tree, query.data.data, query.data.disabled_root_category_ids);
     return {
       model,
       source: (query.data.data.length ? "published" : "all-disabled") as BuyerNavigationSource,
