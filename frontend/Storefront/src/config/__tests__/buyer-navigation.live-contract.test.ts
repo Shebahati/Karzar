@@ -74,8 +74,7 @@ describe.skipIf(process.env.RUN_READONLY_LIVE_CONTRACT !== "1")(
       for (const row of plan.legacy_access) {
         const groupKey = RETAINED_LEGACY_GROUP_BY_ID[row.category_id];
         const groups = navigation.groups.filter((g) => g.categoryIds.includes(row.category_id));
-        const count = byId.get(row.category_id)?.product_count ?? 0;
-        expect(groups.map((g) => g.navigationKey), `Legacy ${row.category_id} group`)
+        expect(groups.map((g) => g.navigationKey), `Legacy ${row.category_id} group`
           .toEqual(groupKey && isNavigableBuyerCategory(byId.get(row.category_id), byId) ? [groupKey] : []);
       }
 
@@ -90,7 +89,9 @@ describe.skipIf(process.env.RUN_READONLY_LIVE_CONTRACT !== "1")(
         );
         expect(matches, `PR598 category ${spec.canonicalSlug}`).toHaveLength(1);
         const groups = navigation.groups.filter((g) => g.categoryIds.includes(matches[0].id));
-        expect(groups.map((g) => g.navigationKey)).toContain(spec.buyerGroupKey);
+        expect(groups.map((g) => g.navigationKey)).toEqual(
+          isNavigableBuyerCategory(matches[0], byId) ? [spec.buyerGroupKey] : [],
+        );
       }
       // Structural parent hubs must expose directly assigned products, not only descendants.
       // They are missing from the frozen 109-link plan by design.
@@ -104,7 +105,7 @@ describe.skipIf(process.env.RUN_READONLY_LIVE_CONTRACT !== "1")(
         const directlyAssigned = (node?.product_count ?? 0) - childCount;
         const linkedGroups = navigation.groups.filter((group) => group.categoryIds.includes(id));
         expect(linkedGroups.map((group) => group.navigationKey), `Parent ${id}: direct=${directlyAssigned}`)
-          .toEqual(directlyAssigned > 0 ? [groupKey] : []);
+          .toEqual(directlyAssigned > 0 && isNavigableBuyerCategory(node, byId) ? [groupKey] : []);
       }
       // A live category can be an unlisted structural parent. That is safe
       // only if every ACTIVE directly assigned product is still reachable from
