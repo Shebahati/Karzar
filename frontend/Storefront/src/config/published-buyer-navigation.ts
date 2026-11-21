@@ -61,7 +61,9 @@ export function validatePublishedL1Groups(
 export function buildPublishedBuyerNavigation(
   tree: CategoryTreeNode[],
   published: NavGroupApiRow[],
+  disabledRootIds: readonly number[] = [],
 ): BuyerNavigationModel {
+  const disabledRoots = new Set(disabledRootIds);
   const roots = new Map(tree.filter((node) => node.parent_id == null).map((node) => [node.id, node]));
   const assignedRoots = new Set<number>();
   const groups: BuyerNavGroup[] = [];
@@ -105,7 +107,7 @@ export function buildPublishedBuyerNavigation(
   // second leaf-level mapping. An intentionally all-disabled config stays empty.
   if (published.length) {
     for (const root of tree) {
-      if (root.parent_id != null || !visible(root) || assignedRoots.has(root.id)) continue;
+      if (root.parent_id != null || !visible(root) || assignedRoots.has(root.id) || disabledRoots.has(root.id)) continue;
       const links = linksInSubtree(root, new Set<number>());
       if (!links.length) continue;
       groups.push({
