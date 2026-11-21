@@ -5,6 +5,8 @@ from scripts.issue610_nav_parity_readonly import (
     flatten,
     planned_group_lookup,
     published_root_owners,
+    load_pr598_supplements,
+    REPO,
 )
 
 
@@ -72,3 +74,11 @@ def test_duplicate_and_non_l1_published_memberships_flagged():
         {"id": 9, "first": "one", "second": "two"}
     ]
     assert invalid["missing_l1_ids"] == [{"id": 999, "group": "two"}]
+
+
+def test_current_pr598_source_contains_exactly_19_specs():
+    source = REPO / "frontend/Storefront/src/config/buyer-navigation.ts"
+    groups, missing = load_pr598_supplements(source, live={})
+    assert groups == {}
+    assert len(missing) == 19
+    assert len({row["code"] for row in missing}) == 19
