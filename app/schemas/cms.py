@@ -114,6 +114,7 @@ class NavGroupResponse(BaseModel):
 
 class NavGroupListResponse(BaseModel):
     data: list[NavGroupResponse]
+    revision: str | None = None
 
 
 class NavGroupReplaceItem(BaseModel):
@@ -127,3 +128,4 @@ class NavGroupReplaceItem(BaseModel):
 
 class NavGroupReplaceRequest(BaseModel):
     groups: list[NavGroupReplaceItem] = Field(..., min_length=1)
+    expected_revision: str | None = Field(None, pattern=r"^[0-9a-f]{64}$")
