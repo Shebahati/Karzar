@@ -29,6 +29,7 @@ function linksInSubtree(node: CategoryTreeNode, seen: Set<number>): BuyerNavLink
 export function validatePublishedL1Groups(
   tree: CategoryTreeNode[],
   published: NavGroupApiRow[],
+  disabledRootIds: readonly number[] = [],
 ): string[] {
   const all = new Map<number, CategoryTreeNode>();
   const walk = (node: CategoryTreeNode) => {
@@ -52,6 +53,17 @@ export function validatePublishedL1Groups(
       } else {
         owners.set(id, group.slug);
       }
+    }
+  }
+  for (const id of disabledRootIds) {
+    const category = all.get(id);
+    if (!category) {
+      issues.push(`شناسهٔ غیرفعال ${id} در درخت دسته‌بندی وجود ندارد`);
+    } else if (category.parent_id != null) {
+      issues.push(`شناسهٔ غیرفعال ${id} ریشه L1 نیست`);
+    }
+    if (owners.has(id)) {
+      issues.push(`ریشهٔ ${id} هم در گروه فعال ${owners.get(id)} و هم در گروه غیرفعال آمده است`);
     }
   }
   return issues;
