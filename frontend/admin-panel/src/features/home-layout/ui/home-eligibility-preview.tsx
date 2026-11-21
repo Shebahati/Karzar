@@ -95,14 +95,25 @@ export function HomeDiscountEligibility() {
   );
 }
 
-export function HomeCategoryEligibility({ categoryId }: { categoryId: number }) {
+export function HomeCategoryEligibility({
+  categoryId,
+  displayLimit = 12,
+}: {
+  categoryId: number;
+  displayLimit?: number;
+}) {
+  const safeDisplay = Number.isFinite(displayLimit)
+    ? Math.max(1, Math.min(48, Math.floor(displayLimit)))
+    : 12;
+  // Keep the Admin image diagnosis aligned with the Storefront's bounded pool.
+  const poolLimit = Math.min(96, Math.max(48, safeDisplay * 4));
   const { data: categories = [], isError: categoryTreeError } = useFlatCategories();
   const selected = categories.find((item) => item.id === categoryId);
   const preview = useQuery({
-    queryKey: ["home-layout", "category-eligibility", categoryId],
+    queryKey: ["home-layout", "category-eligibility", categoryId, poolLimit],
     queryFn: () =>
       catalogService.listProducts({
-        limit: 12,
+        limit: poolLimit,
         skip: 0,
         category_id: categoryId,
         in_stock: true,
@@ -163,7 +174,7 @@ export function HomeCategoryEligibility({ categoryId }: { categoryId: number }) 
       </div>
       {sampled.length > 0 ? (
         <p className="mt-2 text-xs text-muted-foreground">
-          در {formattedCount(sampled.length)} محصول اول، دارای نشانی تصویر غیرپیش‌فرض:{" "}
+          در {formattedCount(sampled.length)} محصول از مجموعهٔ نمونهٔ کروسل، دارای نشانی تصویر غیرپیش‌فرض:{" "}
           {formattedCount(candidateImages)}. این شمارش تضمین نمایش تصویر نیست.
         </p>
       ) : null}
