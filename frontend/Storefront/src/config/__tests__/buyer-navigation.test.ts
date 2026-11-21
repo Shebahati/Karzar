@@ -89,10 +89,15 @@ describe("buyer-navigation", () => {
       "مته و سوراخ‌کاری",
       "قلاویز و حدیده",
       "هولدرهای براده‌برداری",
-      "دسته‌های مرتبط",
     ]);
     expect(cutting?.sections.reduce((count, section) => count + section.links.length, 0))
       .toBeGreaterThanOrEqual(26);
+    const drillSection = cutting?.sections.find((section) =>
+      section.navigationKey === "KZ.CAT.CUTTING_FAMILY_DRILLS",
+    );
+    expect(drillSection?.links.some((link) => link.categoryId === 47)).toBe(true);
+    expect(model.groups.flatMap((group) => group.sections.map((section) => section.label)))
+      .not.toContain("دسته‌های مرتبط");
   });
 
   it("keeps the group unfiltered until a real category link is selected", () => {
@@ -263,6 +268,8 @@ describe("buyer-navigation", () => {
         parent_id: id, product_count: 5, subcategories: [] as never[] }],
     }));
     const model = buildBuyerNavigation([...mockTree, ...parents]);
+    expect(model.groups.flatMap((group) => group.sections.map((section) => section.label)))
+      .not.toContain("دسته‌های اصلی");
     for (const [id, target] of expected) {
       const owners = model.groups.filter((g) => g.categoryIds.includes(id));
       expect(owners.map((g) => g.navigationKey)).toEqual([target]);
@@ -271,6 +278,13 @@ describe("buyer-navigation", () => {
       expect(links).toHaveLength(1);
       expect(links[0].href).toBe(`/categories/structural-parent-${id}`);
       expect(links[0].productCount).toBe(8);
+      if (id === 4 || id === 5) {
+        const expectedSection = id === 4
+          ? "KZ.CAT.CUTTING_FAMILY_ENDMILLS"
+          : "KZ.CAT.CUTTING_FAMILY_DRILLS";
+        expect(owners[0].sections.find((section) => section.navigationKey === expectedSection)
+          ?.links.some((link) => link.categoryId === id)).toBe(true);
+      }
     }
   });
 
