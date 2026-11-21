@@ -8,7 +8,7 @@ import {
   MobileCategoryCardSkeleton,
 } from "@/components/category/mobile-category-card";
 import { useCategoryTree } from "@/features/catalog/queries";
-import { buildBuyerNavigation } from "@/config/buyer-navigation";
+import { useBuyerNavigation } from "@/features/catalog/use-buyer-navigation";
 import { findCategoryInTree } from "@/components/navigation/buyer-group-entry-tile";
 import { cn } from "@/lib/utils";
 import type { CategoryTreeNode } from "@/types/category";
@@ -31,13 +31,14 @@ export function MobileCategorySection({
     () => (data?.length ? data : initialTree) ?? [],
     [data, initialTree],
   );
-  const model = useMemo(() => buildBuyerNavigation(tree), [tree]);
+  const { model, source, isLoading: navLoading } = useBuyerNavigation(tree);
 
-  const waiting = isLoading && tree.length === 0;
+  const waiting = (isLoading && tree.length === 0) || navLoading;
 
   return (
     <section
       aria-labelledby="home-mobile-categories-heading"
+      data-nav-source={source}
       className={cn("relative max-w-full overflow-x-clip md:hidden", className)}
     >
       <div
