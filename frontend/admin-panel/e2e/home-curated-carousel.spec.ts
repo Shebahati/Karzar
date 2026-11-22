@@ -25,7 +25,7 @@ test("Admin home: switches from legacy category to manual and blocks unrenderabl
 
   await page.getByRole("textbox", { name: "جست‌وجوی محصولات کروسل" })
     .fill("CNMG-120408");
-  const matches = page.getByLabel("نتایج جست‌وجوی کروسل");
+  const matches = page.locator('[aria-label="نتایج جست‌وجوی کروسل"]');
   await expect(matches).toBeVisible({ timeout: 15_000 });
   await expect(matches.getByText(/CNMG-120408/)).toBeVisible();
   await expect(matches.getByRole("button", { name: "فاقد شرایط" })).toBeDisabled();
