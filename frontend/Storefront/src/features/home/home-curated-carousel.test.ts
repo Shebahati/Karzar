@@ -20,6 +20,7 @@ describe("curated homepage carousel", () => {
   it("rejects missing, unavailable and image-less products without category fallback", () => {
     const rows = [product(1, null), product(2, "/uploads/2.webp", false), product(3, "/uploads/3.webp")];
     expect(selectCuratedHomeCarouselProducts([999, 1, 2, 3], rows, 12).map((p) => p.id)).toEqual([3]);
+    expect(selectCuratedHomeCarouselProducts([3], [{ ...rows[2]!, base_price: "0" }], 12)).toEqual([]);
   });
 
   it("keeps old layout packs in category mode and manual mode explicit", () => {
