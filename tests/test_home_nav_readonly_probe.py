@@ -44,12 +44,12 @@ def test_legacy_slug_is_only_resolved_when_unique():
 
 def test_legacy_metrology_alias_matches_storefront_instead_of_false_negative():
     # Live slugs can differ from marketing's andaze-giri seed.
-    tree = {17: {"id": 17, "name": "ابزار اندازه گیری", "slug": "live-measuring"}}
+    tree = {17: {"id": 17, "name": "ابزار اندازه‌گیری", "slug": "live-measuring"}}
     resolved = resolve_exact_category(
         {"categoryId": 0, "categorySlug": "andaze-giri"}, tree
     )
     assert resolved == {"category_id": 17, "status": "exact_legacy_alias",
-                        "category_name": "ابزار اندازه گیری"}
+                        "category_name": "ابزار اندازه‌گیری"}
 
 
 def test_legacy_metrology_alias_is_ambiguous_without_canonical_name():
@@ -66,7 +66,7 @@ def test_legacy_metrology_alias_is_ambiguous_without_canonical_name():
 
 def test_legacy_canonical_name_wins_over_several_secondary_aliases():
     tree = {
-        17: {"id": 17, "name": "اندازه گیری", "slug": "a"},
+        17: {"id": 17, "name": "اندازه‌گیری", "slug": "a"},
         18: {"id": 18, "name": "اندازه گیری دقیق", "slug": "b"},
     }
     resolved = resolve_exact_category(
