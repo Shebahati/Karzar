@@ -7,13 +7,13 @@ import {
 } from "./defaults";
 
 describe("admin home categories section", () => {
-  it("lists an editable category grid with an explicit label", () => {
+  it("lists an editable category grid disabled by default after PR614", () => {
     expect(BUILTIN_SECTION_LABELS.categories).toBe("دسته‌بندی محصولات");
     const defaultPack = createDefaultHomeLayoutPack();
     expect(defaultPack.sections[0]).toEqual({
       id: "home-categories",
       type: "categories",
-      enabled: true,
+      enabled: false,
     });
     expect(validateHomeLayoutPack(defaultPack)).toEqual([]);
   });
@@ -33,6 +33,7 @@ describe("admin home categories section", () => {
       "discounts",
       "carousel-industrial",
     ]);
+    expect(pack.sections[0].enabled).toBe(false);
     expect(pack.sections[2].enabled).toBe(false);
     expect(validateHomeLayoutPack(pack)).toEqual([]);
   });
