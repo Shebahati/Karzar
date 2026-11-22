@@ -14,6 +14,21 @@ export function homeCarouselCandidateLimit(displayLimit: number): number {
   return Math.min(96, Math.max(48, safeDisplay * 4));
 }
 
+/** Explicit per-carousel merchandising order; missing, unavailable or imageless
+ * selections disappear rather than being replaced with unrelated products. */
+export function selectCuratedHomeCarouselProducts(
+  selectedIds: number[],
+  products: ProductSummary[] | undefined,
+  displayLimit: number,
+): ProductSummary[] {
+  const byId = new Map((products ?? []).map((product) => [product.id, product]));
+  const ordered = [...new Set(selectedIds)].flatMap((id) => {
+    const product = byId.get(id);
+    return product ? [product] : [];
+  });
+  return selectVisibleHomeCarouselProducts(ordered, displayLimit);
+}
+
 export function selectVisibleHomeCarouselProducts(
   products: ProductSummary[],
   displayLimit: number,
