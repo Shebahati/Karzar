@@ -42,6 +42,53 @@ def test_legacy_slug_is_only_resolved_when_unique():
     ] == "AMBIGUOUS_SLUG"
 
 
+def test_legacy_metrology_alias_matches_storefront_instead_of_false_negative():
+    # Live slugs can differ from marketing's andaze-giri seed.
+    tree = {17: {"id": 17, "name": "ابزار اندازه گیری", "slug": "live-measuring"}}
+    resolved = resolve_exact_category(
+        {"categoryId": 0, "categorySlug": "andaze-giri"}, tree
+    )
+    assert resolved == {"category_id": 17, "status": "exact_legacy_alias",
+                        "category_name": "ابزار اندازه گیری"}
+
+
+def test_legacy_metrology_alias_is_ambiguous_without_canonical_name():
+    tree = {
+        17: {"id": 17, "name": "ابزار اندازه‌گیری", "slug": "a"},
+        18: {"id": 18, "name": "اندازه گیری دقیق", "slug": "b"},
+    }
+    resolved = resolve_exact_category(
+        {"categoryId": 0, "categorySlug": "andaze-giri"}, tree
+    )
+    assert resolved["category_id"] is None
+    assert resolved["status"] == "AMBIGUOUS_ALIAS"
+
+
+def test_legacy_canonical_name_wins_over_several_secondary_aliases():
+    tree = {
+        17: {"id": 17, "name": "اندازه گیری", "slug": "a"},
+        18: {"id": 18, "name": "اندازه گیری دقیق", "slug": "b"},
+    }
+    resolved = resolve_exact_category(
+        {"categoryId": 0, "categorySlug": "andaze-giri"}, tree
+    )
+    assert resolved["status"] == "exact_legacy_name"
+    assert resolved["category_id"] == 17
+
+
+def test_explicit_industrial_id_never_falls_back_to_legacy_title():
+    tree = {
+        121: {"id": 121, "name": "دستگاه ابزار تیزکن", "slug": "sharpener"},
+        12: {"id": 12, "name": "دستگاه‌های صنعتی", "slug": "industrial"},
+    }
+    resolved = resolve_exact_category(
+        {"categoryId": 121, "categorySlug": "dastgah-sanati",
+         "title": "دستگاه‌های صنعتی"}, tree
+    )
+    assert resolved["status"] == "exact_id"
+    assert resolved["category_id"] == 121
+
+
 def test_failed_tree_does_not_report_every_planned_category_missing(monkeypatch):
     def get_json(url, timeout):
         if url.endswith("/categories/tree"):
