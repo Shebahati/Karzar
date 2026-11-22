@@ -1,6 +1,8 @@
 "use client";
 
 import { Fragment, useMemo } from "react";
+import { MobileCategorySection as OptionalHomeMobileCategories } from "@/components/home/mobile-category-section";
+import { CategoryGrid as OptionalHomeCategoryGrid } from "@/components/home/category-grid";
 import { useQuery } from "@tanstack/react-query";
 import { catalogService } from "@/services/catalog";
 import {
@@ -9,7 +11,6 @@ import {
 } from "@/features/home/curated-bestsellers";
 import { Container } from "@/components/ui/container";
 import { Hero } from "@/components/home/hero";
-import { MobileCategorySection } from "@/components/home/mobile-category-section";
 import { ProductCarousel } from "@/components/home/product-carousel";
 import { BrandStrip } from "@/components/home/brand-strip";
 import { WhyKarzar } from "@/components/home/why-karzar";
@@ -22,7 +23,6 @@ import {
 } from "@/components/home/most-viewed-yesterday-section";
 import { SectionHeading } from "@/components/home/section-heading";
 import { HomeCategoryCarousel } from "@/components/home/home-category-carousel";
-import { CategoryGrid } from "@/components/home/category-grid";
 import { CATEGORY_ICON_BY_SLUG } from "@/config/category-icons";
 import { DISCOUNTS_CATALOG_HREF } from "@/config/l1-categories";
 import { useArticles, useCategoryTree, useProducts } from "@/features/catalog/queries";
@@ -139,7 +139,7 @@ export function HomeView({
                 case "categories":
                   return (
                     <Fragment key={section.id}>
-                      <MobileCategorySection initialTree={initialCategoryTree} />
+                      <OptionalHomeMobileCategories initialTree={initialCategoryTree} />
                       <section
                         className="hidden md:block"
                         aria-labelledby="home-buyer-groups-heading"
@@ -150,7 +150,7 @@ export function HomeView({
                           subtitle="گروه‌های خریدارمحور Phase 1"
                           href="/catalog"
                         />
-                        <CategoryGrid />
+                        <OptionalHomeCategoryGrid />
                       </section>
                     </Fragment>
                   );
