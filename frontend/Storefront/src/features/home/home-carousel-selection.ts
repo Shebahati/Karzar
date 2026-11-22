@@ -24,7 +24,9 @@ export function selectCuratedHomeCarouselProducts(
   const byId = new Map((products ?? []).map((product) => [product.id, product]));
   const ordered = [...new Set(selectedIds)].flatMap((id) => {
     const product = byId.get(id);
-    return product ? [product] : [];
+    const price = Number(product?.base_price);
+    return product && product.base_price !== null && Number.isFinite(price) && price > 0
+      ? [product] : [];
   });
   return selectVisibleHomeCarouselProducts(ordered, displayLimit);
 }
