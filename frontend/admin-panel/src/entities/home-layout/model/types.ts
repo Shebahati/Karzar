@@ -30,6 +30,9 @@ export type CategoryCarouselSection = {
   categoryId: number;
   categorySlug?: string;
   limit?: number;
+  /** Optional backward-compatible manual merchandising for home carousels. */
+  selectionMode?: "category" | "manual";
+  productIds?: number[];
 };
 
 export type HomeLayoutSection = BuiltInHomeSection | CategoryCarouselSection;
