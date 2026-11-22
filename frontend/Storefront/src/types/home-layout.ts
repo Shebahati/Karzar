@@ -53,7 +53,7 @@ export function defaultHomeLayoutPack(): HomeLayoutPack {
     version: 1,
     publishedAt: null,
     sections: [
-      { id: "home-categories", type: "categories", enabled: true },
+      { id: "home-categories", type: "categories", enabled: false },
       { id: "discounts", type: "discounts", enabled: true },
       { id: "bestsellers", type: "bestsellers", enabled: true },
       { id: "features", type: "features", enabled: true },
@@ -136,11 +136,11 @@ export function normalizeHomeLayoutPack(raw: unknown): HomeLayoutPack {
 
   if (!sections.length) return fallback;
 
-  // Existing published host volumes predate this editable section. Keep the
-  // formerly hardwired category grid visible until an admin explicitly disables it.
-  // Once published, its enabled state and order are authoritative.
+  // PR614 removed this grid from the live homepage. Legacy v1 packs have no
+  // categories entry: migrate it as DISABLED so enabling Admin parity cannot
+  // silently reverse the owner-approved removal. Explicit published state wins.
   if (!sections.some((section) => section.type === "categories")) {
-    sections.unshift({ id: "home-categories", type: "categories", enabled: true });
+    sections.unshift({ id: "home-categories", type: "categories", enabled: false });
   }
 
   return {
