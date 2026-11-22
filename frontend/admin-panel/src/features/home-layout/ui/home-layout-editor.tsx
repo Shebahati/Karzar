@@ -285,7 +285,11 @@ export function HomeLayoutEditor() {
                         {carousel ? "کروسل دسته" : "بخش ثابت"}
                       </Badge>
                     </div>
-                    {carousel && section.categorySlug ? (
+                    {carousel && section.selectionMode === "manual" ? (
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        انتخاب دستی · {(section.productIds?.length ?? 0).toLocaleString("fa-IR")} محصول
+                      </p>
+                    ) : carousel && section.categorySlug ? (
                       <p className="mt-0.5 text-xs text-muted-foreground" dir="ltr">
                         {section.categorySlug}
                         {section.categoryId > 0 ? ` · #${section.categoryId}` : ""}
