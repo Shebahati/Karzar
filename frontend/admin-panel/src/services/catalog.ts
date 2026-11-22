@@ -492,6 +492,26 @@ export const catalogService = {
 
 
 
+  /** Public-eligibility read for homepage curation; apply SQL filters BEFORE
+   * by-id pagination so inactive/unavailable rows cannot validate a publish. */
+  async getEligibleHomeProductsByIds(ids: number[]): Promise<import("@/types/product").ProductSummary[]> {
+    if (!ids.length) return [];
+    if (ids.length > 48 || ids.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
+      throw new Error("invalid_home_curated_ids");
+    }
+    if (env.USE_MOCK) {
+      const items = await (await getMockApi()).getProductsByIds(ids);
+      return items.filter((p) => p.availability === true &&
+        (p.stock_status === "موجود" || p.stock_status === "in_stock"));
+    }
+    const { data } = await apiClient.get<import("@/types/product").ProductListResponse>(
+      "/products/",
+      { params: { ids: ids.join(","), is_active: true, in_stock: true,
+                  limit: ids.length, skip: 0 } },
+    );
+    return data.data ?? [];
+  },
+
   async addProductImageByUrl(
 
     id: number,
