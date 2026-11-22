@@ -38,6 +38,21 @@ describe("admin home categories section", () => {
     expect(validateHomeLayoutPack(pack)).toEqual([]);
   });
 
+  it("preserves an intentional admin enable as authoritative", () => {
+    const pack = normalizeHomeLayoutPack({
+      version: 1,
+      publishedAt: "2026-11-22T00:00:00Z",
+      sections: [
+        { id: "discounts", type: "discounts", enabled: true },
+        { id: "home-categories", type: "categories", enabled: true },
+      ],
+    });
+    const categories = pack.sections.filter((s) => s.type === "categories");
+    expect(categories).toHaveLength(1);
+    expect(categories[0].enabled).toBe(true);
+    expect(validateHomeLayoutPack(pack)).toEqual([]);
+  });
+
   it("retains a disabled moved categories section after publication round trip", () => {
     const raw = {
       version: 1,
