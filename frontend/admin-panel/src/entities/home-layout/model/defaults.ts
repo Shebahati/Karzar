@@ -81,6 +81,8 @@ export function createCategoryCarouselSection(
     categoryId: partial?.categoryId ?? 0,
     categorySlug: partial?.categorySlug,
     limit: partial?.limit ?? 12,
+    selectionMode: partial?.selectionMode ?? "category",
+    productIds: partial?.productIds ?? [],
   };
 }
 
@@ -124,6 +126,12 @@ export function normalizeHomeLayoutPack(raw: unknown): HomeLayoutPack {
           typeof s.limit === "number" && s.limit > 0
             ? Math.min(48, Math.floor(s.limit))
             : 12,
+        ...(s.selectionMode === "manual"
+          ? {
+              selectionMode: "manual" as const,
+              productIds: validPublishedProductIds(s.productIds),
+            }
+          : {}),
       });
       continue;
     }
@@ -147,6 +155,14 @@ export function normalizeHomeLayoutPack(raw: unknown): HomeLayoutPack {
   };
 }
 
+/** Shared V1 packs can omit curator mode; invalid manual IDs fail closed. */
+function validPublishedProductIds(raw: unknown): number[] {
+  if (!Array.isArray(raw) || raw.length > 48 || raw.length === 0) return [];
+  if (raw.some((id) => !Number.isSafeInteger(id) || id <= 0)) return [];
+  if (new Set(raw).size !== raw.length) return [];
+  return raw;
+}
+
 export type HomeLayoutIssue = { sectionId?: string; message: string };
 
 export function validateHomeLayoutPack(pack: HomeLayoutPack): HomeLayoutIssue[] {
@@ -166,7 +182,17 @@ export function validateHomeLayoutPack(pack: HomeLayoutPack): HomeLayoutIssue[] 
           message: "عنوان کروسل دسته الزامی است",
         });
       }
-      if (!(section.categoryId > 0) && !section.categorySlug?.trim()) {
+      if (section.selectionMode === "manual") {
+        const ids = section.productIds ?? [];
+        if (!Array.isArray(ids) || ids.length < 1 || ids.length > 48 ||
+            ids.some((id) => !Number.isSafeInteger(id) || id <= 0) ||
+            new Set(ids).size !== ids.length) {
+          issues.push({
+            sectionId: section.id,
+            message: "برای انتخاب دستی، ۱ تا ۴۸ شناسهٔ معتبر و بدون تکرار تعیین کنید",
+          });
+        }
+      } else if (!(section.categoryId > 0) && !section.categorySlug?.trim()) {
         issues.push({
           sectionId: section.id,
           message: "دسته را انتخاب کنید",
