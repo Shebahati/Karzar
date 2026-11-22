@@ -18,6 +18,10 @@
 
 **Important:** do not enable on Production until the owner's cutover approval has reviewed the read-only diff and UX differences. Once ON, later Admin group edits take effect through published API reads and client React Query cache refresh, not future Storefront rebuilds.
 
+## PR614 homepage preservation gate (owner approved)
+
+The under-hero `MobileCategorySection`/`CategoryGrid` was intentionally removed from the live homepage via PR614 (merge `05170fb2325129c09167ab4b6e61eb6c10d83e48`). This branch must not restore either hardcoded section when integrated with `main`. PR607, if merged, must initialize legacy `categories` as disabled in **both** Admin and Storefront; only deliberate Admin publication may enable it. Keep the Hero and PR602 shared home-layout mount unchanged. Browser smoke must assert absence of both under-hero grids by default, while category navigation and catalog links still work.
+
 ## Mandatory local gates (none claimed as passed)
 
 1. On a clean, isolated worktree pinned to this PR's SHA, install dependencies from the project lockfiles (Next **16.4.6**). Never accept a successful build with Next 16.4.3 as the locked-build gate.
