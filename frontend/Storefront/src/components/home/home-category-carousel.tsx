@@ -4,10 +4,11 @@ import { useMemo } from "react";
 import { ProductCarousel } from "@/components/home/product-carousel";
 import { SectionHeading } from "@/components/home/section-heading";
 import { categoryHref } from "@/config/nav-groups";
-import { useProducts } from "@/features/catalog/queries";
+import { useProducts, useProductsByIds } from "@/features/catalog/queries";
 import { resolveCarouselCategory } from "@/features/home/resolve-carousel-category";
 import {
   homeCarouselCandidateLimit,
+  selectCuratedHomeCarouselProducts,
   selectVisibleHomeCarouselProducts,
 } from "@/features/home/home-carousel-selection";
 import type { CategoryCarouselSection } from "@/types/home-layout";
@@ -21,6 +22,9 @@ export function HomeCategoryCarousel({
   tree: CategoryTreeNode[];
 }) {
   const root = useMemo(() => resolveCarouselCategory(tree, section), [tree, section]);
+  const isManual = section.selectionMode === "manual";
+  const selectedIds = isManual ? (section.productIds ?? []) : [];
+  const selected = useProductsByIds(selectedIds);
   const limit = section.limit && section.limit > 0 ? section.limit : 12;
   const poolLimit = homeCarouselCandidateLimit(limit);
 
@@ -29,20 +33,25 @@ export function HomeCategoryCarousel({
   const catalog = useProducts(
     { limit: poolLimit, sort: "newest", category_id: root?.id, in_stock: true },
     undefined,
-    { enabled: Boolean(root?.id), keepPreviousData: false },
+    { enabled: !isManual && Boolean(root?.id), keepPreviousData: false },
   );
 
-  const products = selectVisibleHomeCarouselProducts(catalog.data?.data ?? [], limit);
-  if (!root) return null;
+  const products = isManual
+    ? selectCuratedHomeCarouselProducts(selectedIds, selected.data, limit)
+    : selectVisibleHomeCarouselProducts(catalog.data?.data ?? [], limit);
+  if (!isManual && !root) return null;
+  if (isManual && selectedIds.length === 0) return null;
+  const loading = isManual ? selected.isLoading : catalog.isLoading;
+  const failed = isManual ? selected.isError : catalog.isError;
   const heading = (
     <SectionHeading
-      title={section.title || root.name}
+      title={section.title || root?.name || "محصولات منتخب"}
       subtitle={section.subtitle}
-      href={categoryHref(root)}
+      href={isManual ? "/catalog" : categoryHref(root!)}
       hrefLabel={section.ctaLabel || "مشاهده همه"}
     />
   );
-  if (catalog.isError) {
+  if (failed) {
     return (
       <section>
         {heading}
@@ -51,7 +60,7 @@ export function HomeCategoryCarousel({
           <button
             type="button"
             className="ms-3 font-semibold text-primary underline"
-            onClick={() => void catalog.refetch()}
+            onClick={() => void (isManual ? selected.refetch() : catalog.refetch())}
           >
             تلاش دوباره
           </button>
@@ -60,14 +69,14 @@ export function HomeCategoryCarousel({
     );
   }
   // An empty image-eligible pool is not a permission to display unrelated items.
-  if (!catalog.isLoading && products.length === 0) return null;
+  if (!loading && products.length === 0) return null;
 
   return (
     <section>
       {heading}
       <ProductCarousel
         products={products}
-        isLoading={catalog.isLoading}
+        isLoading={loading}
         variant="featured"
       />
     </section>
