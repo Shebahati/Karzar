@@ -111,20 +111,68 @@ def sample_products(base: str, timeout: int, **filters: object) -> dict:
     }
 
 
+# Mirrors Storefront resolveCarouselCategory's legacy ID-zero matching for the
+# two seeded homepage rails; unlike the former probe, a missing public slug
+# does NOT imply the browser cannot resolve a unique live Persian category name.
+# Positive published IDs always win, even when their marketing title differs.
+LEGACY_HOME_CATEGORY_NAMES = {
+    "andaze-giri": (
+        "اندازه‌گیری",
+        ("اندازه‌گیری", "اندازه گیری", "ابزار اندازه‌گیری",
+         "اندازه گیری دقیق", "اندازه‌گیری دقیق",
+         "اندازه گیری آزمایشگاهی", "اندازه گیری فرز CNC"),
+    ),
+    "dastgah-sanati": (
+        "دستگاه‌های صنعتی",
+        ("دستگاه‌های صنعتی", "دستگاه های صنعتی"),
+    ),
+}
+
+
+def normalized_category_label(value: object) -> str:
+    return str(value or "").strip().replace("\u200c", "").replace("ي", "ی").replace("ك", "ک").lower()
+
+
 def resolve_exact_category(section: dict, by_id: dict[int, dict]) -> dict:
     category_id = section.get("categoryId", 0)
-    if isinstance(category_id, int) and category_id > 0:
+    if isinstance(category_id, int) and not isinstance(category_id, bool) and category_id > 0:
         node = by_id.get(category_id)
         return {"category_id": category_id, "status": "exact_id" if node else "STALE_ID",
                 "category_name": node.get("name") if node else None}
-    slug = str(section.get("categorySlug") or "").strip()
-    hits = [node for node in by_id.values() if node.get("slug") == slug] if slug else []
+
+    slug = normalized_category_label(section.get("categorySlug"))
+    hits = [node for node in by_id.values()
+            if normalized_category_label(node.get("slug")) == slug] if slug else []
     if len(hits) == 1:
         return {"category_id": hits[0]["id"], "status": "exact_slug",
                 "category_name": hits[0].get("name")}
-    return {"category_id": None, "status": "NO_EXACT_CATEGORY" if not hits else "AMBIGUOUS_SLUG",
-            "category_name": None}
+    if len(hits) > 1:
+        return {"category_id": None, "status": "AMBIGUOUS_SLUG", "category_name": None}
 
+    legacy = LEGACY_HOME_CATEGORY_NAMES.get(slug)
+    if legacy:
+        canonical_name, aliases = legacy
+        name_hits = [node for node in by_id.values()
+                     if normalized_category_label(node.get("name")) ==
+                     normalized_category_label(canonical_name)]
+        if len(name_hits) == 1:
+            return {"category_id": name_hits[0]["id"], "status": "exact_legacy_name",
+                    "category_name": name_hits[0].get("name")}
+        if len(name_hits) > 1:
+            return {"category_id": None, "status": "AMBIGUOUS_NAME",
+                    "category_name": None}
+        allowed = {normalized_category_label(alias) for alias in aliases}
+        alias_hits = [node for node in by_id.values()
+                      if normalized_category_label(node.get("name")) in allowed]
+        if len(alias_hits) == 1:
+            return {"category_id": alias_hits[0]["id"], "status": "exact_legacy_alias",
+                    "category_name": alias_hits[0].get("name")}
+        if len(alias_hits) > 1:
+            return {"category_id": None, "status": "AMBIGUOUS_ALIAS",
+                    "category_name": None}
+
+    return {"category_id": None, "status": "NO_EXACT_CATEGORY",
+            "category_name": None}
 
 def run(shop: str, api: str, timeout: int) -> dict:
     layout, layout_err = get_json(f"{shop.rstrip('/')}/api/storefront/home-layout", timeout)
