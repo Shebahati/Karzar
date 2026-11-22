@@ -31,6 +31,22 @@ describe("home category grid layout contract", () => {
     expect(pack.sections[2].enabled).toBe(false);
   });
 
+  it("allows explicit admin opt-in without duplicating the section", () => {
+    const pack = normalizeHomeLayoutPack({
+      version: 1,
+      publishedAt: "2026-11-22T00:00:00Z",
+      sections: [
+        { id: "brands", type: "brands", enabled: true },
+        { id: "home-categories", type: "categories", enabled: true },
+        { id: "contact", type: "contact", enabled: true },
+      ],
+    });
+    expect(pack.sections.filter((s) => s.type === "categories")).toEqual([
+      { id: "home-categories", type: "categories", enabled: true },
+    ]);
+    expect(pack.sections[1].type).toBe("categories");
+  });
+
   it("honors explicit disable and configured position, without adding another grid", () => {
     const pack = normalizeHomeLayoutPack({
       version: 1,
