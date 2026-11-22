@@ -25,6 +25,9 @@ export type CategoryCarouselSection = {
   categoryId: number;
   categorySlug?: string;
   limit?: number;
+  /** Legacy packs default to category; manual displays only the published IDs. */
+  selectionMode?: "category" | "manual";
+  productIds?: number[];
 };
 
 export type HomeLayoutSection = BuiltInHomeSection | CategoryCarouselSection;
@@ -44,6 +47,14 @@ const BUILTIN = new Set<string>([
   "articles",
   "contact",
 ]);
+
+/** Fail closed on malformed curator payloads; never query an unbounded ID list. */
+function validPublishedProductIds(raw: unknown): number[] {
+  if (!Array.isArray(raw) || raw.length > 48 || raw.length === 0) return [];
+  if (raw.some((id) => !Number.isSafeInteger(id) || id <= 0)) return [];
+  if (new Set(raw).size !== raw.length) return [];
+  return raw;
+}
 
 /** Hardcoded fallback matching pre-CMS desktop home order. */
 export function defaultHomeLayoutPack(): HomeLayoutPack {
@@ -118,6 +129,12 @@ export function normalizeHomeLayoutPack(raw: unknown): HomeLayoutPack {
           typeof s.limit === "number" && s.limit > 0
             ? Math.min(48, Math.floor(s.limit))
             : 12,
+        ...(s.selectionMode === "manual"
+          ? {
+              selectionMode: "manual" as const,
+              productIds: validPublishedProductIds(s.productIds),
+            }
+          : {}),
       });
       continue;
     }
