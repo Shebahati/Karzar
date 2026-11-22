@@ -422,6 +422,7 @@ export function HomeLayoutEditor() {
                       </select>
                     </div>
                     {section.selectionMode !== "manual" ? (
+                    <>
                     <div className="space-y-1.5 sm:col-span-2">
                       <Label htmlFor={`cat-${section.id}`}>دسته</Label>
                       <select
@@ -481,6 +482,7 @@ export function HomeLayoutEditor() {
                     <div className="sm:col-span-2">
                       <HomeCategoryEligibility categoryId={section.categoryId} displayLimit={section.limit} />
                     </div>
+                    </>
                     ) : (
                     <div className="sm:col-span-2">
                       <HomeCuratedCarouselEditor
