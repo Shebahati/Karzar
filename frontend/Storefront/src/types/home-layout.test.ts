@@ -2,16 +2,16 @@ import { describe, expect, it } from "vitest";
 import { defaultHomeLayoutPack, normalizeHomeLayoutPack } from "./home-layout";
 
 describe("home category grid layout contract", () => {
-  it("exposes categories as a first-class enabled default", () => {
+  it("exposes categories as a first-class disabled default after PR614", () => {
     const pack = defaultHomeLayoutPack();
     expect(pack.sections[0]).toEqual({
       id: "home-categories",
       type: "categories",
-      enabled: true,
+      enabled: false,
     });
   });
 
-  it("preserves existing v1 published layouts, migrating the former hardwired grid once", () => {
+  it("preserves legacy v1 layouts without resurrecting the removed grid", () => {
     const pack = normalizeHomeLayoutPack({
       version: 1,
       publishedAt: "2026-11-20T14:00:00Z",
@@ -27,6 +27,7 @@ describe("home category grid layout contract", () => {
       "discounts",
       "carousel-industrial",
     ]);
+    expect(pack.sections[0].enabled).toBe(false);
     expect(pack.sections[2].enabled).toBe(false);
   });
 
