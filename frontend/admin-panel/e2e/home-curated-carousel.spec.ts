@@ -27,8 +27,16 @@ test("Admin home: switches from legacy category to manual and blocks unrenderabl
     .fill("CNMG-120408");
   const matches = page.locator('[aria-label="نتایج جست‌وجوی کروسل"]');
   await expect(matches).toBeVisible({ timeout: 15_000 });
-  await expect(matches.getByText(/CNMG-120408/)).toBeVisible();
-  await expect(matches.getByRole("button", { name: "فاقد شرایط" })).toBeDisabled();
+  // Search matches the exact SKU and its -V5/-V8 variants: a loose text
+  // locator is ambiguous in Playwright strict mode.
+  const exactProduct = matches.getByText(/· CNMG-120408$/);
+  await expect(exactProduct).toHaveCount(1);
+  await expect(exactProduct).toBeVisible();
+  await expect(
+    exactProduct.locator("..").getByRole("button", { name: "فاقد شرایط" }),
+  ).toBeDisabled();
+
+  // No mock picsum-backed result may become selectable, including variants.
   await expect(matches.getByRole("button", { name: "افزودن" })).toHaveCount(0);
 
   // Invalid manual selection must fail client-side before POSTing to shared storage.
