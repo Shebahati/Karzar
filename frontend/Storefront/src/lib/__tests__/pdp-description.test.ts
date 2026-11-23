@@ -57,6 +57,32 @@ describe("filterEditorialDescription", () => {
     expect(result).not.toMatch(/طول/);
   });
 
+  it("drops the entire Markdown table when every row duplicates structured specs", () => {
+    const long = [
+      "کولیس برای کنترل قطعات مناسب است.",
+      "| مشخصه | مقدار |",
+      "| --- | --- |",
+      "| بازه اندازه‌گیری | ۰–۱۵۰ mm |",
+      "| دقت | ۰٫۰۱ mm |",
+    ].join("\n");
+    expect(filterEditorialDescription(long, sampleSpecs, null)).toBe(
+      "کولیس برای کنترل قطعات مناسب است.",
+    );
+  });
+
+  it("keeps a valid table after removing only duplicate rows", () => {
+    const long = [
+      "| مشخصه | مقدار |",
+      "| --- | --- |",
+      "| دقت | ۰٫۰۱ mm |",
+      "| کاربرد | کارگاه |",
+    ].join("\n");
+    const result = filterEditorialDescription(long, sampleSpecs, null);
+    expect(result).toContain("| مشخصه | مقدار |");
+    expect(result).toContain("| کاربرد | کارگاه |");
+    expect(result).not.toContain("| دقت |");
+  });
+
   it("keeps prose that merely mentions a spec word in a sentence", () => {
     const long =
       "دقت این مدل برای کارگاه‌های عمومی کافی است و نیازی به آزمایشگاه مترولوژی ندارد.";
