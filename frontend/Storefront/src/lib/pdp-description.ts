@@ -188,6 +188,18 @@ function lineLooksLikeSpecDump(line: string, fingerprints: Set<string>): boolean
   return false;
 }
 
+/** Detect pipe tables before per-line de-duplication so no empty Markdown shell remains. */
+function markdownTableCells(line: string | undefined): string[] | null {
+  if (!line || !line.includes("|")) return null;
+  const cells = line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((s) => s.trim());
+  return cells.length > 1 && cells.every(Boolean) ? cells : null;
+}
+
+function isMarkdownDivider(line: string | undefined, columns: number): boolean {
+  const cells = markdownTableCells(line);
+  return cells !== null && cells.length === columns && cells.every((s) => /^:?-{3,}:?$/.test(s));
+}
+
 /**
  * Keep editorial prose; drop lines that merely restate SoT specs or echo short_description.
  * Image lines are always preserved. Returns null when nothing editorial remains.
@@ -210,8 +222,27 @@ export function filterEditorialDescription(
   const lines = raw.split("\n");
   const kept: string[] = [];
 
-  for (const line of lines) {
-    const trimmed = line.trim();
+  for (let i = 0; i < lines.length; i += 1) {
+    const trimmed = lines[i]!.trim();
+    const headers = markdownTableCells(trimmed);
+    if (headers && isMarkdownDivider(lines[i + 1], headers.length)) {
+      const rows: string[] = [];
+      let j = i + 2;
+      for (; j < lines.length; j += 1) {
+        const cells = markdownTableCells(lines[j]);
+        if (!cells || cells.length !== headers.length) break;
+        rows.push(lines[j]!.trim());
+      }
+      if (rows.length) {
+        const nonDuplicateRows = rows.filter((row) => !lineLooksLikeSpecDump(row, fingerprints));
+        // Skip the header/divider too when every row repeats the structured SoT.
+        if (nonDuplicateRows.length) {
+          kept.push(trimmed, lines[i + 1]!.trim(), ...nonDuplicateRows);
+        }
+        i = j - 1;
+        continue;
+      }
+    }
     if (!trimmed) {
       if (kept.length > 0 && kept[kept.length - 1] !== "") kept.push("");
       continue;
