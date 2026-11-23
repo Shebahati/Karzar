@@ -47,7 +47,8 @@ describe("admin product brand integrity on edit", () => {
       resolve(__dirname, "../../../app/(dashboard)/catalog/products/[id]/edit/page.tsx"),
       "utf8",
     );
-    expect(page).toContain('form.getFieldState("brand_id").isDirty');
+    expect(page).toContain("formState: { errors, isSubmitting, dirtyFields }");
+    expect(page).toContain("Boolean(dirtyFields.brand_id)");
     expect(page).toContain("brandChanged,");
   });
 });
