@@ -41,6 +41,8 @@ export interface ProductSummary {
   name: string;
   short_description?: string | null;
   thumbnail: string | null;
+  /** Optional public PLP gallery previews; API may omit in some admin responses. */
+  images?: ProductImage[];
   base_price: string | null;
   original_price: string | null;
   discount_percent: number | null;
@@ -165,6 +167,10 @@ export interface ProductListParams {
   brand_id?: number;
   is_active?: boolean;
   is_deleted?: boolean;
+  /** Mirror storefront facets for Admin read-only eligibility previews. */
+  on_sale?: boolean;
+  in_stock?: boolean;
+  sort?: "discount_desc" | "newest";
   search?: string;
   min_price?: number;
   max_price?: number;

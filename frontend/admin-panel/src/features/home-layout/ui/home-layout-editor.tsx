@@ -22,6 +22,7 @@ import {
   type HomeLayoutSection,
 } from "@/entities/home-layout";
 import { useFlatCategories } from "@/features/catalog/queries";
+import { catalogService } from "@/services/catalog";
 import {
   loadHomeLayoutPack,
   publishHomeLayoutPack,
@@ -29,6 +30,9 @@ import {
 import type { CategoryFlat } from "@/types/category";
 import { cn } from "@/lib/utils";
 import { HomeBestsellersEditor } from "./home-bestsellers-editor";
+import { HomeCategoryEligibility, HomeDiscountEligibility } from "./home-eligibility-preview";
+import { HomeCuratedCarouselEditor } from "./home-curated-carousel-editor";
+import { selectionHasEligibleProducts } from "./home-curated-product-eligibility";
 
 function sectionLabel(section: HomeLayoutSection): string {
   if (section.type === "category_carousel") {
@@ -158,6 +162,18 @@ export function HomeLayoutEditor() {
 
     setPublishing(true);
     try {
+      // Revalidate through the same SQL active/in-stock constraints as public reads.
+      // A stale or imageless manual choice must not silently become a green publish.
+      for (const section of pack.sections) {
+        if (section.type !== "category_carousel" || section.selectionMode !== "manual") continue;
+        const ids = section.productIds ?? [];
+        const live = await catalogService.getEligibleHomeProductsByIds(ids);
+        if (!selectionHasEligibleProducts(ids, live)) {
+          setExpandedId(section.id);
+          toast.error(`انتشار متوقف شد: محصولات کروسل «${section.title}» باید فعال، موجود، قیمت‌دار و عکس‌دار باشند.`);
+          return;
+        }
+      }
       const result = await publishHomeLayoutPack(pack);
       if (!result.fileOk) {
         toast.error(result.detail ?? "انتشار ناموفق بود");
@@ -241,6 +257,7 @@ export function HomeLayoutEditor() {
       </div>
 
       <HomeBestsellersEditor />
+      <HomeDiscountEligibility />
 
       <Card className="border-transparent shadow-sm">
         <CardContent className="divide-y divide-gray-100 p-0">
@@ -268,7 +285,11 @@ export function HomeLayoutEditor() {
                         {carousel ? "کروسل دسته" : "بخش ثابت"}
                       </Badge>
                     </div>
-                    {carousel && section.categorySlug ? (
+                    {carousel && section.selectionMode === "manual" ? (
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        انتخاب دستی · {(section.productIds?.length ?? 0).toLocaleString("fa-IR")} محصول
+                      </p>
+                    ) : carousel && section.categorySlug ? (
                       <p className="mt-0.5 text-xs text-muted-foreground" dir="ltr">
                         {section.categorySlug}
                         {section.categoryId > 0 ? ` · #${section.categoryId}` : ""}
@@ -392,6 +413,21 @@ export function HomeLayoutEditor() {
                       />
                     </div>
                     <div className="space-y-1.5 sm:col-span-2">
+                      <Label htmlFor={`mode-${section.id}`}>منبع محصولات کروسل</Label>
+                      <select id={`mode-${section.id}`}
+                        className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                        value={section.selectionMode ?? "category"}
+                        onChange={(e) => patchCarousel(section.id, {
+                          selectionMode: e.target.value === "manual" ? "manual" : "category",
+                        })}
+                      >
+                        <option value="category">انتخاب خودکار از یک دسته</option>
+                        <option value="manual">انتخاب دستی محصولات از چند دسته</option>
+                      </select>
+                    </div>
+                    {section.selectionMode !== "manual" ? (
+                    <>
+                    <div className="space-y-1.5 sm:col-span-2">
                       <Label htmlFor={`cat-${section.id}`}>دسته</Label>
                       <select
                         id={`cat-${section.id}`}
@@ -442,12 +478,24 @@ export function HomeLayoutEditor() {
                       </select>
                       {section.categorySlug && !(section.categoryId > 0) ? (
                         <p className="text-xs text-muted-foreground">
-                          تا انتخاب دستی، فروشگاه با اسلاگ{" "}
-                          <span dir="ltr">{section.categorySlug}</span> دسته را
-                          پیدا می‌کند.
+                          این کروسل هنوز شناسهٔ قطعی دسته ندارد. برای جلوگیری از
+                          نمایش محصولات یک دستهٔ اشتباه، دسته را صریحاً انتخاب کنید.
                         </p>
                       ) : null}
                     </div>
+                    <div className="sm:col-span-2">
+                      <HomeCategoryEligibility categoryId={section.categoryId} displayLimit={section.limit} />
+                    </div>
+                    </>
+                    ) : (
+                    <div className="sm:col-span-2">
+                      <HomeCuratedCarouselEditor
+                        productIds={section.productIds ?? []}
+                        displayLimit={section.limit ?? 12}
+                        onChange={(productIds) => patchCarousel(section.id, { productIds })}
+                      />
+                    </div>
+                    )}
                   </div>
                 ) : null}
               </div>

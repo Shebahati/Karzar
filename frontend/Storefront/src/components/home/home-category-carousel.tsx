@@ -3,70 +3,16 @@
 import { useMemo } from "react";
 import { ProductCarousel } from "@/components/home/product-carousel";
 import { SectionHeading } from "@/components/home/section-heading";
-import { FINAL_L1_CATEGORIES } from "@/config/l1-categories";
 import { categoryHref } from "@/config/nav-groups";
-import { useProducts } from "@/features/catalog/queries";
-import { isPubliclyAvailable } from "@/lib/public-product-availability";
+import { useProducts, useProductsByIds } from "@/features/catalog/queries";
+import { resolveCarouselCategory } from "@/features/home/resolve-carousel-category";
+import {
+  homeCarouselCandidateLimit,
+  selectCuratedHomeCarouselProducts,
+  selectVisibleHomeCarouselProducts,
+} from "@/features/home/home-carousel-selection";
 import type { CategoryCarouselSection } from "@/types/home-layout";
 import type { CategoryTreeNode } from "@/types/category";
-
-function normalizeFa(s: string): string {
-  return s.trim().replace(/\u200c/g, "").replace(/ي/g, "ی").replace(/ك/g, "ک").toLowerCase();
-}
-
-function findNodeById(
-  nodes: CategoryTreeNode[],
-  id: number,
-): CategoryTreeNode | undefined {
-  for (const node of nodes) {
-    if (node.id === id) return node;
-    const child = findNodeById(node.subcategories ?? [], id);
-    if (child) return child;
-  }
-  return undefined;
-}
-
-/** Resolve category via id, else slug + FINAL_L1 aliases (legacy defaults). */
-function resolveCategory(
-  tree: CategoryTreeNode[],
-  section: CategoryCarouselSection,
-): CategoryTreeNode | undefined {
-  if (section.categoryId > 0) {
-    const byId = findNodeById(tree, section.categoryId);
-    if (byId) return byId;
-  }
-
-  const slug = section.categorySlug?.trim();
-  if (!slug) return undefined;
-
-  const def = FINAL_L1_CATEGORIES.find((c) => c.slug === slug);
-  const slugN = normalizeFa(slug);
-  const names = new Set(
-    [def?.name, ...(def?.aliases ?? []), section.title]
-      .filter(Boolean)
-      .map((n) => normalizeFa(n!)),
-  );
-
-  const walk = (nodes: CategoryTreeNode[]): CategoryTreeNode | undefined => {
-    for (const node of nodes) {
-      const nameN = normalizeFa(node.name);
-      const nodeSlug = normalizeFa(node.slug ?? "");
-      if (
-        nodeSlug === slugN ||
-        names.has(nameN) ||
-        (nodeSlug.length > 0 &&
-          (nodeSlug.includes(slugN) || slugN.includes(nodeSlug)))
-      ) {
-        return node;
-      }
-      const child = walk(node.subcategories ?? []);
-      if (child) return child;
-    }
-    return undefined;
-  };
-
-  return walk(tree);
-}
 
 export function HomeCategoryCarousel({
   section,
@@ -75,32 +21,62 @@ export function HomeCategoryCarousel({
   section: CategoryCarouselSection;
   tree: CategoryTreeNode[];
 }) {
-  const root = useMemo(() => resolveCategory(tree, section), [tree, section]);
+  const root = useMemo(() => resolveCarouselCategory(tree, section), [tree, section]);
+  const isManual = section.selectionMode === "manual";
+  const selectedIds = isManual ? (section.productIds ?? []) : [];
+  const selected = useProductsByIds(selectedIds);
   const limit = section.limit && section.limit > 0 ? section.limit : 12;
+  const poolLimit = homeCarouselCandidateLimit(limit);
 
   // Resolve first; never send category_id=0 (which backend treats as all products).
   // Filter in SQL before pagination; defense-in-depth drops contradictory DTOs.
   const catalog = useProducts(
-    { limit, sort: "newest", category_id: root?.id, in_stock: true },
+    { limit: poolLimit, sort: "newest", category_id: root?.id, in_stock: true },
     undefined,
-    { enabled: Boolean(root?.id), keepPreviousData: false },
+    { enabled: !isManual && Boolean(root?.id), keepPreviousData: false },
   );
 
-  const products = (catalog.data?.data ?? []).filter(isPubliclyAvailable);
-  if (!root) return null;
-  if (!catalog.isLoading && products.length === 0) return null;
+  const products = isManual
+    ? selectCuratedHomeCarouselProducts(selectedIds, selected.data, limit)
+    : selectVisibleHomeCarouselProducts(catalog.data?.data ?? [], limit);
+  if (!isManual && !root) return null;
+  if (isManual && selectedIds.length === 0) return null;
+  const loading = isManual ? selected.isLoading : catalog.isLoading;
+  const failed = isManual ? selected.isError : catalog.isError;
+  const heading = (
+    <SectionHeading
+      title={section.title || root?.name || "محصولات منتخب"}
+      subtitle={section.subtitle}
+      href={isManual ? "/catalog" : categoryHref(root!)}
+      hrefLabel={section.ctaLabel || "مشاهده همه"}
+    />
+  );
+  if (failed) {
+    return (
+      <section>
+        {heading}
+        <div role="alert" className="rounded-xl border border-border/60 p-5 text-sm text-muted-foreground">
+          دریافت محصولات این بخش ناموفق بود. دسته‌بندی همچنان در دسترس است.
+          <button
+            type="button"
+            className="ms-3 font-semibold text-primary underline"
+            onClick={() => void (isManual ? selected.refetch() : catalog.refetch())}
+          >
+            تلاش دوباره
+          </button>
+        </div>
+      </section>
+    );
+  }
+  // An empty image-eligible pool is not a permission to display unrelated items.
+  if (!loading && products.length === 0) return null;
 
   return (
     <section>
-      <SectionHeading
-        title={section.title || root.name}
-        subtitle={section.subtitle}
-        href={categoryHref(root)}
-        hrefLabel={section.ctaLabel || "مشاهده همه"}
-      />
+      {heading}
       <ProductCarousel
         products={products}
-        isLoading={catalog.isLoading}
+        isLoading={loading}
         variant="featured"
       />
     </section>

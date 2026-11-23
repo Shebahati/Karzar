@@ -35,6 +35,27 @@ function verificationUrl(): URL | null {
   }
 }
 
+/** Never sanitize malformed manually curated data into a green publish. */
+function validCuratedInput(sections: unknown[]): boolean {
+  for (const value of sections) {
+    if (!value || typeof value !== "object") continue;
+    const section = value as {
+      type?: unknown; selectionMode?: unknown; productIds?: unknown;
+    };
+    if (section.type !== "category_carousel") continue;
+    if (section.selectionMode !== undefined &&
+        section.selectionMode !== "category" && section.selectionMode !== "manual") return false;
+    if (section.productIds !== undefined) {
+      if (!Array.isArray(section.productIds) || section.productIds.length > 48 ||
+          section.productIds.some((id) => !Number.isSafeInteger(id) || id <= 0) ||
+          new Set(section.productIds).size !== section.productIds.length) return false;
+    }
+    if (section.selectionMode === "manual" &&
+        (!Array.isArray(section.productIds) || section.productIds.length === 0)) return false;
+  }
+  return true;
+}
+
 function noStore(body: unknown, status = 200) {
   return NextResponse.json(body, {
     status,
@@ -83,6 +104,10 @@ export async function POST(request: NextRequest) {
       !Array.isArray((input as { sections?: unknown }).sections) ||
       !(input as { sections: unknown[] }).sections.length) {
     return noStore({ ok: false, error: "invalid_pack" }, 400);
+  }
+
+  if (!validCuratedInput((input as { sections: unknown[] }).sections)) {
+    return noStore({ ok: false, error: "invalid_curated_selection" }, 400);
   }
 
   const pack = normalizeHomeLayoutPack(input);
