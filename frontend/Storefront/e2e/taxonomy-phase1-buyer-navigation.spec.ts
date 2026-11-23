@@ -162,13 +162,19 @@ test.describe("taxonomy phase 1 buyer navigation", () => {
     await expect(panel.getByRole("heading", { name: "فرز انگشتی" })).toBeVisible();
   });
 
-  test("legacy deferred category remains linked from mega menu", async ({ page }) => {
+  test("retained Helicoil category remains linked in its approved buyer group", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await gotoReady(page, "/");
     await openMegaMenu(page);
-    const legacy = page.getByTestId("legacy-access-55").first();
-    await expect(legacy).toBeVisible();
-    const href = await legacy.getAttribute("href");
+    // Category 55 belongs to thread repair; no separate legacy-access panel is rendered.
+    const groupKey = "KZ.CAT.BUYER_THREAD_REPAIR";
+    await page.getByTestId("buyer-group-" + groupKey).click();
+    const panel = page.getByTestId("buyer-mega-menu-panel");
+    await expect(panel).toHaveAttribute("data-active-buyer-group", groupKey);
+    const helicoil = panel.getByRole("link", { name: "هلی‌کویل", exact: true });
+    await expect(helicoil).toBeVisible();
+    const href = await helicoil.getAttribute("href");
     expect(href).toMatch(/^\/categories\//);
+    expect(decodeURI(href ?? "")).toBe("/categories/هلی‌کویل-(helicoil)");
   });
 });
