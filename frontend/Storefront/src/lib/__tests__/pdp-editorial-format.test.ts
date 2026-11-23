@@ -65,6 +65,14 @@ describe("product editorial format", () => {
     expect(plain).not.toMatch(/!\[|https:|##|\*\*|---|\|/);
   });
 
+  it("removes both whole-line and inline image markers from SEO fallback", () => {
+    const plain = editorialPlainText(
+      "متن پیش ![یک تصویر](https://cdn.example.com/a.png) و متن پس\n![دوم](https://cdn.example.com/b.png)",
+    );
+    expect(plain).toBe("متن پیش و متن پس");
+    expect(plain).not.toContain("https:");
+  });
+
   it("retains untrusted markup as text for React's escaping (never HTML conversion)", () => {
     expect(parseEditorialTextBlocks("<script>alert(1)</script>")).toEqual([
       { type: "paragraph", text: "<script>alert(1)</script>" },
