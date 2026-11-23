@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { TickSquare, CloseSquare, Document } from "react-iconly";
 import { cn } from "@/lib/utils";
-import { getFeatureLabel } from "@/lib/feature-labels";
+import { getFeatureLabel, useFeatureLabelsReady } from "@/lib/feature-labels";
+import { parseEditorialTextBlocks } from "@/lib/pdp-editorial-format";
 import {
   filterEditorialDescription,
   hasRenderableSpecs,
@@ -22,6 +23,7 @@ export function ProductSpecTabs({
   description: string | null;
   shortDescription?: string | null;
 }) {
+  useFeatureLabelsReady();
   const tech = specifications?.technical_specs ?? [];
   const dims = specifications?.dimensions ?? [];
   const features = Object.entries(specifications?.features ?? {});
@@ -40,6 +42,7 @@ export function ProductSpecTabs({
   ];
   const available = allTabs.filter((t) => t.count > 0);
   const [tab, setTab] = useState<TabKey>(available[0]?.key ?? "specs");
+  const activeTab = available.some((item) => item.key === tab) ? tab : (available[0]?.key ?? "specs");
 
   if (!showSpecs && !editorial) return null;
 
@@ -58,11 +61,11 @@ export function ProductSpecTabs({
                   key={t.key}
                   type="button"
                   role="tab"
-                  aria-selected={tab === t.key}
+                  aria-selected={activeTab === t.key}
                   onClick={() => setTab(t.key)}
                   className={cn(
                     "flex-1 rounded-lg py-2.5 text-sm font-bold transition-colors",
-                    tab === t.key
+                    activeTab === t.key
                       ? "bg-card text-primary shadow-soft"
                       : "text-muted-foreground hover:text-foreground",
                   )}
@@ -86,9 +89,9 @@ export function ProductSpecTabs({
           )}
 
           <div className="p-2 sm:p-3">
-            {tab === "specs" && <KeyValueTable items={tech} />}
-            {tab === "dimensions" && <KeyValueTable items={dims} unit="mm" />}
-            {tab === "features" && <FeatureList features={features} />}
+            {activeTab === "specs" && <KeyValueTable items={tech} />}
+            {activeTab === "dimensions" && <KeyValueTable items={dims} unit="mm" />}
+            {activeTab === "features" && <FeatureList features={features} />}
           </div>
         </div>
       ) : null}
@@ -173,9 +176,7 @@ export function ProductSpecTabs({
                     ) : null}
                   </figure>
                 ) : (
-                  <p key={`text-${index}`} className="whitespace-pre-line">
-                    {block.text}
-                  </p>
+                  <EditorialText key={`text-${index}`} text={block.text} />
                 ),
               )}
             </div>
@@ -183,6 +184,62 @@ export function ProductSpecTabs({
         </article>
       ) : null}
     </div>
+  );
+}
+
+
+/** React escapes all authored text; raw HTML and untrusted links are never rendered. */
+function renderInline(text: string) {
+  return text.split(/(\*\*[^*\n]+\*\*|__[^_\n]+__|[\x60][^\x60\n]+[\x60])/g).map((part, index) => {
+    if (part.startsWith("**") && part.endsWith("**")) {
+      return <strong key={index} className="font-bold">{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith("__") && part.endsWith("__")) {
+      return <strong key={index} className="font-bold">{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith(String.fromCharCode(96)) && part.endsWith(String.fromCharCode(96))) {
+      return <code key={index} dir="ltr" className="rounded bg-secondary/70 px-1">{part.slice(1, -1)}</code>;
+    }
+    return part;
+  });
+}
+
+function EditorialText({ text }: { text: string }) {
+  return (
+    <>
+      {parseEditorialTextBlocks(text).map((block, index) => {
+        if (block.type === "heading") {
+          if (block.level === 2) return <h4 key={index} className="pt-2 text-base font-bold leading-relaxed text-foreground">{renderInline(block.text)}</h4>;
+          if (block.level === 3) return <h5 key={index} className="pt-1 text-sm font-bold leading-relaxed text-foreground">{renderInline(block.text)}</h5>;
+          return <h6 key={index} className="pt-1 text-sm font-semibold leading-relaxed text-foreground">{renderInline(block.text)}</h6>;
+        }
+        if (block.type === "list") {
+          const Tag = block.ordered ? "ol" : "ul";
+          return (
+            <Tag key={index} className={cn("space-y-1 pe-5", block.ordered ? "list-decimal" : "list-disc")}>
+              {block.items.map((item, itemIndex) => <li key={itemIndex}>{renderInline(item)}</li>)}
+            </Tag>
+          );
+        }
+        if (block.type === "table") {
+          return (
+            <div key={index} className="max-w-full overflow-x-auto rounded-lg border border-border/50" dir="rtl">
+              <table className="w-full min-w-[320px] border-collapse text-sm">
+                <thead className="bg-secondary/65">
+                  <tr>{block.headers.map((head, headIndex) => <th key={headIndex} scope="col" className="border-b border-border/50 px-3 py-2 text-start font-bold">{renderInline(head)}</th>)}</tr>
+                </thead>
+                <tbody>{block.rows.map((row, rowIndex) => (
+                  <tr key={rowIndex} className="border-b border-border/40 last:border-0">
+                    {row.map((value, cellIndex) => <td key={cellIndex} className="px-3 py-2 align-top">{renderInline(value)}</td>)}
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          );
+        }
+        return <p key={index} className="whitespace-pre-line">{renderInline(block.text)}</p>;
+      })}
+    </>
   );
 }
 
@@ -214,7 +271,7 @@ function KeyValueTable({
               </th>
               <td className="px-4 py-3 text-start align-middle font-bold text-foreground tnum sm:px-5">
                 {item.value}
-                {unit ? ` ${unit}` : ""}
+                {unit && !/(?:\bmm\b|میلی[\s\u200c-]*متر)$/i.test(item.value.trim()) ? ` ${unit}` : ""}
               </td>
             </tr>
           ))}
