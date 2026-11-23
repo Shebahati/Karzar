@@ -3,7 +3,7 @@
  * The renderer creates React nodes (never HTML strings or dangerouslySetInnerHTML).
  * Image markers are handled separately by parseEditorialBlocks.
  */
-import { parseEditorialBlocks } from "@/lib/pdp-description";
+import { stripDescriptionImages } from "@/lib/pdp-description";
 
 export type EditorialTextBlock =
   | { type: "paragraph"; text: string }
@@ -101,12 +101,9 @@ export function parseEditorialTextBlocks(text: string): EditorialTextBlock[] {
 
 /** Prevent Markdown syntax and embedded images leaking into SEO fallbacks. */
 export function editorialPlainText(text: string | null | undefined): string {
-  return parseEditorialBlocks(text).flatMap((block) => {
-    if (block.type === "image") return [];
-    return parseEditorialTextBlocks(block.text).map((part) => {
-      if (part.type === "table") return part.rows.map((row) => row.join(" ")).join(" ");
-      if (part.type === "list") return part.items.join(" ");
-      return part.text;
-    });
+  return parseEditorialTextBlocks(stripDescriptionImages(text)).map((part) => {
+    if (part.type === "table") return part.rows.map((row) => row.join(" ")).join(" ");
+    if (part.type === "list") return part.items.join(" ");
+    return part.text;
   }).join(" ").replace(/(\*\*|__|[\x60])/g, "").replace(/\s+/g, " ").trim();
 }
