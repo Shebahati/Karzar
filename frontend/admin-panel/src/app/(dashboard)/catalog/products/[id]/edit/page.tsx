@@ -70,7 +70,7 @@ export default function EditProductPage() {
     control,
     setError,
     setValue,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, dirtyFields },
   } = form;
 
   const categoryId = useWatch({ control, name: "category_id" });
@@ -118,7 +118,7 @@ export default function EditProductPage() {
 
     // Only an explicit brand selection is allowed to update brand_id.
     // Incomplete/stale form hydration must not turn unrelated edits into a clear.
-    const brandChanged = form.getFieldState("brand_id").isDirty;
+    const brandChanged = Boolean(dirtyFields.brand_id);
     if (brandChanged && !parsed.data.brand_id.trim()) {
       setError("brand_id", {
         type: "manual",
