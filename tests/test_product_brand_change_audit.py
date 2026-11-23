@@ -113,3 +113,34 @@ def test_unrelated_field_update_does_not_log_brand_change(super_admin_headers):
     assert response.json()["brand_id"] == 1
     brand_logs = [row for row in _change_logs(product_id, super_admin_headers) if row["field_name"] == "brand_id"]
     assert brand_logs == []
+
+
+
+@pytest.mark.parametrize(
+    "other_fields",
+    [
+        {"name": "Renamed Without Brand Clear"},
+        {"base_price": "160000"},
+        {"meta_title": "Changed SEO Title"},
+    ],
+)
+def test_combined_brand_null_is_rejected_atomically(super_admin_headers, other_fields):
+    """Full-form PUT must not clear the brand while editing another field."""
+    product_id = _create_branded_product(super_admin_headers, brand_id=1)
+    response = client.put(
+        f"/api/v1/products/{product_id}",
+        headers=super_admin_headers,
+        json={"brand_id": None, **other_fields},
+    )
+    assert response.status_code == 400, response.text
+
+    detail = client.get(f"/api/v1/products/{product_id}", headers=super_admin_headers)
+    assert detail.status_code == 200, detail.text
+    body = detail.json()
+    assert body["brand_id"] == 1
+    assert body["name"].startswith("Brand Audit Product")
+    assert body["base_price"] in ("150000", "150000.00", 150000, 150000.0)
+    assert not body.get("meta_title")
+
+    changes = _change_logs(product_id, super_admin_headers)
+    assert not any(row["field_name"] in ("brand_id", "name", "base_price", "meta_title") for row in changes)
