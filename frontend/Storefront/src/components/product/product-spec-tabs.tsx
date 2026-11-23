@@ -137,7 +137,7 @@ export function ProductSpecTabs({
                   توضیحات
                 </h3>
                 <p className="mt-0.5 text-[11px] font-medium leading-relaxed text-steel sm:text-xs">
-                  متن تحریریه — جدا از جدول مشخصات فنی
+                  راهنمای کاربرد، انتخاب و استفاده از محصول
                 </p>
               </div>
             </header>
