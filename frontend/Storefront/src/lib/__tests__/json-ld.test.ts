@@ -161,6 +161,25 @@ describe("buildProductNode / Offer gating", () => {
     ).toBeUndefined();
   });
 
+  it("omits an Offer for zero and negative prices, without hiding Product identity", () => {
+    for (const base_price of ["0", "0.00", "-0", "-0.00", "-125", "-0.01"]) {
+      const node = buildProductNode(baseProduct({ base_price, availability: false }));
+      expect(node["@type"]).toBe("Product");
+      expect(node.sku).toBe("INS-1108");
+      expect(node.offers).toBeUndefined();
+    }
+  });
+
+  it("retains an Offer for a genuinely positive tiny decimal price", () => {
+    const node = buildProductNode(baseProduct({ base_price: "0.1", availability: false }));
+    expect(node.offers).toMatchObject({
+      "@type": "Offer",
+      price: "1",
+      priceCurrency: "IRR",
+      availability: "https://schema.org/OutOfStock",
+    });
+  });
+
   it("omits Offer when base_price is present but not a valid Toman decimal", () => {
     const node = buildProductNode(baseProduct({ base_price: "not-a-price" }));
     expect(node["@type"]).toBe("Product");

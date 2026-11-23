@@ -2,7 +2,7 @@
  * Storefront JSON-LD builders (SEO-001).
  *
  * Rules (aligned with seo-architecture-constitution + Google Product rich results):
- * - Emit Offer only when catalog `base_price` is present (inquiry SKUs → Product without Offer).
+ * - Emit Offer only for strictly positive catalog prices (zero/non-priced SKUs → Product without Offer).
  * - Never invent aggregateRating / reviews.
  * - Catalog `base_price` remains the price source of truth (Toman; not Hesabfa).
  * - JSON-LD Offer declares priceCurrency IRR, so the emitted `price` is Toman × 10 (exact Rial).
@@ -205,8 +205,8 @@ export function buildPdpBreadcrumbs(product: {
 }
 
 /**
- * Product JSON-LD. Offer is omitted when base_price is null/empty (inquiry SKUs)
- * so Google does not see an invalid Offer without price.
+ * Product JSON-LD. Offer is omitted for missing, invalid, zero or negative
+ * catalog prices; a zero catalog price never means a free product at Karzar.
  */
 export function buildProductNode(product: ProductDetail): JsonLdNode {
   const url = productPageUrl(product);
@@ -233,7 +233,9 @@ export function buildProductNode(product: ProductDetail): JsonLdNode {
   if (hasPresentPrice(product.base_price)) {
     const tomanPrice = String(product.base_price).trim();
     const irrPrice = catalogTomanToJsonLdIrr(tomanPrice);
-    if (irrPrice != null) {
+    // Zero/negative catalog prices are not legitimate merchant offers.
+    // Check the converted decimal string without floating-point rounding.
+    if (irrPrice !== null && !irrPrice.startsWith("-") && /[1-9]/.test(irrPrice)) {
       node.offers = {
         "@type": "Offer",
         url,
