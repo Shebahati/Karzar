@@ -1,6 +1,6 @@
 /** Storefront PDP SEO metadata helpers (mirrors backend app.utils.seo_descriptions). */
 
-import { stripDescriptionImages } from "@/lib/pdp-description";
+import { editorialPlainText } from "@/lib/pdp-editorial-format";
 
 const STUB_MAX_LENGTH = 40;
 
@@ -32,7 +32,7 @@ export function excerptDescription(
   text: string | null | undefined,
   maxLen = 160,
 ): string | null {
-  const body = norm(stripDescriptionImages(text));
+  const body = norm(editorialPlainText(text));
   if (!body) return null;
   if (body.length <= maxLen) return body;
   let truncated = body.slice(0, maxLen - 1).trimEnd();
