@@ -1,6 +1,8 @@
 "use client";
 
 import { Fragment, useMemo } from "react";
+import { MobileCategorySection as OptionalHomeMobileCategories } from "@/components/home/mobile-category-section";
+import { CategoryGrid as OptionalHomeCategoryGrid } from "@/components/home/category-grid";
 import { useQuery } from "@tanstack/react-query";
 import { catalogService } from "@/services/catalog";
 import {
@@ -134,6 +136,25 @@ export function HomeView({
             .filter((s) => s.enabled)
             .map((section) => {
               switch (section.type) {
+                case "categories":
+                  return (
+                    <Fragment key={section.id}>
+                      <OptionalHomeMobileCategories initialTree={initialCategoryTree} />
+                      <section
+                        className="hidden md:block"
+                        aria-labelledby="home-buyer-groups-heading"
+                      >
+                        <SectionHeading
+                          id="home-buyer-groups-heading"
+                          title="دسته‌بندی محصولات"
+                          subtitle="گروه‌های خریدارمحور Phase 1"
+                          href="/catalog"
+                        />
+                        <OptionalHomeCategoryGrid />
+                      </section>
+                    </Fragment>
+                  );
+
                 case "discounts":
                   if (!dealsQuery.isLoading && deals.length === 0) return null;
                   return (

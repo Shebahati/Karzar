@@ -3,6 +3,7 @@
 export const HOME_LAYOUT_VERSION = 1 as const;
 
 export type BuiltInHomeSectionType =
+  | "categories"
   | "discounts"
   | "bestsellers"
   | "features"

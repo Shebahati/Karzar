@@ -1,6 +1,7 @@
 /** Consumer types for `/home-layout.json` (mirrors admin HomeLayoutPack). */
 
 export type BuiltInHomeSectionType =
+  | "categories"
   | "discounts"
   | "bestsellers"
   | "features"
@@ -36,6 +37,7 @@ export type HomeLayoutPack = {
 };
 
 const BUILTIN = new Set<string>([
+  "categories",
   "discounts",
   "bestsellers",
   "features",
@@ -51,6 +53,7 @@ export function defaultHomeLayoutPack(): HomeLayoutPack {
     version: 1,
     publishedAt: null,
     sections: [
+      { id: "home-categories", type: "categories", enabled: false },
       { id: "discounts", type: "discounts", enabled: true },
       { id: "bestsellers", type: "bestsellers", enabled: true },
       { id: "features", type: "features", enabled: true },
@@ -131,12 +134,19 @@ export function normalizeHomeLayoutPack(raw: unknown): HomeLayoutPack {
     }
   }
 
-  return sections.length
-    ? {
-        version: 1,
-        publishedAt:
-          typeof data.publishedAt === "string" ? data.publishedAt : null,
-        sections,
-      }
-    : fallback;
+  if (!sections.length) return fallback;
+
+  // PR614 removed this grid from the live homepage. Legacy v1 packs have no
+  // categories entry: migrate it as DISABLED so enabling Admin parity cannot
+  // silently reverse the owner-approved removal. Explicit published state wins.
+  if (!sections.some((section) => section.type === "categories")) {
+    sections.unshift({ id: "home-categories", type: "categories", enabled: false });
+  }
+
+  return {
+    version: 1,
+    publishedAt:
+      typeof data.publishedAt === "string" ? data.publishedAt : null,
+    sections,
+  };
 }
