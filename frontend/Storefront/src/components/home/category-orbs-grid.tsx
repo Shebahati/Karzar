@@ -4,11 +4,11 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { motion } from "framer-motion";
 import { ChevronLeft } from "react-iconly";
-import { useCategoryTree, useNavGroupDefs } from "@/features/catalog/queries";
+import { useCategoryTree } from "@/features/catalog/queries";
 import { CategoryVisualIcon } from "@/components/ui/category-visual-icon";
 import { Skeleton } from "@/components/ui/skeleton";
 import { resolveCategoryIconUrl } from "@/config/category-icons";
-import { categoryHref, NAV_GROUPS, orderedTaxonomyRoots } from "@/config/nav-groups";
+import { categoryHref, orderedTaxonomyRoots } from "@/config/nav-groups";
 import { cn, formatNumber } from "@/lib/utils";
 import { useMotionSafe } from "@/lib/use-motion-safe";
 import type { CategoryTreeNode } from "@/types/category";
@@ -183,15 +183,14 @@ export function CategoryOrbsGrid({
   initialTree?: CategoryTreeNode[];
 }) {
   const { data, isLoading } = useCategoryTree();
-  const { data: navDefs = NAV_GROUPS } = useNavGroupDefs();
   const tree = useMemo(
     () => (data?.length ? data : initialTree) ?? [],
     [data, initialTree],
   );
   const roots = useMemo(() => {
-    const all = orderedTaxonomyRoots(tree, navDefs);
+    const all = orderedTaxonomyRoots(tree);
     return maxItems != null ? all.slice(0, maxItems) : all;
-  }, [tree, navDefs, maxItems]);
+  }, [tree, maxItems]);
 
   const gridClass =
     columns === 2

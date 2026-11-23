@@ -168,9 +168,11 @@ export interface NavGroupReplaceItem {
 
 export interface NavGroupReplacePayload {
   groups: NavGroupReplaceItem[];
+  /** Optimistic concurrency token captured when Admin editor first loads. */
+  expected_revision?: string;
 }
 
-export type NavGroupListResponse = { data: NavGroup[] };
+export type NavGroupListResponse = { data: NavGroup[]; revision?: string | null };
 
 /** Aliases used by earlier integration pages */
 export type CmsArticle = Article;

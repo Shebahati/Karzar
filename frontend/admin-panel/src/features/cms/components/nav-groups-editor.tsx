@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useFlatCategories } from "@/features/catalog/queries";
 import { useNavGroups, useReplaceNavGroups } from "@/features/cms/queries";
+import { selectMegamenuL1Roots } from "@/features/cms/lib/megamenu-l1-roots";
 import { ApiError } from "@/lib/api-client";
 import type { NavGroupReplaceItem } from "@/types/cms";
 import type { CategoryFlat } from "@/types/category";
@@ -63,10 +64,7 @@ export function NavGroupsEditor({ embedded = false }: NavGroupsEditorProps) {
   const replaceMutation = useReplaceNavGroups();
 
   const l1Roots = useMemo(
-    () =>
-      (flatCategories as CategoryFlat[])
-        .filter((c) => c.parent_id == null || c.depth === 1)
-        .sort((a, b) => a.name.localeCompare(b.name, "fa")),
+    () => selectMegamenuL1Roots(flatCategories as CategoryFlat[]),
     [flatCategories],
   );
 
@@ -74,9 +72,11 @@ export function NavGroupsEditor({ embedded = false }: NavGroupsEditorProps) {
 
   const [drafts, setDrafts] = useState<DraftGroup[]>([]);
   const [dirty, setDirty] = useState(false);
+  const [baseRevision, setBaseRevision] = useState<string | null>(null);
 
   useEffect(() => {
     if (!data?.data || dirty) return;
+    setBaseRevision(data.revision ?? null);
     setDrafts(
       toDraft(
         data.data.map((g) => ({
@@ -208,6 +208,7 @@ export function NavGroupsEditor({ embedded = false }: NavGroupsEditorProps) {
 
     try {
       await replaceMutation.mutateAsync({
+        expected_revision: baseRevision ?? undefined,
         groups: drafts.map((g) => ({
           slug: g.slug.trim(),
           label: g.label.trim(),
@@ -230,6 +231,7 @@ export function NavGroupsEditor({ embedded = false }: NavGroupsEditorProps) {
 
   function handleReset() {
     if (!data?.data) return;
+    setBaseRevision(data.revision ?? null);
     setDrafts(
       toDraft(
         data.data.map((g) => ({

@@ -17,6 +17,7 @@ export const catalogKeys = {
   productsByIds: (ids: number[]) => [...catalogKeys.all, "productsByIds", ids] as const,
   hero: () => [...catalogKeys.all, "hero"] as const,
   navGroups: () => [...catalogKeys.all, "nav-groups"] as const,
+  publishedNavGroups: () => [...catalogKeys.navGroups(), "published"] as const,
   specLabels: () => [...catalogKeys.all, "spec-labels"] as const,
   specFilterOptions: (categoryId: number) =>
     [...catalogKeys.all, "spec-filter-options", categoryId] as const,

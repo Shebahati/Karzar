@@ -53,6 +53,33 @@ class TestNavGroupsAdmin:
         assert listed.status_code == 200
         assert [g["slug"] for g in listed.json()["data"]] == ["metrology", "cutting"]
 
+    def test_admin_rejects_stale_group_revision(self, super_admin_headers):
+        initial = client.get("/api/v1/cms/nav-groups", headers=super_admin_headers)
+        assert initial.status_code == 200
+        revision = initial.json()["revision"]
+        assert isinstance(revision, str) and len(revision) == 64
+
+        first_payload = _valid_payload()
+        first_payload["groups"][0]["label"] = "نسخه نخست"
+        first_payload["expected_revision"] = revision
+        first = client.put("/api/v1/cms/nav-groups", json=first_payload,
+                           headers=super_admin_headers)
+        assert first.status_code == 200, first.text
+        new_revision = first.json()["revision"]
+        assert new_revision != revision
+
+        stale_payload = _valid_payload()
+        stale_payload["groups"][0]["label"] = "ویرایش قدیمی"
+        stale_payload["expected_revision"] = revision
+        stale = client.put("/api/v1/cms/nav-groups", json=stale_payload,
+                           headers=super_admin_headers)
+        assert stale.status_code == 409, stale.text
+        assert stale.json()["error_code"] == "CONFLICT"
+
+        current = client.get("/api/v1/cms/nav-groups", headers=super_admin_headers)
+        assert current.json()["revision"] == new_revision
+        assert current.json()["data"][0]["label"] == "نسخه نخست"
+
     def test_rejects_duplicate_root_across_groups(self, super_admin_headers):
         payload = {
             "groups": [
@@ -166,7 +193,25 @@ class TestNavGroupsPublic:
 
         public = client.get("/api/v1/nav-groups/")
         assert public.status_code == 200
+        assert public.json()["configured"] is True
+        assert public.json()["disabled_root_category_ids"] == []
         data = public.json()["data"]
         assert [g["slug"] for g in data] == ["on"]
         assert "is_enabled" not in data[0]
         assert data[0]["root_category_ids"] == [1]
+
+    def test_all_disabled_is_not_mistaken_for_missing_configuration(self, super_admin_headers):
+        payload = {
+            "groups": [{
+                "slug": "disabled", "label": "غیرفعال", "sort_order": 0,
+                "is_enabled": False, "highlight": False, "root_category_ids": [1],
+            }]
+        }
+        result = client.put(
+            "/api/v1/cms/nav-groups", json=payload, headers=super_admin_headers)
+        assert result.status_code == 200, result.text
+        public = client.get("/api/v1/nav-groups/")
+        assert public.status_code == 200
+        assert public.json()["configured"] is True
+        assert public.json()["data"] == []
+        assert public.json()["disabled_root_category_ids"] == [1]

@@ -109,10 +109,15 @@ export function CategoriesContent() {
             </p>
           </div>
         </div>
-        <Button onClick={() => setBrandsOpen(true)}>
-          <Star set="bold" size={18} primaryColor="#FFFFFF" />
-          مدیریت برندها
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" asChild>
+            <a href="/cms/nav-groups">مدیریت گروه‌های مگامنو</a>
+          </Button>
+          <Button onClick={() => setBrandsOpen(true)}>
+            <Star set="bold" size={18} primaryColor="#FFFFFF" />
+            مدیریت برندها
+          </Button>
+        </div>
       </div>
 
       <section className="space-y-3">

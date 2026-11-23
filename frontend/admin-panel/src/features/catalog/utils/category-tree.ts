@@ -1,5 +1,22 @@
 import type { CategoryFlat, CategoryTreeNode } from "@/types/category";
 
+/**
+ * The FastAPI storefront GET /categories/tree currently returns a direct array,
+ * while older callers sometimes expect { data: [...] }. Accept both shapes,
+ * but fail closed on malformed responses instead of pretending there are no L1s.
+ */
+export function parseCategoryTreeResponse(raw: unknown): CategoryTreeNode[] {
+  const data = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === "object" && "data" in raw
+      ? (raw as { data: unknown }).data
+      : null;
+  if (!Array.isArray(data)) {
+    throw new Error("Unexpected categories/tree API response; cannot determine L1 roots");
+  }
+  return data as CategoryTreeNode[];
+}
+
 /** Mirror app.utils.category_depth — products attach to leaf depth 2 or 3 (not L1). */
 export const MAX_CATEGORY_DEPTH = 3;
 export const MIN_PRODUCT_CATEGORY_DEPTH = 2;

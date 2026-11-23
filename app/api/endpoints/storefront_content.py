@@ -100,9 +100,18 @@ async def list_hero_slides(db: AsyncSession = Depends(get_db)):
 
 @router.get("/nav-groups/", response_model=NavGroupPublicListResponse, tags=["Storefront"])
 async def list_nav_groups_public(db: AsyncSession = Depends(get_db)):
-    """Enabled megamenu groups for the storefront (empty → FE hardcoded fallback)."""
-    rows = await nav_groups_service.list_nav_groups(db, enabled_only=True)
+    """Publish canonical L1 merchandising groups; never invent an implicit fallback.
+
+    configured=false means the DB has no group rows (migration pending).
+    configured=true/data=[] means an admin intentionally disabled all groups.
+    """
+    rows = await nav_groups_service.list_nav_groups(db, enabled_only=False)
     return {
+        "configured": bool(rows),
+        "disabled_root_category_ids": sorted({
+            root_id for row in rows if not row.is_enabled
+            for root_id in (row.root_category_ids or [])
+        }),
         "data": [
             NavGroupPublicResponse(
                 id=row.id,
@@ -112,7 +121,7 @@ async def list_nav_groups_public(db: AsyncSession = Depends(get_db)):
                 highlight=row.highlight,
                 root_category_ids=list(row.root_category_ids or []),
             )
-            for row in rows
+            for row in rows if row.is_enabled
         ]
     }
 
