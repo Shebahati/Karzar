@@ -121,6 +121,20 @@ class ProductService:
         if not product:
             return None
 
+        # Fail closed for full-form PUTs that include a blank brand by accident.
+        # An intentional clear remains possible as a brand-only API request and
+        # continues through the existing audited brand_id mutation path.
+        if (
+            "brand_id" in update_data.model_fields_set
+            and update_data.brand_id is None
+            and product.brand_id is not None
+            and (update_data.model_fields_set - {"brand_id"})
+        ):
+            raise ValueError(
+                "Clearing brand_id cannot be combined with other product updates; "
+                "send an explicit brand-only request"
+            )
+
         if update_data.sku is not None and update_data.sku != product.sku:
             if await crud_product.check_sku_exists(
                 db, update_data.sku, exclude_product_id=product_id
