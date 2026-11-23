@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
+import { catalogKeys } from "@/features/catalog/keys";
+import { getQueryClient } from "@/lib/get-query-client";
 import { ArticleView } from "@/components/blog/article-view";
 import { rejectUnlessEntityNotFound } from "@/lib/entity-lookup";
 import { getSiteUrl } from "@/lib/site-url";
@@ -63,6 +66,11 @@ export default async function ArticlePage({ params }: Props) {
     rejectUnlessEntityNotFound(error);
   }
 
+  // Seed the exact key used by useArticle() so the first server HTML includes
+  // the article heading and body instead of only a client loading skeleton.
+  const queryClient = getQueryClient();
+  queryClient.setQueryData(catalogKeys.article(slug), article);
+
   const { seoTitle, seoDescription, faqItems } = extractArticleSeo(article);
   const url = `${SITE}/blog/${slug}`;
 
@@ -115,7 +123,9 @@ export default async function ArticlePage({ params }: Props) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <ArticleView slug={slug} />
+      <HydrationBoundary state={dehydrate(queryClient)}>
+        <ArticleView slug={slug} />
+      </HydrationBoundary>
     </>
   );
 }

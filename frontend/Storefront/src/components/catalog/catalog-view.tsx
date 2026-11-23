@@ -46,12 +46,15 @@ type ServerSearchParams = Record<string, string | string[] | undefined>;
 export function CatalogView({
   lockedCategoryId,
   lockedBrandId,
+  headingOverride,
   initialTree = [],
   initialProductsSeed,
   serverSearchParams = {},
 }: {
   lockedCategoryId?: number;
   lockedBrandId?: number;
+  /** Only category hubs supply this real category H1; brand hubs own their H1. */
+  headingOverride?: string;
   /** RSC prefetch seed for root category carousel hydration. */
   initialTree?: CategoryTreeNode[];
   /** Server-fetched PLP page so raw HTML includes product anchors. */
@@ -69,6 +72,7 @@ export function CatalogView({
       <CatalogViewBody
         lockedCategoryId={lockedCategoryId}
         lockedBrandId={lockedBrandId}
+        headingOverride={headingOverride}
         initialTree={initialTree}
         initialProductsSeed={initialProductsSeed}
       />
@@ -79,11 +83,13 @@ export function CatalogView({
 function CatalogViewBody({
   lockedCategoryId,
   lockedBrandId,
+  headingOverride,
   initialTree = [],
   initialProductsSeed,
 }: {
   lockedCategoryId?: number;
   lockedBrandId?: number;
+  headingOverride?: string;
   initialTree?: CategoryTreeNode[];
   initialProductsSeed?: CatalogProductsSeed;
 }) {
@@ -268,7 +274,8 @@ function CatalogViewBody({
     : "فروشگاه";
 
   const headerHasVisibleContent =
-    lockedCategoryId == null || showFilterSkeleton || Boolean(slugError);
+    (lockedCategoryId == null && lockedBrandId == null) ||
+    showFilterSkeleton || Boolean(slugError);
 
   return (
     <Container className="py-3 lg:py-10">
@@ -277,11 +284,11 @@ function CatalogViewBody({
           headerHasVisibleContent ? "mb-3 lg:mb-6" : "mb-0"
         }
       >
-        {lockedCategoryId == null ? (
+        {lockedCategoryId != null ? (
+          <h1 className="sr-only">{headingOverride ?? title}</h1>
+        ) : lockedBrandId == null ? (
           <h1 className="text-xl font-bold text-foreground lg:text-2xl">{title}</h1>
-        ) : (
-          <h1 className="sr-only">{title}</h1>
-        )}
+        ) : null}
         {showFilterSkeleton ? (
           <p className={`text-sm text-muted-foreground ${lockedCategoryId == null ? "mt-1" : ""}`}>
             در حال بارگذاری…

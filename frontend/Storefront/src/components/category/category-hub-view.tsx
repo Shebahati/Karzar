@@ -115,6 +115,7 @@ export function CategoryHubView({
 
       <CatalogView
         lockedCategoryId={category.id}
+        headingOverride={category.name}
         initialTree={initialTree}
         initialProductsSeed={initialProductsSeed}
         serverSearchParams={serverSearchParams}
