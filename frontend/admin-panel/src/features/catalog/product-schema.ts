@@ -371,12 +371,25 @@ export function toProductCreatePayload(
 export function toProductUpdatePayload(
   values: ProductFormValues,
   template?: CategorySpecTemplate | null,
+  options?: { brandChanged?: boolean },
 ): ProductUpdatePayload {
   // FE-A-21: availability is owned by ProductStockSection (PUT /availability), not form save.
-  const { is_available: _availability, ...rest } = toProductCreatePayload(values, template);
+  // A reset/partially populated edit form must never clear a persisted brand.
+  // Send brand_id only after a deliberate brand-field edit (React Hook Form dirty state).
+  const { is_available: _availability, brand_id: _brandId, ...rest } =
+    toProductCreatePayload(values, template);
   const override = values.hesabfa_category_override_code.trim();
+  let brandUpdate: Pick<ProductUpdatePayload, "brand_id"> = {};
+  if (options?.brandChanged) {
+    const brandId = Number(values.brand_id);
+    if (!values.brand_id.trim() || !Number.isSafeInteger(brandId) || brandId <= 0) {
+      throw new Error("Cannot clear or invalidate brand via the general edit form");
+    }
+    brandUpdate = { brand_id: brandId };
+  }
   return {
     ...rest,
+    ...brandUpdate,
     hesabfa_category_override_code: override || null,
   };
 }
