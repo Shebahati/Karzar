@@ -41,8 +41,7 @@ export function defaultSpecificationsFromTemplate(
   const details: Record<string, string | string[]> = {};
 
   for (const feature of template.features) {
-    const raw = template.default_values.features[feature.key];
-    toggles[feature.key] = typeof raw === "boolean" ? raw : false;
+    // Template suggestions are not verified facts about this SKU.
     if (feature.detail) {
       const detailRaw = template.default_values.features[feature.detail.key];
       if (feature.detail.type === "string_array") {
