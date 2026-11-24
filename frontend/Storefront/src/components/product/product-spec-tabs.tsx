@@ -193,4 +193,3 @@ function EditorialText({ text }: { text: string }) {
     </>
   );
 }
-

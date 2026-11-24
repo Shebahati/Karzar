@@ -118,7 +118,7 @@ export function buildPdpSpecPresentation(specs: ProductSpecifications | null | u
       const items = raw.map(plain).filter((v): v is string => v !== null);
       if (!items.length) return;
       rawText = items.join("، ");
-      value = items.map((v) => formatScalar(v,entry.unit,key)).join("، ");
+      value = items.map((v) => formatScalar(v,entry?.unit ?? null,key)).join("، ");
     } else {
       const scalar = plain(raw);
       if (scalar === null) return;

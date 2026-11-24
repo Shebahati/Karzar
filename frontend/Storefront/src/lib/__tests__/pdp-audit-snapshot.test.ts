@@ -21,6 +21,7 @@ describe("read-only PDP catalog snapshot audit",()=>{
     const summary={products:products.length,insize:0,with_rows:0,without_rows:0,insize_with_rows:0,with_issues:0};
     const topLevel=new Map<string,Record<string,number>>();
     const reviews=new Map<string,{count:number;examples:{id:number;sku:string}[]}>();
+    const latinValues=new Map<string,{label:string;value:string;count:number;examples:{id:number;sku:string}[]}>();
     for(const product of products){
       const raw=record(product.specifications);
       if(product.brand_id===3)summary.insize++;
@@ -43,9 +44,18 @@ describe("read-only PDP catalog snapshot audit",()=>{
         if(item.examples.length<5)item.examples.push({id:product.id,sku:product.sku});
         reviews.set(key,item);
       }
-      for(const row of result.rows)expect(row.label).toMatch(/[\u0600-\u06ff]/);
+      for(const row of result.rows){
+        expect(row.label).toMatch(/[\u0600-\u06ff]/);
+        // Candidates, not automatic errors: codes and standards are intentionally preserved.
+        if (/[A-Za-z]{3,}/.test(row.value)) {
+          const key=row.section+":"+row.key+"\0"+row.value;
+          const item=latinValues.get(key)??{label:row.label,value:row.value,count:0,examples:[]};
+          item.count++; if(item.examples.length<5)item.examples.push({id:product.id,sku:product.sku});
+          latinValues.set(key,item);
+        }
+      }
     }
-    writeFileSync(output!,JSON.stringify({summary,top_level_keys:Object.fromEntries(topLevel),review_issues:Object.fromEntries(reviews)},null,2)+"\n");
+    writeFileSync(output!,JSON.stringify({summary,top_level_keys:Object.fromEntries(topLevel),review_issues:Object.fromEntries(reviews),latin_value_review_candidates:[...latinValues.values()].sort((a,b)=>b.count-a.count)},null,2)+"\n");
     console.log("PDP_FULL_SNAPSHOT_AUDIT=PASS",JSON.stringify(summary));
   });
 });
