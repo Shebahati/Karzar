@@ -33,6 +33,7 @@ import {
   useProduct,
 } from "@/features/catalog/queries";
 import { categoryHref } from "@/config/nav-groups";
+import { getFeatureLabel, useFeatureLabelsReady } from "@/lib/feature-labels";
 import {
   filterEditorialDescription,
   hasRenderableSpecs,
@@ -66,6 +67,7 @@ export function ProductDetailView({ id }: { id: number }) {
   const { data: categories = [] } = useFlatCategories();
   const { data: brands = [] } = useBrands();
   const reducedMotion = useReducedMotion();
+  useFeatureLabelsReady();
 
   if (isLoading) return <DetailSkeleton />;
 
@@ -397,7 +399,7 @@ export function ProductDetailView({ id }: { id: number }) {
                           aria-hidden
                           className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#D02327] max-lg:hidden"
                         />
-                        {spec.key}
+                        {getFeatureLabel(spec.key)}
                       </span>
                       <span className="text-end font-semibold tracking-tight text-foreground max-lg:ps-2 max-lg:text-[13px] max-lg:leading-snug">
                         {spec.value}

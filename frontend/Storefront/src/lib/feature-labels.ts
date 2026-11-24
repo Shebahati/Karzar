@@ -19,8 +19,20 @@ const FALLBACK_LABELS: Record<string, string> = {
   material: "جنس",
   standard: "استاندارد",
   range: "بازه اندازه‌گیری",
+  measuring_range: "دامنه اندازه‌گیری",
+  measurement_range: "دامنه اندازه‌گیری",
+  range_mm: "دامنه اندازه‌گیری (میلی‌متر)",
   accuracy: "دقت",
+  accuracy_mm: "دقت (میلی‌متر)",
   resolution: "رزولوشن",
+  resolution_mm: "رزولوشن (میلی‌متر)",
+  body_material: "جنس بدنه",
+  overall_length_mm: "طول کلی (میلی‌متر)",
+  length_mm: "طول (میلی‌متر)",
+  jaw_length_mm: "طول فک (میلی‌متر)",
+  thumb_roller: "غلتک حرکت فک",
+  zero_button: "دکمه صفر کردن",
+  mm_inch: "تغییر واحد میلی‌متر و اینچ",
   battery_type: "نوع باتری",
   diameter_mm: "قطر (mm)",
   flutes: "تعداد تیغه",
@@ -85,12 +97,15 @@ export function getFeatureLabel(key: string): string {
 }
 
 /** Subscribe so filter chips/panels re-render after labels load from API. */
-export function useFeatureLabel(key: string): string {
+export function useFeatureLabelsReady(): void {
   useSyncExternalStore(subscribeLabels, getLabelsVersion, getLabelsVersion);
 
   useEffect(() => {
     void loadFeatureLabels();
   }, []);
+}
 
+export function useFeatureLabel(key: string): string {
+  useFeatureLabelsReady();
   return getFeatureLabelSync(key);
 }
