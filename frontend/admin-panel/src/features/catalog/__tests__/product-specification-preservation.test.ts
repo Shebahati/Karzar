@@ -40,4 +40,14 @@ describe("lossless specification editing", () => {
   it("requires the original snapshot for explicit spec edits", () => {
     expect(() => toProductUpdatePayload(productFormDefaults, null, { specificationsChanged: true })).toThrow(/Original specifications/);
   });
+  it("preserves a legacy feature array during an explicit technical edit and blocks destructive feature edits", () => {
+    const legacy = { ...product, specifications: { ...raw, features: ["legacy fact", { key: "custom", value: true }] } } as unknown as ProductDetail;
+    const form = productDetailToFormValues(legacy);
+    expect(form.specifications.featureDetails).toEqual({});
+    form.specifications.technical_specs[0]!.value = "SR44";
+    expect(buildEditedSpecificationsPayload(form.specifications, legacy).features).toEqual(legacy.specifications.features);
+    form.specifications.featureToggles.waterproof = false;
+    expect(() => buildEditedSpecificationsPayload(form.specifications, legacy)).toThrow(/ویژگی‌های آرایه‌ای قدیمی/);
+  });
+
 });

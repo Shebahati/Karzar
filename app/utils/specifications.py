@@ -87,6 +87,11 @@ def normalize_specifications_for_api(
                 and all(isinstance(item, bool | str | int | float) for item in value)
             )
         }
+    elif audience == "admin" and isinstance(features_raw, list):
+        # Legacy catalog records may contain a feature array rather than a map.
+        # Preserve its original shape for lossless admin read/write; do not
+        # invent machine keys from array indices or publish unverified facts.
+        features = features_raw
     else:
         features = {}
 

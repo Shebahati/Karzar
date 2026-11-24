@@ -1,5 +1,11 @@
 /** Read-only, section-aware projection. Never rewrite catalog storage. */
 import registry from "@/lib/pdp-spec-registry.json";
+import valueReview from "@/lib/pdp-value-review.json";
+const auditedTranslations: Record<string,string> = valueReview.translations;
+const auditedReview = new Set(valueReview.source_review);
+function auditValueKey(label: string, value: string): string {
+  return label + "\0" + value.replace(/\s+/g, " ").trim();
+}
 import type { ProductSpecifications } from "@/types/product";
 
 type Section = "technical_specs" | "dimensions" | "features";
@@ -16,6 +22,11 @@ const VALUES: Record<string, string> = {
   "stainless steel": "فولاد ضدزنگ",
   "hardened alloy steel": "فولاد آلیاژی سخت‌کاری‌شده",
   "steel": "فولاد",
+  "carbon steel": "فولاد کربنی",
+  "carbide": "کاربید",
+  "hardened stainless steel": "فولاد ضدزنگ سخت‌کاری‌شده",
+  "resin lens": "عدسی رزینی",
+  "metric and inch graduation on front": "درجه‌بندی میلی‌متری و اینچی در روی ابزار",
   "on/off": "روشن/خاموش",
   "zero": "صفر",
   "mm/inch": "تغییر واحد میلی‌متر/اینچ",
@@ -132,6 +143,14 @@ export function buildPdpSpecPresentation(specs: ProductSpecifications | null | u
     }
     const canonical = entry.alias ?? key;
     const label = entryFor(section,canonical)?.label ?? entry.label;
+    const reviewedKey = auditValueKey(label,value);
+    if (auditedReview.has(reviewedKey)) {
+      issue(section,key,"source_review");
+      return;
+    }
+    if (Object.prototype.hasOwnProperty.call(auditedTranslations, reviewedKey)) {
+      value = auditedTranslations[reviewedKey]!;
+    }
     const id = section + "\0" + canonical;
     const row: PdpSpecRow = { key: canonical, label, value, section, sourcePairs: [{key,value:rawText}] };
     const existing = groups.get(id) ?? [];

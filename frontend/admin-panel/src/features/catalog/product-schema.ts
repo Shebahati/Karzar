@@ -395,6 +395,9 @@ export function buildEditedSpecificationsPayload(
     else delete features[key];
   }
   if (changed) {
+    if (Array.isArray(raw.features) && raw.features.length > 0) {
+      throw new Error("برای ویرایش ویژگی‌های آرایه‌ای قدیمی ابتدا باید ساختار آن‌ها بررسی شود؛ داده‌های قبلی حفظ شدند.");
+    }
     result.features = features;
     result[VERIFIED_FEATURE_KEYS] = [...verified];
   }
@@ -474,7 +477,7 @@ export function toProductUpdatePayload(
 export function productDetailToFormValues(detail: ProductDetail): ProductFormValues {
   const specs = jsonRecord(detail.specifications);
   const verified = verifiedKeys(specs);
-  const rawFeatures = (specs.features as Record<string, unknown>) ?? {};
+  const rawFeatures = jsonRecord(specs.features);
   const featureToggles: Record<string, boolean> = {};
   const featureDetails: Record<string, string | string[]> = {};
 

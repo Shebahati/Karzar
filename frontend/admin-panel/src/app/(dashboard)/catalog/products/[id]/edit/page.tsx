@@ -137,7 +137,11 @@ export default function EditProductPage() {
         }
         toast.error("به‌روزرسانی محصول ناموفق بود", { description: err.message });
       } else {
-        toast.error("خطای غیرمنتظره", { description: "لطفاً دوباره تلاش کنید." });
+        toast.error("به‌روزرسانی محصول ناموفق بود", {
+          description: err instanceof Error && err.message.includes("ویژگی‌های آرایه‌ای قدیمی")
+            ? err.message
+            : "لطفاً دوباره تلاش کنید.",
+        });
       }
     }
   }

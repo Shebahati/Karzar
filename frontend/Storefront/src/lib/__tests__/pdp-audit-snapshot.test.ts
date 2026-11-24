@@ -22,6 +22,8 @@ describe("read-only PDP catalog snapshot audit",()=>{
     const topLevel=new Map<string,Record<string,number>>();
     const reviews=new Map<string,{count:number;examples:{id:number;sku:string}[]}>();
     const latinValues=new Map<string,{label:string;value:string;count:number;examples:{id:number;sku:string}[]}>();
+    const insizeWithoutRows: {id:number;sku:string;technicalKeys:string[];dimensionKeys:string[];featureShape:string;reasons:string[]}[] = [];
+    const legacyFeatureArrays: {id:number;sku:string;length:number;types:string[];samples:unknown[]}[] = [];
     for(const product of products){
       const raw=record(product.specifications);
       if(product.brand_id===3)summary.insize++;
@@ -29,6 +31,11 @@ describe("read-only PDP catalog snapshot audit",()=>{
         const kind=value===null?"null":Array.isArray(value)?"array":typeof value;
         const types=topLevel.get(key)??{};types[kind]=(types[kind]??0)+1;topLevel.set(key,types);
       }
+      if (Array.isArray(raw.features)) legacyFeatureArrays.push({
+        id:product.id,sku:product.sku,length:raw.features.length,
+        types:[...new Set(raw.features.map(item=>item===null?"null":Array.isArray(item)?"array":typeof item))],
+        samples:raw.features.slice(0,3).map(item=>typeof item==="string"?item.slice(0,300):item && typeof item==="object"?Object.keys(item):item),
+      });
       const specs={
         technical_specs:pairs(raw.technical_specs),
         dimensions:pairs(raw.dimensions),
@@ -37,6 +44,12 @@ describe("read-only PDP catalog snapshot audit",()=>{
       } as ProductSpecifications;
       const result=buildPdpSpecPresentation(specs);
       if(result.rows.length){summary.with_rows++;if(product.brand_id===3)summary.insize_with_rows++;}else summary.without_rows++;
+      if(product.brand_id===3&&!result.rows.length) insizeWithoutRows.push({
+        id:product.id,sku:product.sku,technicalKeys:specs.technical_specs.map(row=>row.key),
+        dimensionKeys:specs.dimensions.map(row=>row.key),
+        featureShape:Array.isArray(raw.features)?"array":typeof raw.features,
+        reasons:[...new Set(result.issues.map(issue=>issue.reason))],
+      });
       if(result.issues.length)summary.with_issues++;
       for(const issue of result.issues){
         const key=issue.section+":"+issue.key+":"+issue.reason;
@@ -55,7 +68,7 @@ describe("read-only PDP catalog snapshot audit",()=>{
         }
       }
     }
-    writeFileSync(output!,JSON.stringify({summary,top_level_keys:Object.fromEntries(topLevel),review_issues:Object.fromEntries(reviews),latin_value_review_candidates:[...latinValues.values()].sort((a,b)=>b.count-a.count)},null,2)+"\n");
+    writeFileSync(output!,JSON.stringify({summary,top_level_keys:Object.fromEntries(topLevel),review_issues:Object.fromEntries(reviews),insize_without_rows:insizeWithoutRows,legacy_feature_arrays:legacyFeatureArrays,latin_value_review_candidates:[...latinValues.values()].sort((a,b)=>b.count-a.count)},null,2)+"\n");
     console.log("PDP_FULL_SNAPSHOT_AUDIT=PASS",JSON.stringify(summary));
   });
 });
