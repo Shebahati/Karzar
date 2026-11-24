@@ -96,8 +96,15 @@ export function buildPdpSpecPresentation(specs: ProductSpecifications | null | u
   const add = (section: Section, keyRaw: string, raw: unknown) => {
     const key = String(keyRaw ?? "").trim();
     if (!key) return;
-    const entry: Entry | undefined = entryFor(section,key);
-    if (!entry) { if (plain(raw) !== null || typeof raw === "boolean" || Array.isArray(raw)) issue(section,key,"unmapped"); return; }
+    let entry: Entry | undefined = entryFor(section,key);
+    if (!entry) {
+      if (plain(raw) !== null || typeof raw === "boolean" || Array.isArray(raw)) issue(section,key,"unmapped");
+      // A human-authored Persian label is already a display label; preserve it
+      // without inventing a unit or meaning. Machine keys still fail closed.
+      if (!/[\u0600-\u06ff]/.test(key) || /[_<>\/\\]/.test(key) || key.length > 100 ||
+          /منبع|استخراج|داخلی.*کاتالوگ/i.test(key)) return;
+      entry = { section, key, label: key, policy: "DISPLAY_LABEL", alias: null, unit: null, observed: false };
+    }
     if (entry.policy === "INTERNAL_ONLY") return;
     if (entry.policy === "SOURCE_REVIEW") { if (plain(raw) !== null || Array.isArray(raw)) issue(section,key,"source_review"); return; }
     let value: string;
