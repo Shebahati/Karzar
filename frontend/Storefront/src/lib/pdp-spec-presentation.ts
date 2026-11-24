@@ -7,6 +7,7 @@ function auditValueKey(label: string, value: string): string {
   return label + "\0" + value.replace(/\s+/g, " ").trim();
 }
 import type { ProductSpecifications } from "@/types/product";
+import { isProtectedMeasurementKey, localizeMeasurementUnits } from "@/lib/pdp-unit-localization";
 
 type Section = "technical_specs" | "dimensions" | "features";
 type Entry = (typeof registry.entries)[number];
@@ -89,6 +90,16 @@ function formatScalar(text: string, unit: string | null, key: string): string {
   }
   return value;
 }
+// Keep formatScalar unchanged for the frozen PR620 audit-key lookup.
+// Localize the display separately, from the raw scalar, to preserve SI case.
+function formatLocalizedScalar(text: string, unit: string | null, key: string): string {
+  const translated = Object.prototype.hasOwnProperty.call(VALUES,text.toLowerCase()) ? VALUES[text.toLowerCase()] : undefined;
+  if (translated) return localizeMeasurementUnits(translated);
+  if (isProtectedMeasurementKey(key)) return text;
+  const withUnit = unit && /^[-+±]?\d+(?:\.\d+)?(?:\s*[-~]\s*\d+(?:\.\d+)?)?$/.test(normalizeDigits(text))
+    ? text + " " + unit : text;
+  return localizeMeasurementUnits(withUnit);
+}
 function invalidKnownValue(section: Section, key: string, value: string): boolean {
   if (section !== "technical_specs") return false;
   if (key === "material" && /^(?:ژاپن|چین|آلمان|سوئیس|japan|china|germany|switzerland)$/i.test(value)) return true;
@@ -149,7 +160,13 @@ export function buildPdpSpecPresentation(specs: ProductSpecifications | null | u
       return;
     }
     if (Object.prototype.hasOwnProperty.call(auditedTranslations, reviewedKey)) {
-      value = auditedTranslations[reviewedKey]!;
+      const reviewed = auditedTranslations[reviewedKey]!;
+      value = isProtectedMeasurementKey(key) ? reviewed : localizeMeasurementUnits(reviewed);
+    } else if (Array.isArray(raw)) {
+      value = raw.map(plain).filter((v): v is string => v !== null)
+        .map((v) => formatLocalizedScalar(v,entry?.unit ?? null,key)).join("، ");
+    } else if (typeof raw !== "boolean") {
+      value = formatLocalizedScalar(rawText,entry.unit,key);
     }
     const id = section + "\0" + canonical;
     const row: PdpSpecRow = { key: canonical, label, value, section, sourcePairs: [{key,value:rawText}] };
