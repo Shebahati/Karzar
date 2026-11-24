@@ -51,10 +51,10 @@ export function resolveMetaDescription(opts: {
   description?: string | null;
   name: string;
 }): string {
-  const meta = norm(opts.metaDescription);
+  const meta = norm(editorialPlainText(opts.metaDescription));
   if (meta) return meta.slice(0, 500);
 
-  const short = norm(opts.shortDescription);
+  const short = norm(editorialPlainText(opts.shortDescription));
   if (short && !isStubDescription(short, opts.name)) return short.slice(0, 500);
 
   const excerpt = excerptDescription(opts.description) || "";
@@ -73,7 +73,7 @@ export function resolveJsonLdDescription(opts: {
   maxLen?: number;
 }): string {
   const maxLen = opts.maxLen ?? 500;
-  const short = norm(opts.shortDescription);
+  const short = norm(editorialPlainText(opts.shortDescription));
   if (short) return short.slice(0, maxLen);
   const excerpt = excerptDescription(opts.description, maxLen);
   if (excerpt) return excerpt;

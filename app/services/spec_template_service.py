@@ -1,5 +1,7 @@
 """Category spec-template registry and resolver for product entry forms."""
 
+import json
+from pathlib import Path
 from typing import Any
 
 from app.db.models.product import Category
@@ -207,6 +209,9 @@ def collect_storefront_spec_labels() -> dict[str, str]:
                 detail_label = detail.get("label")
                 if detail_key and detail_label:
                     labels[str(detail_key)] = str(detail_label)
+    registry_path = Path(__file__).resolve().parents[1] / "utils" / "pdp_spec_registry.json"
+    registry = json.loads(registry_path.read_text(encoding="utf-8"))
+    labels.update(registry["flat_labels"])
     return labels
 
 

@@ -14,11 +14,25 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CreatableCombobox } from "@/components/ui/creatable-combobox";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TagInput } from "@/components/ui/tag-input";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ProductFormValues } from "@/features/catalog/product-schema";
 import type { CategorySpecTemplate } from "@/types/spec-template";
+import registry from "@/lib/pdp-spec-registry.json";
+
+const LABEL_MAP = new Map(registry.entries.map(entry => [entry.section + ":" + entry.key, entry.label]));
+const SECTION_OPTIONS = (section: string) => registry.entries
+  .filter(e => e.section === section && !["INTERNAL_ONLY","SOURCE_REVIEW"].includes(e.policy))
+  .map(e => e.key);
+
+function keyLabel(section: string, key: string): string {
+  const label = LABEL_MAP.get(section + ":" + key);
+  return label ? (label === key ? label : label + " (" + key + ")") : key;
+}
+function keyOptions(section: string, suggested: string[]): string[] {
+  return [...new Set([...suggested, ...SECTION_OPTIONS(section)])];
+}
 
 interface ProductSpecificationsFormProps {
   control: Control<ProductFormValues>;
@@ -57,7 +71,7 @@ function TechnicalSpecRow({
   });
   const valueOptions =
     template.technical_specs.value_options[watchedKey ?? ""] ??
-    template.technical_specs.suggested_keys;
+    [];
 
   return (
     <div className="flex flex-col gap-2">
@@ -67,8 +81,9 @@ function TechnicalSpecRow({
           onChange={(next) =>
             setValue(`specifications.technical_specs.${index}.key`, next, { shouldDirty: true })
           }
-          options={template.technical_specs.suggested_keys}
-          placeholder="کلید (مثال: accuracy)"
+          options={keyOptions("technical_specs", template.technical_specs.suggested_keys)}
+          getOptionLabel={(key) => keyLabel("technical_specs", key)}
+          placeholder="انتخاب یا جست‌وجوی مشخصه"
           aria-invalid={Boolean(keyError)}
         />
         <CreatableCombobox
@@ -127,24 +142,20 @@ function DimensionRow({
           onChange={(next) =>
             setValue(`specifications.dimensions.${index}.key`, next, { shouldDirty: true })
           }
-          options={template.dimensions.suggested_keys}
-          placeholder="کلید (مثال: L)"
+          options={keyOptions("dimensions", template.dimensions.suggested_keys)}
+          getOptionLabel={(key) => keyLabel("dimensions", key)}
+          placeholder="انتخاب یا جست‌وجوی بعد"
           aria-invalid={Boolean(keyError)}
         />
         <div className="relative">
           <Input
-            type="number"
-            step="any"
-            min={0}
-            dir="ltr"
-            className="pe-14 text-start tnum"
-            placeholder="0"
+            type="text"
+            dir="auto"
+            className="text-start tnum"
+            placeholder="مثال: 236 mm"
             aria-invalid={Boolean(valueError)}
             {...register(`specifications.dimensions.${index}.value` as const)}
           />
-          <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-xs font-bold text-muted-foreground">
-            mm
-          </span>
         </div>
         <Button
           type="button"
@@ -273,14 +284,22 @@ export function ProductSpecificationsForm({
               >
                 <label className="flex cursor-pointer items-center justify-between gap-3">
                   <span className="text-sm font-bold text-[#4F4F4F]">{feature.label}</span>
-                  <Switch
-                    checked={enabled}
-                    onCheckedChange={(checked) =>
-                      setValue(`specifications.featureToggles.${feature.key}`, checked, {
-                        shouldDirty: true,
-                      })
-                    }
-                  />
+                  <Select
+                    value={featureToggles[feature.key] === true ? "yes" : featureToggles[feature.key] === false ? "no" : "unknown"}
+                    onValueChange={(value) => {
+                      const next = { ...featureToggles };
+                      if (value === "unknown") delete next[feature.key];
+                      else next[feature.key] = value === "yes";
+                      setValue("specifications.featureToggles", next, { shouldDirty: true });
+                    }}
+                  >
+                    <SelectTrigger className="w-32" aria-label={feature.label}><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="unknown">نامشخص</SelectItem>
+                      <SelectItem value="yes">دارد</SelectItem>
+                      <SelectItem value="no">ندارد</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </label>
 
                 {enabled && detail?.type === "string_array" && (

@@ -1,0 +1,2153 @@
+{
+  "version": 1,
+  "source": "KARZAR_PDP_AUDIT_20261124_113415.json",
+  "source_sha256": "7ff8fb509cfd3e879049077c35b008b62b1c49c871fd33e507f3b10a1bd047c1",
+  "observed_pairs": 171,
+  "entries": [
+    {
+      "section": "dimensions",
+      "key": "L_mm",
+      "label": "بعد L",
+      "policy": "ZERO_PLACEHOLDER_CONTEXTUAL",
+      "alias": null,
+      "unit": "mm",
+      "observed": true
+    },
+    {
+      "section": "dimensions",
+      "key": "a_mm",
+      "label": "بعد a",
+      "policy": "ZERO_PLACEHOLDER_CONTEXTUAL",
+      "alias": null,
+      "unit": "mm",
+      "observed": true
+    },
+    {
+      "section": "dimensions",
+      "key": "b_mm",
+      "label": "بعد b",
+      "policy": "ZERO_PLACEHOLDER_CONTEXTUAL",
+      "alias": null,
+      "unit": "mm",
+      "observed": true
+    },
+    {
+      "section": "dimensions",
+      "key": "c_mm",
+      "label": "بعد c",
+      "policy": "ZERO_PLACEHOLDER_CONTEXTUAL",
+      "alias": null,
+      "unit": "mm",
+      "observed": true
+    },
+    {
+      "section": "dimensions",
+      "key": "d_mm",
+      "label": "بعد d",
+      "policy": "ZERO_PLACEHOLDER_CONTEXTUAL",
+      "alias": null,
+      "unit": "mm",
+      "observed": true
+    },
+    {
+      "section": "features",
+      "key": "certification",
+      "label": "اطلاعات گواهی یا ضمانت",
+      "policy": "SOURCE_REVIEW",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "pack_qty",
+      "label": "تعداد در بسته",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "piece_note",
+      "label": "شرایط فروش",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "sale_unit",
+      "label": "واحد فروش",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "dimension",
+      "label": "ابعاد",
+      "policy": "CONTEXTUAL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "length",
+      "label": "طول",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "graduation",
+      "label": "درجه‌بندی",
+      "policy": "CONTEXTUAL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "diameter",
+      "label": "قطر",
+      "policy": "CONTEXTUAL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "series",
+      "label": "سری محصول",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "thickness",
+      "label": "ضخامت",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "width",
+      "label": "عرض",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "features",
+      "key": "IP65",
+      "label": "درجه حفاظت IP65",
+      "policy": "IP_CODE",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "battery",
+      "label": "نوع باتری",
+      "policy": "DISPLAY_ALIAS",
+      "alias": "battery_type",
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "features",
+      "key": "IP67",
+      "label": "درجه حفاظت IP67",
+      "policy": "IP_CODE",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "catalog_source",
+      "label": "منبع استخراج کاتالوگ",
+      "policy": "INTERNAL_ONLY",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "max_speed_rpm",
+      "label": "حداکثر سرعت چرخش",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": "rpm",
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "mounting_bolts",
+      "label": "پیچ‌های نصب",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "outer_diameter_mm",
+      "label": "قطر خارجی",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": "mm",
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "through_hole_mm",
+      "label": "قطر سوراخ عبوری",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": "mm",
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "model",
+      "label": "مدل",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "application",
+      "label": "کاربرد",
+      "policy": "CONTEXTUAL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "hysteresis",
+      "label": "هیسترزیس",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "load",
+      "label": "بار / نیروی نگهدارنده (وابسته به ابزار)",
+      "policy": "CONTEXTUAL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "weight",
+      "label": "وزن",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "power_supply",
+      "label": "منبع تغذیه",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "size",
+      "label": "اندازه",
+      "policy": "CONTEXTUAL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "blade_quantity",
+      "label": "تعداد تیغه",
+      "policy": "CONTEXTUAL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "operating_temperature",
+      "label": "دمای کاری",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "dial_reading",
+      "label": "درجه‌بندی صفحه مدرج",
+      "policy": "CONTEXTUAL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "type",
+      "label": "نوع",
+      "policy": "CONTEXTUAL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "blade_thicknesses",
+      "label": "مقادیر تیغه‌ها",
+      "policy": "CONTEXTUAL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "capacity",
+      "label": "ظرفیت",
+      "policy": "CONTEXTUAL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "main_unit",
+      "label": "دستگاه اصلی",
+      "policy": "CONTEXTUAL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "measuring_force",
+      "label": "نیروی اندازه‌گیری",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "laser_type",
+      "label": "مشخصات لیزر",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "operation_temperature",
+      "label": "دمای کاری",
+      "policy": "DISPLAY_ALIAS",
+      "alias": "operating_temperature",
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "protection",
+      "label": "درجه حفاظت",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "IP_rating",
+      "label": "درجه حفاظت",
+      "policy": "DISPLAY_ALIAS",
+      "alias": "protection",
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "lens_quantity",
+      "label": "تعداد عدسی",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "neon_lamp_life",
+      "label": "عمر لامپ نئون",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "sampling_time",
+      "label": "زمان نمونه‌برداری",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "test_lead",
+      "label": "پراب اندازه‌گیری",
+      "policy": "CONTEXTUAL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "tip_diameter",
+      "label": "قطر نوک",
+      "policy": "CONTEXTUAL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "aaa_battery",
+      "label": "باتری AAA",
+      "policy": "SOURCE_REVIEW",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "accuracy_MPH",
+      "label": "دقت سرعت (مایل بر ساعت)",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": "mph",
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "accuracy_ft/min",
+      "label": "دقت سرعت (فوت بر دقیقه)",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": "ft/min",
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "accuracy_km/h",
+      "label": "دقت سرعت (کیلومتر بر ساعت)",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": "km/h",
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "accuracy_m/s",
+      "label": "دقت سرعت (متر بر ثانیه)",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": "m/s",
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "accuracy_°C",
+      "label": "دقت دما (درجه سلسیوس)",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": "°C",
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "accuracy_°F",
+      "label": "دقت دما (درجه فارنهایت)",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": "°F",
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "angle_accuracy",
+      "label": "دقت زاویه",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "angle_graduation",
+      "label": "درجه‌بندی زاویه",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "angle_range",
+      "label": "دامنه اندازه‌گیری زاویه",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "battery__________________1_pc",
+      "label": "باتری و اقلام همراه (نیازمند بازبینی)",
+      "policy": "SOURCE_REVIEW",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "beam_angle",
+      "label": "زاویه پرتو",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "blade_width",
+      "label": "عرض تیغه",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "clip",
+      "label": "گیره",
+      "policy": "CONTEXTUAL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "continuity_measurement",
+      "label": "آزمون پیوستگی",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "crown_height_accuracy",
+      "label": "دقت ارتفاع تاج جوش",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "crown_height_graduation",
+      "label": "درجه‌بندی ارتفاع تاج جوش",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "crown_height_range",
+      "label": "دامنه ارتفاع تاج جوش",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "curvature_workpieces",
+      "label": "انحنای قطعه کار",
+      "policy": "SOURCE_REVIEW",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "data_port",
+      "label": "درگاه انتقال داده",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "digital_measurement_accuracy",
+      "label": "دقت اندازه‌گیری دیجیتال",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "diode",
+      "label": "آزمون دیود",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "diode_measurement",
+      "label": "آزمون دیود",
+      "policy": "DISPLAY_ALIAS",
+      "alias": "diode",
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "display",
+      "label": "نمایشگر",
+      "policy": "CONTEXTUAL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "fe_zero_calibration_plate",
+      "label": "صفحه کالیبراسیون صفر فلز آهنی",
+      "policy": "CONTEXTUAL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "frequency",
+      "label": "فرکانس",
+      "policy": "CONTEXTUAL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "function_timer",
+      "label": "تایمر",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "gap_accuracy",
+      "label": "دقت فاصله",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "gap_graduation",
+      "label": "درجه‌بندی فاصله",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "gap_range",
+      "label": "دامنه فاصله",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "gauges_included",
+      "label": "گیج‌های همراه",
+      "policy": "CONTEXTUAL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "height",
+      "label": "ارتفاع",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "horizontal_stand-out",
+      "label": "طول بازشدگی افقی بدون تکیه‌گاه",
+      "policy": "CONTEXTUAL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "included_items_count",
+      "label": "تعداد اقلام همراه",
+      "policy": "CONTEXTUAL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "laser_line_width",
+      "label": "عرض خط لیزر",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "leg_height_accuracy",
+      "label": "دقت ارتفاع ساق جوش",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "leg_height_graduation",
+      "label": "درجه‌بندی ارتفاع ساق جوش",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "leg_height_range",
+      "label": "دامنه ارتفاع ساق جوش",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "length_accuracy",
+      "label": "دقت طول",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "length_graduation",
+      "label": "درجه‌بندی طول",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "length_range",
+      "label": "دامنه اندازه‌گیری طول",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "lens_diameter",
+      "label": "قطر عدسی",
+      "policy": "CONTEXTUAL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "logic_level_test",
+      "label": "آزمون سطح منطقی",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "magnetic_force",
+      "label": "نیروی مغناطیسی",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "magnetic_induction_probe_(fm)",
+      "label": "پراب القای مغناطیسی FM",
+      "policy": "SOURCE_REVIEW",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "magnification",
+      "label": "بزرگ‌نمایی",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "max_micrometer_size",
+      "label": "حداکثر اندازه میکرومتر",
+      "policy": "CONTEXTUAL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "measure_interval",
+      "label": "فاصله زمانی اندازه‌گیری",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "measurement",
+      "label": "نوع اندازه‌گیری (نیازمند بازبینی)",
+      "policy": "SOURCE_REVIEW",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "measuring_distance",
+      "label": "فاصله اندازه‌گیری",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "measuring_range_MPH",
+      "label": "دامنه سرعت (مایل بر ساعت)",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": "mph",
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "measuring_range_ft/min",
+      "label": "دامنه سرعت (فوت بر دقیقه)",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": "ft/min",
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "measuring_range_km/h",
+      "label": "دامنه سرعت (کیلومتر بر ساعت)",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": "km/h",
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "measuring_range_m/s",
+      "label": "دامنه سرعت (متر بر ثانیه)",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": "m/s",
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "measuring_range_°C",
+      "label": "دامنه دما (درجه سلسیوس)",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": "°C",
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "measuring_range_°F",
+      "label": "دامنه دما (درجه فارنهایت)",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": "°F",
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "measuring_rotary_speed",
+      "label": "دامنه سرعت دورانی",
+      "policy": "CONTEXTUAL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "memory",
+      "label": "حافظه",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "minimum_measuring_area",
+      "label": "حداقل سطح اندازه‌گیری",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "minimum_radius_of",
+      "label": "حداقل شعاع انحنا",
+      "policy": "SOURCE_REVIEW",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "minimum_substrate_____________fe",
+      "label": "حداقل ضخامت زیرلایه آهنی (پیشنهادی)",
+      "policy": "SOURCE_REVIEW",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "nfe_zero_calibration_plate",
+      "label": "صفحه کالیبراسیون صفر فلز غیرآهنی",
+      "policy": "CONTEXTUAL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "operation_altitude",
+      "label": "ارتفاع مجاز کارکرد",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "operation_environment",
+      "label": "شرایط محیط کار",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "output",
+      "label": "خروجی",
+      "policy": "CONTEXTUAL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "parallelism",
+      "label": "موازی‌بودن",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "piece_count",
+      "label": "تعداد قطعات",
+      "policy": "CONTEXTUAL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "range______line_speed",
+      "label": "دامنه سرعت خطی",
+      "policy": "SOURCE_REVIEW",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "range_per_rev",
+      "label": "دامنه اندازه‌گیری در هر دور",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "repeatability",
+      "label": "تکرارپذیری",
+      "policy": "SOURCE_REVIEW",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "resistance",
+      "label": "مقاومت الکتریکی",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "resolution_MPH",
+      "label": "رزولوشن سرعت (مایل بر ساعت)",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": "mph",
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "resolution_ft/min",
+      "label": "رزولوشن سرعت (فوت بر دقیقه)",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": "ft/min",
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "resolution_km/h",
+      "label": "رزولوشن سرعت (کیلومتر بر ساعت)",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": "km/h",
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "resolution_m/s",
+      "label": "رزولوشن سرعت (متر بر ثانیه)",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": "m/s",
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "resolution_°C",
+      "label": "رزولوشن دما (درجه سلسیوس)",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": "°C",
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "resolution_°F",
+      "label": "رزولوشن دما (درجه فارنهایت)",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": "°F",
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "screen_dimension",
+      "label": "ابعاد نمایشگر",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "self-leveling_range",
+      "label": "دامنه خودترازی",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "shank_diameter",
+      "label": "قطر دنباله",
+      "policy": "CONTEXTUAL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "specification",
+      "label": "مشخصه (نیازمند بازبینی)",
+      "policy": "SOURCE_REVIEW",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "squareness_inside",
+      "label": "گونیایی داخلی",
+      "policy": "CONTEXTUAL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "squareness_outside",
+      "label": "گونیایی خارجی",
+      "policy": "CONTEXTUAL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "storage_environment",
+      "label": "شرایط محیط نگهداری",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "storage_temperature",
+      "label": "دمای نگهداری",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "thickness_____________________nfe",
+      "label": "ضخامت زیرلایه غیرآهنی (پیشنهادی)",
+      "policy": "SOURCE_REVIEW",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "thread",
+      "label": "رزوه",
+      "policy": "CONTEXTUAL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "throat_size_accuracy",
+      "label": "دقت اندازه گلویی جوش",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "throat_size_graduation",
+      "label": "درجه‌بندی اندازه گلویی جوش",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "throat_size_range",
+      "label": "دامنه اندازه گلویی جوش",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "time_display",
+      "label": "نمایش زمان",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "undercut_depth_accuracy",
+      "label": "دقت عمق بریدگی کنار جوش",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "undercut_depth_graduation",
+      "label": "درجه‌بندی عمق بریدگی کنار جوش",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "undercut_depth_range",
+      "label": "دامنه عمق بریدگی کنار جوش",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "waterproof_level",
+      "label": "سطح مقاومت در برابر آب",
+      "policy": "CONTEXTUAL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "weld_length_accuracy",
+      "label": "دقت طول جوش",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "weld_length_graduation",
+      "label": "درجه‌بندی طول جوش",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "weld_length_range",
+      "label": "دامنه طول جوش",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "working_distance",
+      "label": "فاصله کاری",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "zero_calibration_block_for_fm_probe",
+      "label": "بلوک کالیبراسیون صفر پراب FM",
+      "policy": "SOURCE_REVIEW",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "features",
+      "key": "buttons",
+      "label": "دکمه‌های کنترلی",
+      "policy": "EMPTY_ALIAS",
+      "alias": "buttons_list",
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "features",
+      "key": "waterproof",
+      "label": "مقاومت در برابر آب",
+      "policy": "BOOLEAN_PROVENANCE",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "features",
+      "key": "auto_power_off",
+      "label": "خاموش‌شدن خودکار",
+      "policy": "BOOLEAN_PROVENANCE",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "features",
+      "key": "data_output",
+      "label": "خروجی انتقال داده",
+      "policy": "BOOLEAN_PROVENANCE",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "range",
+      "label": "دامنه اندازه‌گیری",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "accuracy",
+      "label": "دقت",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "features",
+      "key": "has_certification",
+      "label": "گواهی بازرسی",
+      "policy": "BOOLEAN_PROVENANCE",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "features",
+      "key": "has_buttons",
+      "label": "دارای دکمه",
+      "policy": "BOOLEAN_PROVENANCE",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "resolution",
+      "label": "رزولوشن",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "material",
+      "label": "جنس",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "بازه اندازه‌گیری",
+      "label": "دامنه اندازه‌گیری",
+      "policy": "DISPLAY_ALIAS",
+      "alias": "range",
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "دقت",
+      "label": "دقت",
+      "policy": "DISPLAY_ALIAS",
+      "alias": "accuracy",
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "standard",
+      "label": "استاندارد",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "features",
+      "key": "دیجیتال",
+      "label": "دیجیتال",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "measuring_range",
+      "label": "دامنه اندازه‌گیری",
+      "policy": "DISPLAY_ALIAS",
+      "alias": "range",
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "features",
+      "key": "is_original",
+      "label": "اصالت کالا",
+      "policy": "BOOLEAN_PROVENANCE",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "battery_type",
+      "label": "نوع باتری",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "features",
+      "key": "ضدآب",
+      "label": "مقاومت در برابر آب",
+      "policy": "DISPLAY_ALIAS",
+      "alias": "waterproof",
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "length_mm",
+      "label": "طول",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": "mm",
+      "observed": true
+    },
+    {
+      "section": "features",
+      "key": "شارژی",
+      "label": "قابلیت شارژ",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "features",
+      "key": "coolant_through",
+      "label": "خنک‌کاری داخلی",
+      "policy": "BOOLEAN_PROVENANCE",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "auto_power_off",
+      "label": "زمان خاموش‌شدن خودکار",
+      "policy": "DISPLAY_LABEL",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "features",
+      "key": "certification_text",
+      "label": "متن گواهی",
+      "policy": "EMPTY_ONLY",
+      "alias": null,
+      "unit": null,
+      "observed": true
+    },
+    {
+      "section": "technical_specs",
+      "key": "measurement_range",
+      "label": "دامنه اندازه‌گیری",
+      "unit": null,
+      "alias": "range",
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "technical_specs",
+      "key": "range_mm",
+      "label": "دامنه اندازه‌گیری",
+      "unit": "mm",
+      "alias": "range",
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "technical_specs",
+      "key": "accuracy_mm",
+      "label": "دقت",
+      "unit": "mm",
+      "alias": "accuracy",
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "technical_specs",
+      "key": "resolution_mm",
+      "label": "رزولوشن",
+      "unit": "mm",
+      "alias": "resolution",
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "technical_specs",
+      "key": "body_material",
+      "label": "جنس بدنه",
+      "unit": null,
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "technical_specs",
+      "key": "grade",
+      "label": "گرید",
+      "unit": null,
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "technical_specs",
+      "key": "coating",
+      "label": "پوشش",
+      "unit": null,
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "technical_specs",
+      "key": "geometry",
+      "label": "ژئومتری",
+      "unit": null,
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "technical_specs",
+      "key": "insert_shape",
+      "label": "شکل اینسرت",
+      "unit": null,
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "technical_specs",
+      "key": "corner_radius_mm",
+      "label": "شعاع گوشه",
+      "unit": "mm",
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "technical_specs",
+      "key": "diameter_mm",
+      "label": "قطر (میلی‌متر)",
+      "unit": "mm",
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "technical_specs",
+      "key": "flutes",
+      "label": "تعداد شیار یا پر",
+      "unit": null,
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "technical_specs",
+      "key": "helix_angle",
+      "label": "زاویه مارپیچ",
+      "unit": null,
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "technical_specs",
+      "key": "length_of_cut_mm",
+      "label": "طول بخش برنده",
+      "unit": "mm",
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "technical_specs",
+      "key": "point_angle",
+      "label": "زاویه نوک",
+      "unit": null,
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "technical_specs",
+      "key": "flute_length_mm",
+      "label": "طول شیار",
+      "unit": "mm",
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "technical_specs",
+      "key": "overall_length_mm",
+      "label": "طول کلی",
+      "unit": "mm",
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "technical_specs",
+      "key": "jaw_length_mm",
+      "label": "طول فک",
+      "unit": "mm",
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "technical_specs",
+      "key": "external_jaw_length_mm",
+      "label": "طول فک خارجی",
+      "unit": "mm",
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "technical_specs",
+      "key": "internal_jaw_length_mm",
+      "label": "طول فک داخلی",
+      "unit": "mm",
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "dimensions",
+      "key": "L",
+      "label": "بعد L",
+      "unit": "mm",
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "dimensions",
+      "key": "a",
+      "label": "بعد a",
+      "unit": "mm",
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "dimensions",
+      "key": "b",
+      "label": "بعد b",
+      "unit": "mm",
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "dimensions",
+      "key": "c",
+      "label": "بعد c",
+      "unit": "mm",
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "dimensions",
+      "key": "d",
+      "label": "بعد d",
+      "unit": "mm",
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "dimensions",
+      "key": "W",
+      "label": "عرض",
+      "unit": "mm",
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "dimensions",
+      "key": "H",
+      "label": "ارتفاع",
+      "unit": "mm",
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "dimensions",
+      "key": "D",
+      "label": "بعد D",
+      "unit": "mm",
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "dimensions",
+      "key": "IC",
+      "label": "قطر دایره محاطی اینسرت",
+      "unit": "mm",
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "dimensions",
+      "key": "S",
+      "label": "بعد S",
+      "unit": "mm",
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "dimensions",
+      "key": "r",
+      "label": "شعاع r",
+      "unit": "mm",
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "dimensions",
+      "key": "Lc",
+      "label": "طول بخش برنده",
+      "unit": "mm",
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "dimensions",
+      "key": "d_shank",
+      "label": "قطر دنباله",
+      "unit": "mm",
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "dimensions",
+      "key": "طول",
+      "label": "طول",
+      "unit": "mm",
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "dimensions",
+      "key": "length_mm",
+      "label": "طول",
+      "unit": "mm",
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "dimensions",
+      "key": "overall_length_mm",
+      "label": "طول کلی",
+      "unit": "mm",
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "dimensions",
+      "key": "jaw_length_mm",
+      "label": "طول فک",
+      "unit": "mm",
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "dimensions",
+      "key": "external_jaw_length_mm",
+      "label": "طول فک خارجی",
+      "unit": "mm",
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "dimensions",
+      "key": "internal_jaw_length_mm",
+      "label": "طول فک داخلی",
+      "unit": "mm",
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "features",
+      "key": "buttons_list",
+      "label": "دکمه‌های کنترلی",
+      "unit": null,
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    },
+    {
+      "section": "features",
+      "key": "thumb_roller",
+      "label": "غلتک حرکت فک",
+      "unit": null,
+      "alias": null,
+      "policy": "BOOLEAN_PROVENANCE",
+      "observed": false
+    },
+    {
+      "section": "features",
+      "key": "zero_button",
+      "label": "دکمه صفر کردن",
+      "unit": null,
+      "alias": null,
+      "policy": "BOOLEAN_PROVENANCE",
+      "observed": false
+    },
+    {
+      "section": "features",
+      "key": "mm_inch",
+      "label": "تغییر واحد میلی‌متر و اینچ",
+      "unit": null,
+      "alias": null,
+      "policy": "BOOLEAN_PROVENANCE",
+      "observed": false
+    },
+    {
+      "section": "features",
+      "key": "battery_type",
+      "label": "نوع باتری",
+      "unit": null,
+      "alias": null,
+      "policy": "DISPLAY_LABEL",
+      "observed": false
+    }
+  ],
+  "flat_labels": {
+    "L_mm": "بعد L",
+    "a_mm": "بعد a",
+    "b_mm": "بعد b",
+    "c_mm": "بعد c",
+    "d_mm": "بعد d",
+    "pack_qty": "تعداد در بسته",
+    "piece_note": "شرایط فروش",
+    "sale_unit": "واحد فروش",
+    "dimension": "ابعاد",
+    "length": "طول",
+    "graduation": "درجه‌بندی",
+    "diameter": "قطر",
+    "series": "سری محصول",
+    "thickness": "ضخامت",
+    "width": "عرض",
+    "battery": "نوع باتری",
+    "catalog_source": "منبع استخراج کاتالوگ",
+    "max_speed_rpm": "حداکثر سرعت چرخش",
+    "mounting_bolts": "پیچ‌های نصب",
+    "outer_diameter_mm": "قطر خارجی",
+    "through_hole_mm": "قطر سوراخ عبوری",
+    "model": "مدل",
+    "application": "کاربرد",
+    "hysteresis": "هیسترزیس",
+    "load": "بار / نیروی نگهدارنده (وابسته به ابزار)",
+    "weight": "وزن",
+    "power_supply": "منبع تغذیه",
+    "size": "اندازه",
+    "blade_quantity": "تعداد تیغه",
+    "operating_temperature": "دمای کاری",
+    "dial_reading": "درجه‌بندی صفحه مدرج",
+    "type": "نوع",
+    "blade_thicknesses": "مقادیر تیغه‌ها",
+    "capacity": "ظرفیت",
+    "main_unit": "دستگاه اصلی",
+    "measuring_force": "نیروی اندازه‌گیری",
+    "laser_type": "مشخصات لیزر",
+    "operation_temperature": "دمای کاری",
+    "protection": "درجه حفاظت",
+    "IP_rating": "درجه حفاظت",
+    "lens_quantity": "تعداد عدسی",
+    "neon_lamp_life": "عمر لامپ نئون",
+    "sampling_time": "زمان نمونه‌برداری",
+    "test_lead": "پراب اندازه‌گیری",
+    "tip_diameter": "قطر نوک",
+    "aaa_battery": "باتری AAA",
+    "accuracy_MPH": "دقت سرعت (مایل بر ساعت)",
+    "accuracy_ft/min": "دقت سرعت (فوت بر دقیقه)",
+    "accuracy_km/h": "دقت سرعت (کیلومتر بر ساعت)",
+    "accuracy_m/s": "دقت سرعت (متر بر ثانیه)",
+    "accuracy_°C": "دقت دما (درجه سلسیوس)",
+    "accuracy_°F": "دقت دما (درجه فارنهایت)",
+    "angle_accuracy": "دقت زاویه",
+    "angle_graduation": "درجه‌بندی زاویه",
+    "angle_range": "دامنه اندازه‌گیری زاویه",
+    "battery__________________1_pc": "باتری و اقلام همراه (نیازمند بازبینی)",
+    "beam_angle": "زاویه پرتو",
+    "blade_width": "عرض تیغه",
+    "clip": "گیره",
+    "continuity_measurement": "آزمون پیوستگی",
+    "crown_height_accuracy": "دقت ارتفاع تاج جوش",
+    "crown_height_graduation": "درجه‌بندی ارتفاع تاج جوش",
+    "crown_height_range": "دامنه ارتفاع تاج جوش",
+    "curvature_workpieces": "انحنای قطعه کار",
+    "data_port": "درگاه انتقال داده",
+    "digital_measurement_accuracy": "دقت اندازه‌گیری دیجیتال",
+    "diode": "آزمون دیود",
+    "diode_measurement": "آزمون دیود",
+    "display": "نمایشگر",
+    "fe_zero_calibration_plate": "صفحه کالیبراسیون صفر فلز آهنی",
+    "frequency": "فرکانس",
+    "function_timer": "تایمر",
+    "gap_accuracy": "دقت فاصله",
+    "gap_graduation": "درجه‌بندی فاصله",
+    "gap_range": "دامنه فاصله",
+    "gauges_included": "گیج‌های همراه",
+    "height": "ارتفاع",
+    "horizontal_stand-out": "طول بازشدگی افقی بدون تکیه‌گاه",
+    "included_items_count": "تعداد اقلام همراه",
+    "laser_line_width": "عرض خط لیزر",
+    "leg_height_accuracy": "دقت ارتفاع ساق جوش",
+    "leg_height_graduation": "درجه‌بندی ارتفاع ساق جوش",
+    "leg_height_range": "دامنه ارتفاع ساق جوش",
+    "length_accuracy": "دقت طول",
+    "length_graduation": "درجه‌بندی طول",
+    "length_range": "دامنه اندازه‌گیری طول",
+    "lens_diameter": "قطر عدسی",
+    "logic_level_test": "آزمون سطح منطقی",
+    "magnetic_force": "نیروی مغناطیسی",
+    "magnetic_induction_probe_(fm)": "پراب القای مغناطیسی FM",
+    "magnification": "بزرگ‌نمایی",
+    "max_micrometer_size": "حداکثر اندازه میکرومتر",
+    "measure_interval": "فاصله زمانی اندازه‌گیری",
+    "measurement": "نوع اندازه‌گیری (نیازمند بازبینی)",
+    "measuring_distance": "فاصله اندازه‌گیری",
+    "measuring_range_MPH": "دامنه سرعت (مایل بر ساعت)",
+    "measuring_range_ft/min": "دامنه سرعت (فوت بر دقیقه)",
+    "measuring_range_km/h": "دامنه سرعت (کیلومتر بر ساعت)",
+    "measuring_range_m/s": "دامنه سرعت (متر بر ثانیه)",
+    "measuring_range_°C": "دامنه دما (درجه سلسیوس)",
+    "measuring_range_°F": "دامنه دما (درجه فارنهایت)",
+    "measuring_rotary_speed": "دامنه سرعت دورانی",
+    "memory": "حافظه",
+    "minimum_measuring_area": "حداقل سطح اندازه‌گیری",
+    "minimum_radius_of": "حداقل شعاع انحنا",
+    "minimum_substrate_____________fe": "حداقل ضخامت زیرلایه آهنی (پیشنهادی)",
+    "nfe_zero_calibration_plate": "صفحه کالیبراسیون صفر فلز غیرآهنی",
+    "operation_altitude": "ارتفاع مجاز کارکرد",
+    "operation_environment": "شرایط محیط کار",
+    "output": "خروجی",
+    "parallelism": "موازی‌بودن",
+    "piece_count": "تعداد قطعات",
+    "range______line_speed": "دامنه سرعت خطی",
+    "range_per_rev": "دامنه اندازه‌گیری در هر دور",
+    "repeatability": "تکرارپذیری",
+    "resistance": "مقاومت الکتریکی",
+    "resolution_MPH": "رزولوشن سرعت (مایل بر ساعت)",
+    "resolution_ft/min": "رزولوشن سرعت (فوت بر دقیقه)",
+    "resolution_km/h": "رزولوشن سرعت (کیلومتر بر ساعت)",
+    "resolution_m/s": "رزولوشن سرعت (متر بر ثانیه)",
+    "resolution_°C": "رزولوشن دما (درجه سلسیوس)",
+    "resolution_°F": "رزولوشن دما (درجه فارنهایت)",
+    "screen_dimension": "ابعاد نمایشگر",
+    "self-leveling_range": "دامنه خودترازی",
+    "shank_diameter": "قطر دنباله",
+    "specification": "مشخصه (نیازمند بازبینی)",
+    "squareness_inside": "گونیایی داخلی",
+    "squareness_outside": "گونیایی خارجی",
+    "storage_environment": "شرایط محیط نگهداری",
+    "storage_temperature": "دمای نگهداری",
+    "thickness_____________________nfe": "ضخامت زیرلایه غیرآهنی (پیشنهادی)",
+    "thread": "رزوه",
+    "throat_size_accuracy": "دقت اندازه گلویی جوش",
+    "throat_size_graduation": "درجه‌بندی اندازه گلویی جوش",
+    "throat_size_range": "دامنه اندازه گلویی جوش",
+    "time_display": "نمایش زمان",
+    "undercut_depth_accuracy": "دقت عمق بریدگی کنار جوش",
+    "undercut_depth_graduation": "درجه‌بندی عمق بریدگی کنار جوش",
+    "undercut_depth_range": "دامنه عمق بریدگی کنار جوش",
+    "waterproof_level": "سطح مقاومت در برابر آب",
+    "weld_length_accuracy": "دقت طول جوش",
+    "weld_length_graduation": "درجه‌بندی طول جوش",
+    "weld_length_range": "دامنه طول جوش",
+    "working_distance": "فاصله کاری",
+    "zero_calibration_block_for_fm_probe": "بلوک کالیبراسیون صفر پراب FM",
+    "range": "دامنه اندازه‌گیری",
+    "accuracy": "دقت",
+    "resolution": "رزولوشن",
+    "material": "جنس",
+    "بازه اندازه‌گیری": "دامنه اندازه‌گیری",
+    "دقت": "دقت",
+    "standard": "استاندارد",
+    "measuring_range": "دامنه اندازه‌گیری",
+    "battery_type": "نوع باتری",
+    "length_mm": "طول",
+    "auto_power_off": "خاموش‌شدن خودکار",
+    "measurement_range": "دامنه اندازه‌گیری",
+    "range_mm": "دامنه اندازه‌گیری",
+    "accuracy_mm": "دقت",
+    "resolution_mm": "رزولوشن",
+    "body_material": "جنس بدنه",
+    "grade": "گرید",
+    "coating": "پوشش",
+    "geometry": "ژئومتری",
+    "insert_shape": "شکل اینسرت",
+    "corner_radius_mm": "شعاع گوشه",
+    "diameter_mm": "قطر (میلی‌متر)",
+    "flutes": "تعداد شیار یا پر",
+    "helix_angle": "زاویه مارپیچ",
+    "length_of_cut_mm": "طول بخش برنده",
+    "point_angle": "زاویه نوک",
+    "flute_length_mm": "طول شیار",
+    "overall_length_mm": "طول کلی",
+    "jaw_length_mm": "طول فک",
+    "external_jaw_length_mm": "طول فک خارجی",
+    "internal_jaw_length_mm": "طول فک داخلی",
+    "L": "بعد L",
+    "a": "بعد a",
+    "b": "بعد b",
+    "c": "بعد c",
+    "d": "بعد d",
+    "W": "عرض",
+    "H": "ارتفاع",
+    "D": "بعد D",
+    "IC": "قطر دایره محاطی اینسرت",
+    "S": "بعد S",
+    "r": "شعاع r",
+    "Lc": "طول بخش برنده",
+    "d_shank": "قطر دنباله",
+    "طول": "طول",
+    "certification": "اطلاعات گواهی یا ضمانت",
+    "IP65": "درجه حفاظت IP65",
+    "IP67": "درجه حفاظت IP67",
+    "buttons": "دکمه‌های کنترلی",
+    "waterproof": "مقاومت در برابر آب",
+    "data_output": "خروجی انتقال داده",
+    "has_certification": "گواهی بازرسی",
+    "has_buttons": "دارای دکمه",
+    "دیجیتال": "دیجیتال",
+    "is_original": "اصالت کالا",
+    "ضدآب": "مقاومت در برابر آب",
+    "شارژی": "قابلیت شارژ",
+    "coolant_through": "خنک‌کاری داخلی",
+    "certification_text": "متن گواهی",
+    "buttons_list": "دکمه‌های کنترلی",
+    "thumb_roller": "غلتک حرکت فک",
+    "zero_button": "دکمه صفر کردن",
+    "mm_inch": "تغییر واحد میلی‌متر و اینچ"
+  }
+}

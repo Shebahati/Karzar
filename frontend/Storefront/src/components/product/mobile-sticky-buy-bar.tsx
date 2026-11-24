@@ -12,6 +12,7 @@ import {
   useProductQuoteQty,
 } from "@/components/product/use-product-cart-qty";
 import type { ProductDetail } from "@/types/product";
+import { isInvalidPdpPrice, hasValidCompareAtPrice } from "@/lib/pdp-price";
 
 /**
  * Fixed purchase bar for phones — sits above the mobile bottom nav.
@@ -29,7 +30,18 @@ export function MobileStickyBuyBar({ product }: { product: ProductDetail }) {
   const outOfStock = !product.availability;
   const hasDiscount =
     Boolean(product.discount_percent && product.discount_percent > 0) &&
-    Boolean(product.original_price);
+    hasValidCompareAtPrice(product.base_price, product.original_price);
+
+  if (isInvalidPdpPrice(product.base_price)) {
+    return (
+      <div className="mobile-dock" role="region" aria-label="خرید سریع محصول">
+        <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+          <p className="text-sm font-bold text-foreground">قیمت فعلاً قابل ارائه نیست</p>
+          <Button disabled size="lg">خرید غیرفعال</Button>
+        </div>
+      </div>
+    );
+  }
 
   const handleQuote = () => {
     if (outOfStock) return;

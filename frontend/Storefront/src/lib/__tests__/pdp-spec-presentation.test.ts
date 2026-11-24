@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { buildPdpSpecPresentation } from "@/lib/pdp-spec-presentation";
+import registry from "@/lib/pdp-spec-registry.json";
+import type { ProductSpecifications } from "@/types/product";
+
+function make(technical_specs: ProductSpecifications["technical_specs"] = [], dimensions: ProductSpecifications["dimensions"] = [], features: ProductSpecifications["features"] = {}): ProductSpecifications {
+  return {technical_specs,dimensions,features};
+}
+describe("PDP audited projection", () => {
+  it("covers the complete 171 observed section/key pairs", () => {
+    expect(registry.entries.filter(e=>e.observed)).toHaveLength(171);
+    expect(new Set(registry.entries.map(e=>e.section+":"+e.key)).size).toBe(registry.entries.length);
+  });
+  it("deduplicates equal aliases without changing raw input", () => {
+    const input=make([{key:"battery",value:"CR2032"},{key:"battery_type",value:"CR2032"}]);
+    const before=JSON.stringify(input);
+    const {rows}=buildPdpSpecPresentation(input);
+    expect(rows.map(r=>[r.label,r.value])).toEqual([["نوع باتری","CR2032"]]);
+    expect(JSON.stringify(input)).toBe(before);
+  });
+  it("does not choose between conflicting aliases", () => {
+    const result=buildPdpSpecPresentation(make([{key:"battery",value:"CR2032"},{key:"battery_type",value:"SR44"}]));
+    expect(result.rows).toHaveLength(0);
+    expect(result.issues.map(i=>i.reason)).toEqual(["conflict","conflict"]);
+  });
+  it("hides legacy zero placeholders but keeps valid zeros and verified negative facts", () => {
+    const result=buildPdpSpecPresentation({...make([{key:"accuracy",value:"0"}],[{key:"L_mm",value:"0.0"},{key:"a_mm",value:"21"}],{waterproof:false,data_output:false}),pdp_verified_feature_keys:["data_output"]});
+    expect(result.rows.map(r=>[r.label,r.value])).toEqual([["دقت","0"],["بعد a","21 میلی‌متر"],["خروجی انتقال داده","ندارد"]]);
+    expect(result.issues.map(i=>i.reason)).toContain("unverified_negative");
+  });
+  it("never leaks raw keys, internal sources, malformed extracted values, or missing values", () => {
+    const result=buildPdpSpecPresentation(make([{key:"unknown_key",value:"secret"},{key:"catalog_source",value:"internal"},{key:"graduation",value:"of blade: 1mm and"},{key:"battery",value:"None"}]));
+    expect(result.rows).toHaveLength(0);
+    expect(result.issues.map(i=>i.reason)).toContain("unmapped");
+    expect(result.issues.map(i=>i.reason)).toContain("invalid_value");
+  });
+  it("preserves industrial codes and uses explicit units only", () => {
+    const result=buildPdpSpecPresentation(make([{key:"standard",value:"DIN 862"},{key:"resolution",value:'0.01mm/0.0005"'},{key:"max_speed_rpm",value:"4800"}], [{key:"overall_length_mm",value:"236 mm"}]));
+    expect(result.rows.map(r=>r.value)).toEqual(["0.01 میلی‌متر/0.0005 اینچ","DIN 862","4800 دور بر دقیقه","236 میلی‌متر"]);
+  });
+  it("translates reviewed materials and preserves standardized codes", () => {
+    const {rows}=buildPdpSpecPresentation(make([{key:"material",value:"carbon steel"},{key:"standard",value:"ISO1502"}]));
+    expect(rows.map(r=>r.value)).toEqual(["فولاد کربنی","ISO1502"]);
+  });
+  it("does not present a model list as a measured accuracy", () => {
+    const result=buildPdpSpecPresentation(make([{key:"accuracy",value:"models: 9561-50B, 9561-70B"}]));
+    expect(result.rows).toHaveLength(0);
+    expect(result.issues[0]?.reason).toBe("source_review");
+  });
+  it("translates a reviewed free-text measurement without changing its numbers", () => {
+    const {rows}=buildPdpSpecPresentation(make([{key:"accuracy",value:"0.1 pixel"}]));
+    expect(rows[0]?.value).toBe("0.1 پیکسل");
+  });
+
+});

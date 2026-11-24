@@ -11,6 +11,7 @@ import {
   useProductQuoteQty,
 } from "@/components/product/use-product-cart-qty";
 import type { ProductDetail } from "@/types/product";
+import { isInvalidPdpPrice } from "@/lib/pdp-price";
 
 /**
  * Two-lane purchase:
@@ -36,6 +37,15 @@ export function TwoLaneActions({
 
   const hasPrice = product.base_price != null;
   const outOfStock = !product.availability;
+
+  if (isInvalidPdpPrice(product.base_price)) {
+    return (
+      <div className="flex flex-col gap-2" {...(mainAtcMarker ? { "data-pdp-main-purchase": "" } : {})}>
+        <Button size="md" className="h-11 w-full" disabled>خرید فعلاً امکان‌پذیر نیست</Button>
+        <Link href="/contact" className="text-xs text-muted-foreground underline">تماس با کارزار</Link>
+      </div>
+    );
+  }
 
   const handleFirstCartAdd = () => {
     cart.addOne();

@@ -77,8 +77,8 @@ export const specificationsFormSchema = z.object({
 function isBlankOrValidUrl(value: string): boolean {
   if (value.trim() === "") return true;
   try {
-    new URL(value.trim());
-    return true;
+    const url = new URL(value.trim());
+    return url.protocol === "http:" || url.protocol === "https:";
   } catch {
     return false;
   }
@@ -108,7 +108,7 @@ function validateKeyValueRows(
       });
     }
     if (hasKey) {
-      const normalized = entry.key.toLowerCase();
+      const normalized = entry.key.normalize("NFC");
       if (seen.has(normalized)) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
@@ -143,15 +143,8 @@ function validateDimensionRows(
         message: "مقدار عددی را وارد کنید.",
       });
     }
-    if (hasKey && hasValue && Number.isNaN(Number(entry.value))) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["specifications", "dimensions", index, "value"],
-        message: "مقدار باید عددی باشد.",
-      });
-    }
     if (hasKey) {
-      const normalized = entry.key.toLowerCase();
+      const normalized = entry.key.normalize("NFC");
       if (seen.has(normalized)) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
@@ -164,7 +157,10 @@ function validateDimensionRows(
   });
 }
 
-export function createProductFormSchema(template?: CategorySpecTemplate | null) {
+export function createProductFormSchema(
+  template?: CategorySpecTemplate | null,
+  options?: { validateSpecifications?: boolean; originalProduct?: ProductDetail },
+) {
   return z
     .object({
       sku: z
@@ -205,14 +201,22 @@ export function createProductFormSchema(template?: CategorySpecTemplate | null) 
       specifications: specificationsFormSchema,
     })
     .superRefine((data, ctx) => {
-      validateKeyValueRows(data.specifications.technical_specs, "technical_specs", ctx);
-      validateDimensionRows(data.specifications.dimensions, ctx);
+      if (options?.validateSpecifications === false) return;
+      const previous = options?.originalProduct ? productDetailToFormValues(options.originalProduct).specifications : null;
+      if (!previous || !equalFormValue(data.specifications.technical_specs.map(r=>({key:r.key.trim(),value:r.value.trim()})), previous.technical_specs.map(r=>({key:r.key.trim(),value:r.value.trim()})))) {
+        validateKeyValueRows(data.specifications.technical_specs, "technical_specs", ctx);
+      }
+      if (!previous || !equalFormValue(data.specifications.dimensions.map(r=>({key:r.key.trim(),value:r.value.trim()})), previous.dimensions.map(r=>({key:r.key.trim(),value:r.value.trim()})))) {
+        validateDimensionRows(data.specifications.dimensions, ctx);
+      }
 
       if (template) {
         for (const feature of template.features) {
           if (!feature.detail) continue;
           const enabled = data.specifications.featureToggles[feature.key];
           if (!enabled) continue;
+          if (previous && previous.featureToggles[feature.key] === enabled &&
+              equalFormValue(previous.featureDetails[feature.detail.key], data.specifications.featureDetails[feature.detail.key])) continue;
 
           const detailValue = data.specifications.featureDetails[feature.detail.key];
           if (feature.detail.type === "string_array") {
@@ -285,52 +289,119 @@ function parseNullableNumber(value: string): number | null {
   return Number.isNaN(n) ? null : n;
 }
 
+const VERIFIED_FEATURE_KEYS = "pdp_verified_feature_keys";
+
+function jsonRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function rawRows(value: unknown): Record<string, unknown> {
+  if (Array.isArray(value)) {
+    return Object.fromEntries(value.flatMap((row) => {
+      const r = jsonRecord(row);
+      return typeof r.key === "string" && r.key ? [[r.key, r.value]] : [];
+    }));
+  }
+  return jsonRecord(value);
+}
+
+function dimensionStorageValue(value: string): string | number {
+  const trimmed = value.trim();
+  const numeric = Number(trimmed);
+  return trimmed && /^[-+]?\d+(?:\.\d+)?$/.test(trimmed) && Number.isFinite(numeric)
+    ? numeric : trimmed;
+}
+
+function verifiedKeys(raw: Record<string, unknown>): Set<string> {
+  const value = raw[VERIFIED_FEATURE_KEYS];
+  return new Set(Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : []);
+}
+
+function equalFormValue(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
 export function buildSpecificationsPayload(
   specs: SpecificationsFormValues,
-  template?: CategorySpecTemplate | null,
+  _template?: CategorySpecTemplate | null,
 ): Record<string, unknown> {
+  void _template;
   const technical_specs = specs.technical_specs
     .filter((row) => row.key.trim() && row.value.trim())
     .map((row) => ({ key: row.key.trim(), value: row.value.trim() }));
-
   const dimensions = specs.dimensions
     .filter((row) => row.key.trim() && row.value.trim() !== "")
-    .map((row) => ({
-      key: row.key.trim(),
-      value: Number(row.value),
-    }));
-
+    .map((row) => ({ key: row.key.trim(), value: dimensionStorageValue(row.value) }));
   const features: Record<string, unknown> = { ...specs.featureToggles };
-
-  if (template) {
-    for (const feature of template.features) {
-      features[feature.key] = Boolean(specs.featureToggles[feature.key]);
-      if (feature.detail) {
-        const detailKey = feature.detail.key;
-        if (specs.featureToggles[feature.key]) {
-          const raw = specs.featureDetails[detailKey];
-          if (feature.detail.type === "string_array") {
-            features[detailKey] = Array.isArray(raw)
-              ? raw.map((s) => s.trim()).filter(Boolean)
-              : [];
-          } else {
-            features[detailKey] = typeof raw === "string" ? raw.trim() : "";
-          }
-        } else {
-          delete features[detailKey];
-        }
-      }
-    }
-  } else {
-    Object.assign(features, specs.featureToggles);
-    Object.entries(specs.featureDetails).forEach(([key, value]) => {
-      if (Array.isArray(value) ? value.length > 0 : String(value).trim()) {
-        features[key] = value;
-      }
-    });
+  for (const [key, value] of Object.entries(specs.featureDetails)) {
+    const clean = Array.isArray(value) ? value.map((v) => v.trim()).filter(Boolean) : value.trim();
+    if (clean.length) features[key] = clean;
   }
+  return { technical_specs, dimensions, features, [VERIFIED_FEATURE_KEYS]: Object.keys(specs.featureToggles) };
+}
 
-  return { technical_specs, features, dimensions };
+/** Preserve raw JSON outside deliberately edited fields. */
+export function buildEditedSpecificationsPayload(
+  specs: SpecificationsFormValues,
+  original: ProductDetail,
+): Record<string, unknown> {
+  const raw = jsonRecord(original.specifications);
+  const before = productDetailToFormValues(original).specifications;
+  const result: Record<string, unknown> = { ...raw };
+  for (const section of ["technical_specs", "dimensions"] as const) {
+    const cleanRows = (rows: {key: string; value: string}[]) =>
+      rows.map(row => ({key: row.key.trim(), value: row.value.trim()}));
+    if (equalFormValue(cleanRows(specs[section]), cleanRows(before[section]))) continue;
+    const old = rawRows(raw[section]);
+    const baseline = new Map(before[section].map((row) => [row.key.trim(), row]));
+    if (baseline.size !== before[section].length) {
+      throw new Error("Legacy specification keys collide after trimming; review required");
+    }
+    const next = Object.fromEntries(specs[section].flatMap((row) => {
+      const key = row.key.trim();
+      const value = row.value.trim();
+      const previous = baseline.get(key);
+      const rawKey = previous?.key ?? key;
+      const unchanged = Object.prototype.hasOwnProperty.call(old, rawKey) && previous?.value.trim() === value;
+      if (!unchanged && (!key || !value)) return [];
+      return [[rawKey, unchanged ? old[rawKey] : section === "dimensions" ? dimensionStorageValue(value) : value]];
+    }));
+    result[section] = next;
+  }
+  const features = { ...jsonRecord(raw.features) };
+  const verified = verifiedKeys(raw);
+  let changed = false;
+  for (const key of new Set([...Object.keys(before.featureToggles), ...Object.keys(specs.featureToggles)])) {
+    const previous = before.featureToggles[key];
+    const value = specs.featureToggles[key];
+    if (previous === value) continue;
+    changed = true;
+    if (typeof value === "boolean") {
+      features[key] = value;
+      verified.add(key);
+    } else {
+      delete features[key];
+      verified.delete(key);
+    }
+  }
+  for (const key of new Set([...Object.keys(before.featureDetails), ...Object.keys(specs.featureDetails)])) {
+    const value = specs.featureDetails[key];
+    if (equalFormValue(value, before.featureDetails[key])) continue;
+    changed = true;
+    const clean = Array.isArray(value) ? value.map((v) => v.trim()).filter(Boolean) : value?.trim();
+    if (clean?.length) features[key] = clean;
+    else delete features[key];
+  }
+  if (changed) {
+    if (Array.isArray(raw.features) && raw.features.length > 0) {
+      throw new Error("برای ویرایش ویژگی‌های آرایه‌ای قدیمی ابتدا باید ساختار آن‌ها بررسی شود؛ داده‌های قبلی حفظ شدند.");
+    }
+    result.features = features;
+    result[VERIFIED_FEATURE_KEYS] = [...verified];
+  }
+  return result;
 }
 
 export function toProductCreatePayload(
@@ -371,13 +442,16 @@ export function toProductCreatePayload(
 export function toProductUpdatePayload(
   values: ProductFormValues,
   template?: CategorySpecTemplate | null,
-  options?: { brandChanged?: boolean },
+  options?: { brandChanged?: boolean; specificationsChanged?: boolean; originalProduct?: ProductDetail },
 ): ProductUpdatePayload {
   // FE-A-21: availability is owned by ProductStockSection (PUT /availability), not form save.
   // A reset/partially populated edit form must never clear a persisted brand.
   // Send brand_id only after a deliberate brand-field edit (React Hook Form dirty state).
-  const { is_available: _availability, brand_id: _brandId, ...rest } =
+  const { is_available: _availability, brand_id: _brandId, specifications: _specifications, ...rest } =
     toProductCreatePayload(values, template);
+  void _availability;
+  void _brandId;
+  void _specifications;
   const override = values.hesabfa_category_override_code.trim();
   let brandUpdate: Pick<ProductUpdatePayload, "brand_id"> = {};
   if (options?.brandChanged) {
@@ -387,22 +461,29 @@ export function toProductUpdatePayload(
     }
     brandUpdate = { brand_id: brandId };
   }
+  let specUpdate: Pick<ProductUpdatePayload, "specifications"> = {};
+  if (options?.specificationsChanged) {
+    if (!options.originalProduct) throw new Error("Original specifications required for a safe edit");
+    specUpdate = { specifications: buildEditedSpecificationsPayload(values.specifications, options.originalProduct) };
+  }
   return {
     ...rest,
     ...brandUpdate,
+    ...specUpdate,
     hesabfa_category_override_code: override || null,
   };
 }
 
 export function productDetailToFormValues(detail: ProductDetail): ProductFormValues {
-  const specs = detail.specifications as Record<string, unknown>;
-  const rawFeatures = (specs.features as Record<string, unknown>) ?? {};
+  const specs = jsonRecord(detail.specifications);
+  const verified = verifiedKeys(specs);
+  const rawFeatures = jsonRecord(specs.features);
   const featureToggles: Record<string, boolean> = {};
   const featureDetails: Record<string, string | string[]> = {};
 
   for (const [key, value] of Object.entries(rawFeatures)) {
     if (typeof value === "boolean") {
-      featureToggles[key] = value;
+      if (value || verified.has(key)) featureToggles[key] = value;
     } else if (Array.isArray(value)) {
       featureDetails[key] = value.map(String);
     } else if (typeof value === "string") {

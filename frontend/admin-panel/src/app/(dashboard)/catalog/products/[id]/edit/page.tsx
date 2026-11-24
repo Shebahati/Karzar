@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Controller, useForm, useWatch } from "react-hook-form";
@@ -31,7 +31,6 @@ import { ProductSpecificationsForm } from "@/features/catalog/components/product
 import {
   createProductFormSchema,
   productFormDefaults,
-  productFormSchema,
   productDetailToFormValues,
   toProductUpdatePayload,
   type ProductFormValues,
@@ -43,7 +42,6 @@ import {
   useProduct,
   useUpdateProduct,
 } from "@/features/catalog/queries";
-import { defaultSpecificationsFromTemplate } from "@/features/catalog/utils/specifications";
 import { ApiError } from "@/lib/api-client";
 import { STOCK_UNITS, STOCK_UNIT_LABELS } from "@/types/product";
 
@@ -51,7 +49,6 @@ export default function EditProductPage() {
   const router = useRouter();
   const params = useParams();
   const productId = Number(params.id);
-  const initialCategoryRef = useRef<number | null>(null);
 
   const { data: product, isPending: productLoading } = useProduct(productId);
   const { data: flatCategories = [], isPending: categoriesLoading } = useFlatCategories();
@@ -59,7 +56,7 @@ export default function EditProductPage() {
   const updateProduct = useUpdateProduct();
 
   const form = useForm<ProductFormValues>({
-    resolver: zodResolver(productFormSchema),
+    resolver: zodResolver(createProductFormSchema(null, { validateSpecifications: false })),
     defaultValues: productFormDefaults,
     mode: "onBlur",
   });
@@ -89,19 +86,11 @@ export default function EditProductPage() {
   useEffect(() => {
     if (!product) return;
     form.reset(productDetailToFormValues(product));
-    initialCategoryRef.current = product.category_id;
   }, [product, form]);
 
-  useEffect(() => {
-    if (!specTemplate || !numericCategoryId) return;
-    if (initialCategoryRef.current === numericCategoryId) return;
-    setValue("specifications", defaultSpecificationsFromTemplate(specTemplate), {
-      shouldDirty: true,
-    });
-  }, [specTemplate, numericCategoryId, setValue]);
-
   async function onSubmit(values: ProductFormValues) {
-    const schema = createProductFormSchema(specTemplate ?? null);
+    const specificationsChanged = Boolean(dirtyFields.specifications);
+    const schema = createProductFormSchema(specTemplate ?? null, { validateSpecifications: specificationsChanged, originalProduct: product });
     const parsed = schema.safeParse(values);
 
     if (!parsed.success) {
@@ -131,6 +120,8 @@ export default function EditProductPage() {
     try {
       const payload = toProductUpdatePayload(parsed.data, specTemplate ?? null, {
         brandChanged,
+        specificationsChanged,
+        originalProduct: product,
       });
       const updated = await updateProduct.mutateAsync({ id: productId, payload });
       toast.success("محصول به‌روزرسانی شد", {
@@ -146,7 +137,11 @@ export default function EditProductPage() {
         }
         toast.error("به‌روزرسانی محصول ناموفق بود", { description: err.message });
       } else {
-        toast.error("خطای غیرمنتظره", { description: "لطفاً دوباره تلاش کنید." });
+        toast.error("به‌روزرسانی محصول ناموفق بود", {
+          description: err instanceof Error && err.message.includes("ویژگی‌های آرایه‌ای قدیمی")
+            ? err.message
+            : "لطفاً دوباره تلاش کنید.",
+        });
       }
     }
   }

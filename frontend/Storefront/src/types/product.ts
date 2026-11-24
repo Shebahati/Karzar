@@ -44,13 +44,15 @@ export interface SpecItem {
 export interface ProductSpecifications {
   technical_specs: SpecItem[];
   dimensions: SpecItem[];
-  features: Record<string, boolean | string>;
+  features: Record<string, boolean | string | number | (boolean | string | number)[]>;
+  /** Explicitly verified feature assertions, not legacy template defaults. */
+  pdp_verified_feature_keys?: string[];
   /**
    * Soft accessory labels / codes from catalog JSONB.
    * Often empty — PDP must still render an honest empty slot (FE-002 / Bible conflict matrix).
    * Evidence: docs/examples/sample_product.json, docs/FRONTEND_INTEGRATION.md.
    */
-  optional_accessories?: string[];
+  optional_accessories?: (string | number | SpecItem)[];
 }
 
 export interface ProductSummary {

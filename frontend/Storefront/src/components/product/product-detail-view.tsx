@@ -33,7 +33,6 @@ import {
   useProduct,
 } from "@/features/catalog/queries";
 import { categoryHref } from "@/config/nav-groups";
-import { getFeatureLabel, useFeatureLabelsReady } from "@/lib/feature-labels";
 import {
   filterEditorialDescription,
   hasRenderableSpecs,
@@ -41,6 +40,7 @@ import {
 } from "@/lib/pdp-description";
 import { cn, formatNumber, formatToman } from "@/lib/utils";
 import type { ProductDetail } from "@/types/product";
+import { isInvalidPdpPrice, hasValidCompareAtPrice } from "@/lib/pdp-price";
 
 const easePremium = [0.22, 1, 0.36, 1] as const;
 
@@ -67,7 +67,6 @@ export function ProductDetailView({ id }: { id: number }) {
   const { data: categories = [] } = useFlatCategories();
   const { data: brands = [] } = useBrands();
   const reducedMotion = useReducedMotion();
-  useFeatureLabelsReady();
 
   if (isLoading) return <DetailSkeleton />;
 
@@ -320,7 +319,7 @@ export function ProductDetailView({ id }: { id: number }) {
             </h1>
 
             {product.short_description ? (
-              <p className="mt-2.5 text-sm leading-7 text-foreground/80 max-lg:mt-2 max-lg:line-clamp-3 max-lg:leading-6 [@media(max-height:800px)]:mt-2 [@media(max-height:800px)]:line-clamp-2 [@media(max-height:800px)]:leading-6">
+              <p className="mt-2.5 whitespace-pre-line break-words text-sm leading-7 text-foreground/80 max-lg:mt-2 max-lg:leading-6">
                 {product.short_description}
               </p>
             ) : null}
@@ -385,7 +384,7 @@ export function ProductDetailView({ id }: { id: number }) {
                 >
                   {keySpecs.map((spec) => (
                     <li
-                      key={`${spec.key}-${spec.value}`}
+                      key={spec.section + ":" + spec.key}
                       className={cn(
                         "grid grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] gap-3 py-2 text-[13px]",
                         "first:pt-0 last:pb-0",
@@ -399,10 +398,10 @@ export function ProductDetailView({ id }: { id: number }) {
                           aria-hidden
                           className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#D02327] max-lg:hidden"
                         />
-                        {getFeatureLabel(spec.key)}
+                        {spec.label}
                       </span>
                       <span className="text-end font-semibold tracking-tight text-foreground max-lg:ps-2 max-lg:text-[13px] max-lg:leading-snug">
-                        {spec.value}
+                        <bdi dir="auto">{spec.value}</bdi>
                       </span>
                     </li>
                   ))}
@@ -522,8 +521,7 @@ export function ProductDetailView({ id }: { id: number }) {
             >
               <SectionHeading
                 id="pdp-specs-heading"
-                title="مشخصات فنی"
-                subtitle="جدول مشخصات منبع اصلی است؛ توضیحات تحریریه جداگانه نمایش داده می‌شود"
+                title={hasRenderableSpecs(product.specifications) ? "مشخصات فنی ابزار" : "معرفی و راهنمای محصول"}
               />
               <ProductSpecTabs
                 specifications={product.specifications}
@@ -615,12 +613,17 @@ function PdpBuyCard({
       />
 
       <div className="border-b border-steel/[0.08] pb-3 pt-3.5 sm:pb-3.5 sm:pt-4 [@media(max-height:800px)]:pb-2.5 [@media(max-height:800px)]:pt-3">
-        {hasPrice ? (
+        {isInvalidPdpPrice(product.base_price) ? (
+          <div>
+            <p className="text-[10px] font-medium text-steel">قیمت این محصول</p>
+            <p className="mt-1 text-[15px] font-bold leading-snug text-primary">قیمت فعلاً قابل ارائه نیست</p>
+          </div>
+        ) : hasPrice ? (
           <div>
             <p className="text-[10px] font-medium tracking-[0.04em] text-steel">
               قیمت
             </p>
-            {product.original_price && (
+            {hasValidCompareAtPrice(product.base_price, product.original_price) && (
               <div className="mt-1 flex flex-wrap items-center gap-2">
                 <span className="text-xs font-medium text-[#D02327]/55 line-through tnum">
                   {formatToman(product.original_price)}

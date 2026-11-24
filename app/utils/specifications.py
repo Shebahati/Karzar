@@ -80,8 +80,18 @@ def normalize_specifications_for_api(
         features = {
             str(key): value
             for key, value in features_raw.items()
-            if isinstance(value, bool | str | int | float)
+            if audience == "admin"
+            or isinstance(value, bool | str | int | float)
+            or (
+                isinstance(value, list)
+                and all(isinstance(item, bool | str | int | float) for item in value)
+            )
         }
+    elif audience == "admin" and isinstance(features_raw, list):
+        # Legacy catalog records may contain a feature array rather than a map.
+        # Preserve its original shape for lossless admin read/write; do not
+        # invent machine keys from array indices or publish unverified facts.
+        features = features_raw
     else:
         features = {}
 
@@ -90,6 +100,10 @@ def normalize_specifications_for_api(
         "dimensions": dimensions,
         "features": features,
     }
+    if "optional_accessories" in specs:
+        accessories = specs["optional_accessories"]
+        if audience == "admin" or isinstance(accessories, list):
+            result["optional_accessories"] = accessories
     known = {"technical_specs", "dimensions", "features", "optional_accessories"}
     for key, value in specs.items():
         if key not in known:

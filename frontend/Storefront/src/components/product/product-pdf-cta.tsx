@@ -14,6 +14,13 @@ export function ProductPdfCta({
 }) {
   const url = product.pdf_catalog_url?.trim() || null;
   if (!url) return null;
+  try {
+    const parsed = new URL(url, "https://www.karzartools.com");
+    if (!["http:", "https:"].includes(parsed.protocol) ||
+        (!/^https?:\/\//i.test(url) && !/^\/(?!\/)/.test(url))) return null;
+  } catch {
+    return null;
+  }
 
   return (
     <section
