@@ -40,6 +40,7 @@ import {
 } from "@/lib/pdp-description";
 import { cn, formatNumber, formatToman } from "@/lib/utils";
 import type { ProductDetail } from "@/types/product";
+import { isInvalidPdpPrice, hasValidCompareAtPrice } from "@/lib/pdp-price";
 
 const easePremium = [0.22, 1, 0.36, 1] as const;
 
@@ -612,12 +613,17 @@ function PdpBuyCard({
       />
 
       <div className="border-b border-steel/[0.08] pb-3 pt-3.5 sm:pb-3.5 sm:pt-4 [@media(max-height:800px)]:pb-2.5 [@media(max-height:800px)]:pt-3">
-        {hasPrice ? (
+        {isInvalidPdpPrice(product.base_price) ? (
+          <div>
+            <p className="text-[10px] font-medium text-steel">قیمت این محصول</p>
+            <p className="mt-1 text-[15px] font-bold leading-snug text-primary">قیمت فعلاً قابل ارائه نیست</p>
+          </div>
+        ) : hasPrice ? (
           <div>
             <p className="text-[10px] font-medium tracking-[0.04em] text-steel">
               قیمت
             </p>
-            {product.original_price && (
+            {hasValidCompareAtPrice(product.base_price, product.original_price) && (
               <div className="mt-1 flex flex-wrap items-center gap-2">
                 <span className="text-xs font-medium text-[#D02327]/55 line-through tnum">
                   {formatToman(product.original_price)}

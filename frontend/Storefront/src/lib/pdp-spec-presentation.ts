@@ -66,9 +66,10 @@ function norm(s: string): string {
 function isLegacyZero(text: string): boolean {
   return /^[-+]?0+(?:\.0+)?(?:\s*(?:mm|میلی[\s‌-]*متر))?$/i.test(normalizeDigits(text));
 }
-function formatScalar(text: string, unit: string | null): string {
+function formatScalar(text: string, unit: string | null, key: string): string {
   const translated = Object.prototype.hasOwnProperty.call(VALUES,text.toLowerCase()) ? VALUES[text.toLowerCase()] : undefined;
   if (translated) return translated;
+  if (["standard","model","series","grade","coating","insert_shape","battery","battery_type"].includes(key)) return text;
   // Unit tokens adjacent to numbers, not arbitrary substrings or code letters.
   let value = text.replace(/([0-9۰-۹٠-٩])\s*(kgf|kg|mm|cm|nm|µm|rpm|mph|km\/h|ft\/min|m\/min|m\/s|°c|°f|mw|khz|hz|v|g|m|")(?=$|[\s\/×,،؛;)\]~])/gi,
     (_match, digit: string, token: string) => digit + " " + (UNIT_LABELS[token.toLowerCase()] ?? token));
@@ -110,7 +111,7 @@ export function buildPdpSpecPresentation(specs: ProductSpecifications | null | u
       const items = raw.map(plain).filter((v): v is string => v !== null);
       if (!items.length) return;
       rawText = items.join("، ");
-      value = items.map((v) => formatScalar(v,entry.unit)).join("، ");
+      value = items.map((v) => formatScalar(v,entry.unit,key)).join("، ");
     } else {
       const scalar = plain(raw);
       if (scalar === null) return;
@@ -120,7 +121,7 @@ export function buildPdpSpecPresentation(specs: ProductSpecifications | null | u
         issue(section,key,"source_review"); return;
       }
       rawText = scalar;
-      value = formatScalar(scalar,entry.unit);
+      value = formatScalar(scalar,entry.unit,key);
     }
     const canonical = entry.alias ?? key;
     const label = entryFor(section,canonical)?.label ?? entry.label;

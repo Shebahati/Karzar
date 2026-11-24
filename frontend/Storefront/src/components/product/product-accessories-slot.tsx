@@ -7,44 +7,31 @@ import type { ProductDetail, SpecItem } from "@/types/product";
 
 type AccessoryEntry = number | string | SpecItem;
 
+function explicitId(item: AccessoryEntry): number | null {
+  // Numeric strings can be OEM codes, not product IDs. Require a typed ID.
+  const candidate = typeof item === "number" ? item :
+    item && typeof item === "object" && item.key === "product_id" ? Number(item.value) : null;
+  return typeof candidate === "number" && Number.isSafeInteger(candidate) && candidate > 0 ? candidate : null;
+}
+
 function parseAccessoryIds(raw: unknown): number[] {
   if (!Array.isArray(raw)) return [];
-  const ids: number[] = [];
-  for (const item of raw as AccessoryEntry[]) {
-    if (typeof item === "number" && Number.isFinite(item)) {
-      ids.push(item);
-      continue;
-    }
-    if (typeof item === "string") {
-      const n = Number(item.trim());
-      if (Number.isFinite(n) && n > 0) ids.push(n);
-      continue;
-    }
-    if (item && typeof item === "object" && "value" in item) {
-      const n = Number(String((item as SpecItem).value).trim());
-      if (Number.isFinite(n) && n > 0) ids.push(n);
-    }
-  }
-  return [...new Set(ids)];
+  return [...new Set((raw as AccessoryEntry[]).map(explicitId).filter((v): v is number => v !== null))];
 }
 
 function accessoryLabels(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
   const labels: string[] = [];
   for (const item of raw as AccessoryEntry[]) {
-    if (typeof item === "string" && item.trim() && Number.isNaN(Number(item.trim()))) {
-      labels.push(item.trim());
-      continue;
-    }
-    if (item && typeof item === "object" && "key" in item && "value" in item) {
-      const row = item as SpecItem;
-      const k = row.key?.trim();
-      const v = String(row.value ?? "").trim();
-      if (k && v) labels.push(`${k}: ${v}`);
-      else if (v && Number.isNaN(Number(v))) labels.push(v);
+    if (explicitId(item) !== null) continue;
+    if (typeof item === "string" && item.trim()) labels.push(item.trim());
+    else if (item && typeof item === "object" && "key" in item && "value" in item &&
+      typeof item.value === "string" && item.key !== "product_id" && item.value.trim()) {
+      // Do not expose raw machine field names in the public accessory list.
+      labels.push(item.value.trim());
     }
   }
-  return labels;
+  return [...new Set(labels)];
 }
 
 /** EPIC-1.7 / FE-002 — accessories slot; always visible; empty OK (Bible: surface honest empty). */
@@ -55,9 +42,10 @@ export function ProductAccessoriesSlot({ product }: { product: ProductDetail }) 
   const labels = useMemo(() => accessoryLabels(raw), [raw]);
   const { data: products, isLoading } = useProductsByIds(ids);
 
-  const hasProductCards = ids.length > 0;
-  const hasLabelsOnly = !hasProductCards && labels.length > 0;
-  const isEmpty = !hasProductCards && !hasLabelsOnly;
+  const hasProductCards = (products?.length ?? 0) > 0;
+  const hasLabels = labels.length > 0;
+  const pendingCards = ids.length > 0 && isLoading;
+  const isEmpty = !hasProductCards && !hasLabels && !pendingCards;
 
   return (
     <section className="mt-12 sm:mt-20" aria-labelledby="pdp-accessories-heading">
@@ -73,17 +61,17 @@ export function ProductAccessoriesSlot({ product }: { product: ProductDetail }) 
           className="rounded-2xl border border-dashed border-steel/20 bg-secondary/30 px-4 py-7 text-sm leading-7 text-muted-foreground"
           role="status"
         >
-          لوازم جانبی ثبت‌شده‌ای برای این محصول نیست.
+          {ids.length ? "لوازم جانبی مرتبط فعلاً قابل نمایش نیست." : "لوازم جانبی ثبت‌شده‌ای برای این محصول نیست."}
         </p>
       ) : null}
-      {hasLabelsOnly ? (
+      {hasLabels ? (
         <ul className="list-inside list-disc space-y-2 rounded-2xl bg-secondary/40 px-4 py-4 text-sm text-foreground">
           {labels.map((label) => (
             <li key={label}>{label}</li>
           ))}
         </ul>
       ) : null}
-      {hasProductCards ? (
+      {hasProductCards || pendingCards ? (
         <ProductCarousel products={products ?? []} isLoading={isLoading} />
       ) : null}
     </section>
