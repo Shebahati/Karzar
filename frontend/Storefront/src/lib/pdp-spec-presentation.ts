@@ -1,0 +1,153 @@
+/** Read-only, section-aware projection. Never rewrite catalog storage. */
+import registry from "@/lib/pdp-spec-registry.json";
+import type { ProductSpecifications } from "@/types/product";
+
+type Section = "technical_specs" | "dimensions" | "features";
+type Entry = (typeof registry.entries)[number];
+type SourcePair = { key: string; value: string };
+export type PdpSpecRow = {
+  key: string; label: string; value: string; section: Section; sourcePairs: SourcePair[];
+};
+export type PdpSpecIssue = { section: Section; key: string; reason: "unmapped" | "source_review" | "legacy_zero" | "unverified_negative" | "conflict" | "invalid_value" };
+const entryMap = new Map(registry.entries.map((e) => [e.section + "\0" + e.key.normalize("NFC"), e]));
+const entryFor = (section: Section, key: string) => entryMap.get(section + "\0" + key.normalize("NFC"));
+
+const VALUES: Record<string, string> = {
+  "stainless steel": "فولاد ضدزنگ",
+  "hardened alloy steel": "فولاد آلیاژی سخت‌کاری‌شده",
+  "steel": "فولاد",
+  "on/off": "روشن/خاموش",
+  "zero": "صفر",
+  "mm/inch": "تغییر واحد میلی‌متر/اینچ",
+  "non waterproof": "فاقد مقاومت در برابر آب",
+  "with fine adjustment": "دارای تنظیم دقیق",
+  "without fine adjustment": "بدون تنظیم دقیق",
+  "with fine adjustment and dovetail groove": "دارای تنظیم دقیق و شیار دم‌چلچله‌ای",
+  "metric graduation on front and inch graduation on back": "درجه‌بندی متریک در رو و اینچی در پشت",
+  "cr2032 battery": "CR2032",
+  "2×aaa batteries": "۲ باتری AAA",
+  "3 pcs aaa batteries": "۳ باتری AAA",
+  "2×aaa batteries, power adapter": "۲ باتری AAA، آداپتور برق",
+  "2×1.5v aaa batteries": "۲ باتری AAA با ولتاژ ۱٫۵ ولت",
+  "2×3v cr2032 batteries": "۲ باتری CR2032 با ولتاژ ۳ ولت",
+  "9v battery": "باتری ۹ ولت",
+  "supplied with manufacturer inspection certificate": "همراه گواهی بازرسی سازنده",
+  "bluetooth 4.0": "بلوتوث 4.0",
+  "10 minutes": "۱۰ دقیقه",
+  "10 groups": "۱۰ گروه",
+  "30000 times": "۳۰٬۰۰۰ بار",
+  "2 pcs": "۲ عدد",
+  "1 pc": "۱ عدد",
+  "12/24 hour format": "قالب نمایش ۱۲/۲۴ ساعته",
+};
+const UNIT_LABELS: Record<string,string> = {
+  mm: "میلی‌متر", cm: "سانتی‌متر", m: "متر", nm: "نانومتر", "µm": "میکرومتر",
+  kg: "کیلوگرم", kgf: "کیلوگرم‌نیرو", g: "گرم",
+  rpm: "دور بر دقیقه", mph: "مایل بر ساعت", "km/h": "کیلومتر بر ساعت",
+  "m/s": "متر بر ثانیه", "ft/min": "فوت بر دقیقه", "m/min": "متر بر دقیقه",
+  "°c": "درجه سلسیوس", "°f": "درجه فارنهایت", v: "ولت", mw: "میلی‌وات",
+  khz: "کیلوهرتز", hz: "هرتز", '"': "اینچ",
+};
+const blank = /^(?:none|null|undefined|nan|n\/a|not available|unknown|نامشخص|ثبت نشده|[-–—])$/i;
+function plain(value: unknown): string | null {
+  if (typeof value === "number") return Number.isFinite(value) ? String(value) : null;
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  return text && !blank.test(text) ? text : null;
+}
+function normalizeDigits(s: string): string {
+  return s.replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+    .replace(/٫/g, ".").replace(/[−–—]/g, "-");
+}
+function norm(s: string): string {
+  return normalizeDigits(s).normalize("NFC").replace(/\s+/g," ").trim().toLocaleLowerCase("fa");
+}
+function isLegacyZero(text: string): boolean {
+  return /^[-+]?0+(?:\.0+)?(?:\s*(?:mm|میلی[\s‌-]*متر))?$/i.test(normalizeDigits(text));
+}
+function formatScalar(text: string, unit: string | null): string {
+  const translated = Object.prototype.hasOwnProperty.call(VALUES,text.toLowerCase()) ? VALUES[text.toLowerCase()] : undefined;
+  if (translated) return translated;
+  // Unit tokens adjacent to numbers, not arbitrary substrings or code letters.
+  let value = text.replace(/([0-9۰-۹٠-٩])\s*(kgf|kg|mm|cm|nm|µm|rpm|mph|km\/h|ft\/min|m\/min|m\/s|°c|°f|mw|khz|hz|v|g|m|")(?=$|[\s\/×,،؛;)\]~])/gi,
+    (_match, digit: string, token: string) => digit + " " + (UNIT_LABELS[token.toLowerCase()] ?? token));
+  if (unit && /^[-+±]?\d+(?:\.\d+)?(?:\s*[-~]\s*\d+(?:\.\d+)?)?$/.test(normalizeDigits(value))) {
+    value += " " + (UNIT_LABELS[unit.toLowerCase()] ?? unit);
+  }
+  return value;
+}
+function invalidKnownValue(section: Section, key: string, value: string): boolean {
+  if (section !== "technical_specs") return false;
+  if (key === "material" && /^(?:ژاپن|چین|آلمان|سوئیس|japan|china|germany|switzerland)$/i.test(value)) return true;
+  if (key === "graduation" && /^(?:of blade:\s*1mm and)$|\(m$/i.test(value)) return true;
+  if ((key === "battery" || key === "battery_type") && /automatic power off/i.test(value)) return true;
+  return false;
+}
+const priority = ["range", "accuracy", "resolution", "graduation", "material", "body_material", "standard", "battery_type"];
+const sectionRank: Record<Section,number> = { technical_specs: 0, dimensions: 1, features: 2 };
+export function buildPdpSpecPresentation(specs: ProductSpecifications | null | undefined): { rows: PdpSpecRow[]; issues: PdpSpecIssue[] } {
+  const issues: PdpSpecIssue[] = [];
+  if (!specs) return { rows: [], issues };
+  const verified = new Set(Array.isArray(specs.pdp_verified_feature_keys) ? specs.pdp_verified_feature_keys : []);
+  const groups = new Map<string, PdpSpecRow[]>();
+  const issue = (section: Section, key: string, reason: PdpSpecIssue["reason"]) => issues.push({ section,key,reason });
+  const add = (section: Section, keyRaw: string, raw: unknown) => {
+    const key = String(keyRaw ?? "").trim();
+    if (!key) return;
+    const entry: Entry | undefined = entryFor(section,key);
+    if (!entry) { if (plain(raw) !== null || typeof raw === "boolean" || Array.isArray(raw)) issue(section,key,"unmapped"); return; }
+    if (entry.policy === "INTERNAL_ONLY") return;
+    if (entry.policy === "SOURCE_REVIEW") { if (plain(raw) !== null || Array.isArray(raw)) issue(section,key,"source_review"); return; }
+    let value: string;
+    let rawText: string;
+    if (typeof raw === "boolean") {
+      if (section !== "features") return;
+      if (!raw && !verified.has(key)) { issue(section,key,"unverified_negative"); return; }
+      rawText = raw ? "true" : "false";
+      value = raw ? "دارد" : "ندارد";
+    } else if (Array.isArray(raw)) {
+      const items = raw.map(plain).filter((v): v is string => v !== null);
+      if (!items.length) return;
+      rawText = items.join("، ");
+      value = items.map((v) => formatScalar(v,entry.unit)).join("، ");
+    } else {
+      const scalar = plain(raw);
+      if (scalar === null) return;
+      if (entry.policy === "ZERO_PLACEHOLDER_CONTEXTUAL" && isLegacyZero(scalar)) { issue(section,key,"legacy_zero"); return; }
+      if (invalidKnownValue(section,key,scalar)) { issue(section,key,"invalid_value"); return; }
+      if (section === "features" && /^(?:true|false|yes|no)$/i.test(scalar)) {
+        issue(section,key,"source_review"); return;
+      }
+      rawText = scalar;
+      value = formatScalar(scalar,entry.unit);
+    }
+    const canonical = entry.alias ?? key;
+    const label = entryFor(section,canonical)?.label ?? entry.label;
+    const id = section + "\0" + canonical;
+    const row: PdpSpecRow = { key: canonical, label, value, section, sourcePairs: [{key,value:rawText}] };
+    const existing = groups.get(id) ?? [];
+    existing.push(row);
+    groups.set(id,existing);
+  };
+  for (const item of specs.technical_specs ?? []) add("technical_specs",item.key,item.value);
+  for (const item of specs.dimensions ?? []) add("dimensions",item.key,item.value);
+  for (const [key,value] of Object.entries(specs.features ?? {})) add("features",key,value);
+  const rows: PdpSpecRow[] = [];
+  const displaySeen = new Map<string,PdpSpecRow>();
+  for (const group of groups.values()) {
+    const first = group[0]!;
+    if (new Set(group.map((r) => norm(r.value))).size > 1) { for (const r of group) issue(r.section,r.sourcePairs[0]!.key,"conflict"); continue; }
+    first.sourcePairs = group.flatMap((r) => r.sourcePairs);
+    const signature = norm(first.label) + "\0" + norm(first.value);
+    const duplicate = displaySeen.get(signature);
+    if (duplicate) { duplicate.sourcePairs.push(...first.sourcePairs); continue; }
+    displaySeen.set(signature,first);
+    rows.push(first);
+  }
+  rows.sort((a,b) => {
+    const rank = (r: PdpSpecRow) => {const i=priority.indexOf(r.key);return i<0?100:i;};
+    return sectionRank[a.section]-sectionRank[b.section] || rank(a)-rank(b);
+  });
+  return { rows, issues };
+}
