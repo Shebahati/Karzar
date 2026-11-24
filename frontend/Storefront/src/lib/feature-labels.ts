@@ -4,6 +4,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { catalogService } from "@/services/catalog";
+import registry from "@/lib/pdp-spec-registry.json";
 
 const FALLBACK_LABELS: Record<string, string> = {
   waterproof: "ضدآب (IP)",
@@ -44,6 +45,7 @@ const FALLBACK_LABELS: Record<string, string> = {
   has_certification: "دارای گواهی",
   coolant_through: "آبسردکن داخلی",
   certification_text: "متن گواهی",
+  ...registry.flat_labels,
 };
 
 let cachedLabels: Record<string, string> | null = null;
