@@ -7,6 +7,7 @@
  */
 
 import type { ProductSpecifications } from "@/types/product";
+import { buildPdpSpecPresentation } from "@/lib/pdp-spec-presentation";
 
 const ARABIC_DIGITS = "٠١٢٣٤٥٦٧٨٩";
 const PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
@@ -146,19 +147,15 @@ export function collectSpecFingerprints(
     addPhrase(phrases, `${k} | ${v}`);
   };
 
-  for (const item of specifications.technical_specs ?? []) {
-    pushPair(item.key, item.value);
-  }
-  for (const item of specifications.dimensions ?? []) {
-    pushPair(item.key, item.value);
-    pushPair(item.key, `${item.value} mm`);
-    pushPair(item.key, `${item.value}mm`);
-  }
-  for (const [key, value] of Object.entries(specifications.features ?? {})) {
-    if (typeof value === "boolean") {
-      if (value) addPhrase(phrases, key);
-    } else if (typeof value === "string" && value.trim()) {
-      pushPair(key, value);
+  for (const row of buildPdpSpecPresentation(specifications).rows) {
+    pushPair(row.label, row.value);
+    for (const pair of row.sourcePairs) {
+      pushPair(pair.key, pair.value);
+      pushPair(row.label, pair.value);
+      if (row.section === "dimensions" && row.value.endsWith(" میلی‌متر")) {
+        pushPair(pair.key, pair.value + " mm");
+        pushPair(row.label, pair.value + " mm");
+      }
     }
   }
 
@@ -176,15 +173,6 @@ function lineLooksLikeSpecDump(line: string, fingerprints: Set<string>): boolean
   if (!n) return true;
   if (fingerprints.has(n)) return true;
 
-  // "key: value" / "key - value" after normalize already space-joined
-  for (const fp of fingerprints) {
-    if (fp.length < 4) continue;
-    if (n === fp) return true;
-    // near-exact (trailing unit noise)
-    if (Math.abs(n.length - fp.length) <= 3 && (n.startsWith(fp) || fp.startsWith(n))) {
-      return true;
-    }
-  }
   return false;
 }
 
@@ -268,48 +256,11 @@ export function filterEditorialDescription(
   return result || null;
 }
 
-export function hasRenderableSpecs(
-  specifications: ProductSpecifications | null | undefined,
-): boolean {
-  if (!specifications) return false;
-  const tech = specifications.technical_specs?.length ?? 0;
-  const dims = specifications.dimensions?.length ?? 0;
-  const feats = Object.keys(specifications.features ?? {}).length;
-  return tech + dims + feats > 0;
+export function hasRenderableSpecs(specifications: ProductSpecifications | null | undefined): boolean {
+  return buildPdpSpecPresentation(specifications).rows.length > 0;
 }
 
-/**
- * Compact key/value teasers for the PDP center column.
- * Honest SoT only — empty when specs are missing.
- */
-export function pickKeySpecTeasers(
-  specifications: ProductSpecifications | null | undefined,
-  limit = 5,
-): Array<{ key: string; value: string }> {
-  if (!specifications || limit <= 0) return [];
-  const items: Array<{ key: string; value: string }> = [];
-
-  const push = (key: string, value: string) => {
-    if (items.length >= limit) return;
-    const k = key.trim();
-    const v = String(value).trim();
-    if (!k || !v) return;
-    items.push({ key: k, value: v });
-  };
-
-  for (const item of specifications.technical_specs ?? []) {
-    push(item.key, item.value);
-  }
-  for (const item of specifications.dimensions ?? []) {
-    push(item.key, item.value);
-  }
-  for (const [key, value] of Object.entries(specifications.features ?? {})) {
-    if (typeof value === "boolean") {
-      if (value) push(key, "دارد");
-    } else if (typeof value === "string") {
-      push(key, value);
-    }
-  }
-
-  return items;
+/** Summary and full table share the same projection and labels. */
+export function pickKeySpecTeasers(specifications: ProductSpecifications | null | undefined, limit = 5) {
+  return buildPdpSpecPresentation(specifications).rows.slice(0, Math.max(0, limit));
 }
