@@ -70,7 +70,7 @@ export default function EditProductPage() {
     control,
     setError,
     setValue,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, dirtyFields },
   } = form;
 
   const categoryId = useWatch({ control, name: "category_id" });
@@ -116,8 +116,22 @@ export default function EditProductPage() {
       return;
     }
 
+    // Only an explicit brand selection is allowed to update brand_id.
+    // Incomplete/stale form hydration must not turn unrelated edits into a clear.
+    const brandChanged = Boolean(dirtyFields.brand_id);
+    if (brandChanged && !parsed.data.brand_id.trim()) {
+      setError("brand_id", {
+        type: "manual",
+        message: "حذف برند از فرم ویرایش عمومی مجاز نیست.",
+      });
+      toast.error("برای حذف برند باید از فرآیند مستقل استفاده شود.");
+      return;
+    }
+
     try {
-      const payload = toProductUpdatePayload(parsed.data, specTemplate ?? null);
+      const payload = toProductUpdatePayload(parsed.data, specTemplate ?? null, {
+        brandChanged,
+      });
       const updated = await updateProduct.mutateAsync({ id: productId, payload });
       toast.success("محصول به‌روزرسانی شد", {
         description: `«${updated.name}» ذخیره شد.`,
