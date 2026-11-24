@@ -19,6 +19,8 @@ interface CreatableComboboxProps {
   value: string;
   onChange: (value: string) => void;
   options: string[];
+  /** Optional display/search label; committed value remains the raw key. */
+  getOptionLabel?: (value: string) => string;
   placeholder?: string;
   searchPlaceholder?: string;
   emptyLabel?: string;
@@ -34,6 +36,7 @@ export function CreatableCombobox({
   value,
   onChange,
   options,
+  getOptionLabel,
   placeholder = "انتخاب یا تایپ...",
   searchPlaceholder = "جستجو یا مقدار جدید...",
   emptyLabel = "موردی یافت نشد — Enter برای ثبت مقدار جدید",
@@ -47,9 +50,18 @@ export function CreatableCombobox({
   const mergedOptions = useMemo(() => {
     const set = new Set(options.map((o) => o.trim()).filter(Boolean));
     if (value.trim()) set.add(value.trim());
-    if (query.trim()) set.add(query.trim());
-    return Array.from(set);
-  }, [options, query, value]);
+    if (!getOptionLabel) {
+      if (query.trim()) set.add(query.trim());
+      return Array.from(set);
+    }
+    const needle = query.trim().toLocaleLowerCase("fa");
+    if (!needle) return Array.from(set);
+    const matches = Array.from(set).filter((option) =>
+      option.toLocaleLowerCase("fa").includes(needle) ||
+      getOptionLabel(option).toLocaleLowerCase("fa").includes(needle));
+    if (matches.length === 0 && query.trim()) matches.push(query.trim());
+    return matches;
+  }, [options, query, value, getOptionLabel]);
 
   function commit(next: string) {
     onChange(next.trim());
@@ -71,7 +83,7 @@ export function CreatableCombobox({
             className,
           )}
         >
-          <span className="truncate text-start">{value || placeholder}</span>
+          <span className="truncate text-start">{value ? (getOptionLabel?.(value) ?? value) : placeholder}</span>
           <ChevronDown set="light" size={18} primaryColor="#828282" />
         </Button>
       </PopoverTrigger>
@@ -84,7 +96,10 @@ export function CreatableCombobox({
             onKeyDown={(event) => {
               if (event.key === "Enter" && query.trim()) {
                 event.preventDefault();
-                commit(query);
+                const exact = options.filter(option => getOptionLabel?.(option).toLocaleLowerCase("fa") === query.trim().toLocaleLowerCase("fa"));
+                if (exact.length === 1) commit(exact[0]!);
+                else if (getOptionLabel && mergedOptions.length === 1) commit(mergedOptions[0]!);
+                else if (!getOptionLabel || mergedOptions.length === 0 || options.includes(query.trim())) commit(query);
               }
             }}
           />
@@ -93,7 +108,7 @@ export function CreatableCombobox({
             <CommandGroup>
               {mergedOptions.map((option) => (
                 <CommandItem key={option} value={option} onSelect={() => commit(option)}>
-                  <span className="flex-1 truncate">{option}</span>
+                  <span className="flex-1 truncate">{getOptionLabel?.(option) ?? option}</span>
                   {value === option && (
                     <TickSquare set="bold" size={16} primaryColor="#D02327" />
                   )}

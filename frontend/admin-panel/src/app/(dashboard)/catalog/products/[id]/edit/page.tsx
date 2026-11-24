@@ -90,7 +90,7 @@ export default function EditProductPage() {
 
   async function onSubmit(values: ProductFormValues) {
     const specificationsChanged = Boolean(dirtyFields.specifications);
-    const schema = createProductFormSchema(specTemplate ?? null, { validateSpecifications: specificationsChanged });
+    const schema = createProductFormSchema(specTemplate ?? null, { validateSpecifications: specificationsChanged, originalProduct: product });
     const parsed = schema.safeParse(values);
 
     if (!parsed.success) {

@@ -19,6 +19,20 @@ import { TagInput } from "@/components/ui/tag-input";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ProductFormValues } from "@/features/catalog/product-schema";
 import type { CategorySpecTemplate } from "@/types/spec-template";
+import registry from "@/lib/pdp-spec-registry.json";
+
+const LABEL_MAP = new Map(registry.entries.map(entry => [entry.section + ":" + entry.key, entry.label]));
+const SECTION_OPTIONS = (section: string) => registry.entries
+  .filter(e => e.section === section && !["INTERNAL_ONLY","SOURCE_REVIEW"].includes(e.policy))
+  .map(e => e.key);
+
+function keyLabel(section: string, key: string): string {
+  const label = LABEL_MAP.get(section + ":" + key);
+  return label ? (label === key ? label : label + " (" + key + ")") : key;
+}
+function keyOptions(section: string, suggested: string[]): string[] {
+  return [...new Set([...suggested, ...SECTION_OPTIONS(section)])];
+}
 
 interface ProductSpecificationsFormProps {
   control: Control<ProductFormValues>;
@@ -67,8 +81,9 @@ function TechnicalSpecRow({
           onChange={(next) =>
             setValue(`specifications.technical_specs.${index}.key`, next, { shouldDirty: true })
           }
-          options={template.technical_specs.suggested_keys}
-          placeholder="کلید (مثال: accuracy)"
+          options={keyOptions("technical_specs", template.technical_specs.suggested_keys)}
+          getOptionLabel={(key) => keyLabel("technical_specs", key)}
+          placeholder="انتخاب یا جست‌وجوی مشخصه"
           aria-invalid={Boolean(keyError)}
         />
         <CreatableCombobox
@@ -127,8 +142,9 @@ function DimensionRow({
           onChange={(next) =>
             setValue(`specifications.dimensions.${index}.key`, next, { shouldDirty: true })
           }
-          options={template.dimensions.suggested_keys}
-          placeholder="کلید (مثال: L)"
+          options={keyOptions("dimensions", template.dimensions.suggested_keys)}
+          getOptionLabel={(key) => keyLabel("dimensions", key)}
+          placeholder="انتخاب یا جست‌وجوی بعد"
           aria-invalid={Boolean(keyError)}
         />
         <div className="relative">

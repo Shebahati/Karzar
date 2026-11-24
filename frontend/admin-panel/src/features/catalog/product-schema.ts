@@ -77,8 +77,8 @@ export const specificationsFormSchema = z.object({
 function isBlankOrValidUrl(value: string): boolean {
   if (value.trim() === "") return true;
   try {
-    new URL(value.trim());
-    return true;
+    const url = new URL(value.trim());
+    return url.protocol === "http:" || url.protocol === "https:";
   } catch {
     return false;
   }
@@ -159,7 +159,7 @@ function validateDimensionRows(
 
 export function createProductFormSchema(
   template?: CategorySpecTemplate | null,
-  options?: { validateSpecifications?: boolean },
+  options?: { validateSpecifications?: boolean; originalProduct?: ProductDetail },
 ) {
   return z
     .object({
@@ -202,14 +202,21 @@ export function createProductFormSchema(
     })
     .superRefine((data, ctx) => {
       if (options?.validateSpecifications === false) return;
-      validateKeyValueRows(data.specifications.technical_specs, "technical_specs", ctx);
-      validateDimensionRows(data.specifications.dimensions, ctx);
+      const previous = options?.originalProduct ? productDetailToFormValues(options.originalProduct).specifications : null;
+      if (!previous || !equalFormValue(data.specifications.technical_specs.map(r=>({key:r.key.trim(),value:r.value.trim()})), previous.technical_specs.map(r=>({key:r.key.trim(),value:r.value.trim()})))) {
+        validateKeyValueRows(data.specifications.technical_specs, "technical_specs", ctx);
+      }
+      if (!previous || !equalFormValue(data.specifications.dimensions.map(r=>({key:r.key.trim(),value:r.value.trim()})), previous.dimensions.map(r=>({key:r.key.trim(),value:r.value.trim()})))) {
+        validateDimensionRows(data.specifications.dimensions, ctx);
+      }
 
       if (template) {
         for (const feature of template.features) {
           if (!feature.detail) continue;
           const enabled = data.specifications.featureToggles[feature.key];
           if (!enabled) continue;
+          if (previous && previous.featureToggles[feature.key] === enabled &&
+              equalFormValue(previous.featureDetails[feature.detail.key], data.specifications.featureDetails[feature.detail.key])) continue;
 
           const detailValue = data.specifications.featureDetails[feature.detail.key];
           if (feature.detail.type === "string_array") {
@@ -344,16 +351,22 @@ export function buildEditedSpecificationsPayload(
   const before = productDetailToFormValues(original).specifications;
   const result: Record<string, unknown> = { ...raw };
   for (const section of ["technical_specs", "dimensions"] as const) {
-    if (equalFormValue(specs[section], before[section])) continue;
+    const cleanRows = (rows: {key: string; value: string}[]) =>
+      rows.map(row => ({key: row.key.trim(), value: row.value.trim()}));
+    if (equalFormValue(cleanRows(specs[section]), cleanRows(before[section]))) continue;
     const old = rawRows(raw[section]);
-    const baseline = new Map(before[section].map((row) => [row.key.trim(), row.value.trim()]));
+    const baseline = new Map(before[section].map((row) => [row.key.trim(), row]));
+    if (baseline.size !== before[section].length) {
+      throw new Error("Legacy specification keys collide after trimming; review required");
+    }
     const next = Object.fromEntries(specs[section].flatMap((row) => {
       const key = row.key.trim();
       const value = row.value.trim();
-      if (!key) return [];
-      const unchanged = Object.prototype.hasOwnProperty.call(old, key) && baseline.get(key) === value;
-      if (!unchanged && !value) return [];
-      return [[key, unchanged ? old[key] : section === "dimensions" ? dimensionStorageValue(value) : value]];
+      const previous = baseline.get(key);
+      const rawKey = previous?.key ?? key;
+      const unchanged = Object.prototype.hasOwnProperty.call(old, rawKey) && previous?.value.trim() === value;
+      if (!unchanged && (!key || !value)) return [];
+      return [[rawKey, unchanged ? old[rawKey] : section === "dimensions" ? dimensionStorageValue(value) : value]];
     }));
     result[section] = next;
   }
