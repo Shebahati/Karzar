@@ -47,6 +47,8 @@ export interface ProductSpecifications {
   features: Record<string, boolean | string | number | (boolean | string | number)[]>;
   /** Explicitly verified feature assertions, not legacy template defaults. */
   pdp_verified_feature_keys?: string[];
+  /** Exact independently reviewed scalar assertions. */
+  pdp_verified_spec_values?: { section: "technical_specs" | "dimensions"; key: string; value: string }[];
   /**
    * Soft accessory labels / codes from catalog JSONB.
    * Often empty — PDP must still render an honest empty slot (FE-002 / Bible conflict matrix).

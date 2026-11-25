@@ -53,3 +53,46 @@ describe("PDP audited projection", () => {
   });
 
 });
+
+// Six independently reviewed INSIZE micrometer scalar assertions (V23/V24).
+describe("exact reviewed scalar assertions", () => {
+  const assertions: NonNullable<ProductSpecifications["pdp_verified_spec_values"]> = [
+    {section:"dimensions",key:"d1",value:"6.5 mm"},
+    {section:"dimensions",key:"d2",value:"10 mm"},
+    {section:"dimensions",key:"A",value:"38 mm"},
+    {section:"dimensions",key:"B",value:"24 mm"},
+    {section:"technical_specs",key:"repeatability",value:"1 µm"},
+    {section:"technical_specs",key:"منبع تغذیه",value:"باتری شارژی، 24 ساعت کار مداوم"},
+  ];
+  const input = (): ProductSpecifications => make(
+    assertions.filter(a=>a.section==="technical_specs").map(({key,value})=>({key,value})),
+    assertions.filter(a=>a.section==="dimensions").map(({key,value})=>({key,value})),
+    {data_output:false},
+  );
+  it("hides unapproved values and preserves negative-feature policy", () => {
+    const result=buildPdpSpecPresentation(input());
+    expect(result.rows).toHaveLength(0);
+    expect(result.issues.some(i=>i.reason==="unverified_negative")).toBe(true);
+  });
+  it("shows all six exact assertions with provenance without mutating input", () => {
+    const spec={...input(),pdp_verified_spec_values:assertions};
+    const before=JSON.stringify(spec);
+    const result=buildPdpSpecPresentation(spec);
+    expect(result.rows).toHaveLength(6);
+    for(const a of assertions) {
+      const row=result.rows.find(r=>r.section===a.section && r.key===a.key);
+      expect(row?.sourcePairs).toContainEqual({key:a.key,value:a.value});
+    }
+    expect(JSON.stringify(spec)).toBe(before);
+  });
+  it("rejects stale values, wrong sections, and unrelated keys", () => {
+    const spec=input();
+    spec.technical_specs.push({key:"catalog_source",value:"private source"});
+    spec.pdp_verified_spec_values=[
+      ...assertions.map(a=>({...a,value:a.value+" stale"})),
+      {section:"technical_specs",key:"d1",value:"6.5 mm"},
+      {section:"technical_specs",key:"catalog_source",value:"private source"},
+    ];
+    expect(buildPdpSpecPresentation(spec).rows).toHaveLength(0);
+  });
+});
