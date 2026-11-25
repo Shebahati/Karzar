@@ -102,6 +102,19 @@ export function buildPdpSpecPresentation(specs: ProductSpecifications | null | u
   const issues: PdpSpecIssue[] = [];
   if (!specs) return { rows: [], issues };
   const verified = new Set(Array.isArray(specs.pdp_verified_feature_keys) ? specs.pdp_verified_feature_keys : []);
+  // Catalog-reviewed scalar assertions: exact section, key and value.
+  const reviewable = new Set([
+    "dimensions\0d1", "dimensions\0d2", "dimensions\0A", "dimensions\0B",
+    "technical_specs\0repeatability", "technical_specs\0منبع تغذیه",
+  ]);
+  const verifiedValues = Array.isArray(specs.pdp_verified_spec_values)
+    ? specs.pdp_verified_spec_values : [];
+  const hasVerifiedScalar = (section: Section, key: string, raw: unknown): boolean =>
+    reviewable.has(section + "\0" + key) &&
+    typeof raw === "string" &&
+    verifiedValues.some(v => v != null && v.section === section &&
+      v.key === key && v.value === raw);
+
   const groups = new Map<string, PdpSpecRow[]>();
   const issue = (section: Section, key: string, reason: PdpSpecIssue["reason"]) => issues.push({ section,key,reason });
   const add = (section: Section, keyRaw: string, raw: unknown) => {
@@ -117,7 +130,7 @@ export function buildPdpSpecPresentation(specs: ProductSpecifications | null | u
       entry = { section, key, label: key, policy: "DISPLAY_LABEL", alias: null, unit: null, observed: false };
     }
     if (entry.policy === "INTERNAL_ONLY") return;
-    if (entry.policy === "SOURCE_REVIEW") { if (plain(raw) !== null || Array.isArray(raw)) issue(section,key,"source_review"); return; }
+    if (entry.policy === "SOURCE_REVIEW" && !hasVerifiedScalar(section,key,raw)) { if (plain(raw) !== null || Array.isArray(raw)) issue(section,key,"source_review"); return; }
     let value: string;
     let rawText: string;
     if (typeof raw === "boolean") {
