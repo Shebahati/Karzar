@@ -14,6 +14,7 @@ export default defineConfig({
     "entity-http-status.spec.ts",
     "crawl-discovery.spec.ts",
     "sitemap-contract.spec.ts",
+    "ga4-csp-collect-origins.spec.ts",
   ],
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
