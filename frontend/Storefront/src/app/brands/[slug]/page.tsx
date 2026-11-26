@@ -5,7 +5,6 @@ import { BrandHubView } from "@/components/brand/brand-hub-view";
 import { CATALOG_PAGE_SIZE } from "@/config/catalog-page-size";
 import { catalogKeys } from "@/features/catalog/keys";
 import { catalogPlpParams } from "@/lib/catalog-plp";
-import { isVerifiedThinBrandHub } from "@/lib/brand-hub-seo";
 import { parseCatalogUrlState } from "@/lib/catalog-search-params";
 import { NOINDEX_FOLLOW, isFacetedSearchParams } from "@/lib/crawl-hygiene";
 import { rejectUnlessEntityNotFound } from "@/lib/entity-lookup";
@@ -28,6 +27,11 @@ type Props = {
   searchParams: Promise<SearchParams>;
 };
 
+/** D21 Q1=A / Q2=A: below ≥1 active products → still 200, noindex. */
+function isThinBrandHub(productCount: number | null | undefined): boolean {
+  return (productCount ?? 0) < 1;
+}
+
 export async function generateMetadata({
   params,
   searchParams,
@@ -42,14 +46,7 @@ export async function generateMetadata({
     rejectUnlessEntityNotFound(error);
   }
 
-  // A transient/missing brand count must not noindex a populated public hub.
-  // Confirm zero against the actual public product listing before applying robots.
-  const thin = await isVerifiedThinBrandHub(brand.product_count, async () => {
-    const productsPage = await catalogService.listProducts(
-      catalogPlpParams({ brand_ids: [brand.id] }, 1),
-    );
-    return productsPage.meta.total_count;
-  });
+  const thin = isThinBrandHub(brand.product_count);
   const page = parsePageParam(sp.page);
   const hubPath = `/brands/${brand.slug ?? slug}`;
   const baseTitle = brand.meta_title || `${brand.name} | کارزار`;
