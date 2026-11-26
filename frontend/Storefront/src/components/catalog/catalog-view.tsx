@@ -154,13 +154,11 @@ function CatalogViewBody({
   // Do NOT force-rewrite URL back to lockedCategoryId — that made clear + L2/L3
   // selection appear broken on hub pages (selection written, then immediately overwritten).
 
-  useEffect(() => {
-    if (lockedBrandId == null) return;
-    const current = params.brand_ids ?? [];
-    if (current.length !== 1 || current[0] !== lockedBrandId) {
-      setParams({ brand: lockedBrandId });
-    }
-  }, [lockedBrandId, params.brand_ids, setParams]);
+  // IMPORTANT SEO: the brand hub path already fixes the product query to
+  // lockedBrandId in resolvedParams. Do not mirror it into ?brand=... on mount.
+  // That automatic router.replace transformed the clean indexable hub into
+  // a faceted noindex URL during hydration (observed in Google live HTML).
+  // Explicit user-selected facets continue to use the existing URL policy.
 
   const clearAllFilters = useCallback(() => {
     if (lockedCategoryId != null) {
