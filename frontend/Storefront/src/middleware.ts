@@ -39,6 +39,10 @@ function buildCsp(nonce: string, allowNeshanEmbed: boolean): string {
     "https://www.google-analytics.com",
     "https://*.google-analytics.com",
     "https://*.analytics.google.com",
+    // R69: observed GA4 /g/collect endpoints blocked by connect-src.
+    // A wildcard subdomain source does not cover the apex origin.
+    "https://analytics.google.com",
+    "https://www.google.com",
     "https://region1.google-analytics.com",
   ].join(" ");
 
