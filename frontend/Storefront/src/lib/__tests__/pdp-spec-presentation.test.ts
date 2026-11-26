@@ -52,6 +52,28 @@ describe("PDP audited projection", () => {
     expect(rows[0]?.value).toBe("0.1 پیکسل");
   });
 
+
+  it("localizes metric and inch units in the new caliper data without changing storage", () => {
+    const input = make([{key:"range",value:"0-150 mm"},{key:"resolution",value:"0.01 mm / 0.0005 in"},{key:"accuracy",value:"±0.02 mm"}], [{key:"طول کل",value:"236 mm"}]);
+    const before = JSON.stringify(input);
+    const {rows} = buildPdpSpecPresentation(input);
+    expect(rows.map(r=>r.value)).toEqual(["0-150 میلی‌متر","±0.02 میلی‌متر","0.01 میلی‌متر / 0.0005 اینچ","236 میلی‌متر"]);
+    expect(rows.find(r=>r.key==="resolution")?.sourcePairs[0]?.value).toBe("0.01 mm / 0.0005 in");
+    expect(JSON.stringify(input)).toBe(before);
+  });
+  it("preserves existing source-review exclusions and translates reviewed angles", () => {
+    const bad = buildPdpSpecPresentation(make([{key:"accuracy",value:"±(0.3+0.2L)mm (L is the measured length"}]));
+    expect(bad.rows).toHaveLength(0);
+    expect(bad.issues[0]?.reason).toBe("source_review");
+    const angle = buildPdpSpecPresentation(make([{key:"accuracy",value:"0.125in/ft at 0° and 90°: ±0.1°; at others: ±0.2°"}]));
+    expect(angle.rows[0]?.value).toBe("0.125 اینچ بر فوت؛ در 0 درجه و 90 درجه: ±0.1 درجه؛ در سایر زوایا: ±0.2 درجه");
+  });
+  it("keeps industrial identifiers, unknown units, and SI prefix case distinct", () => {
+    const {rows} = buildPdpSpecPresentation(make([{key:"standard",value:"DIN 862"},{key:"battery_type",value:"CR2032"},{key:"مدل",value:"1106-302"},{key:"گشتاور",value:"10Nm"},{key:"طول موج",value:"10nm"},{key:"توان",value:"2MW"},{key:"توان کم",value:"2mW"}]));
+    const values = rows.map(r=>r.value);
+    expect(values).toEqual(expect.arrayContaining(["DIN 862","CR2032","1106-302","10 نیوتن‌متر","10 نانومتر","2 مگاوات","2 میلی‌وات"]));
+  });
+
 });
 
 // Six independently reviewed INSIZE micrometer scalar assertions (V23/V24).
