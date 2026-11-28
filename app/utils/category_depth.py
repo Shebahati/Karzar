@@ -37,7 +37,7 @@ def build_category_metadata(categories: list[Category]) -> dict[int, CategoryMet
             chain.append(current)
             current = by_id.get(current.parent_id) if current.parent_id is not None else None
 
-        ancestor_ids = [node.id for node in reversed(chain[:-1])]
+        ancestor_ids = [node.id for node in reversed(chain[1:])]
         metadata[category.id] = CategoryMeta(
             depth=len(chain),
             is_leaf=child_count[category.id] == 0,
