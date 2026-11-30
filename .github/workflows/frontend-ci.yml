@@ -33,26 +33,55 @@ jobs:
       - name: Classify
         id: classify
         env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
         run: |
           set -euo pipefail
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            python3 scripts/ci/classify_changes.py --force-full --github-output --step-summary
-          elif [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/main" ]; then
-            python3 scripts/ci/classify_changes.py --base "HEAD~1" --head HEAD --github-output --step-summary
-          else
-            python3 scripts/ci/classify_changes.py --base origin/main --head HEAD --pr-labels "$PR_LABELS" --github-output --step-summary
+          args=(--github-output --step-summary)
+          case "$EVENT_NAME" in
+            workflow_dispatch)
+              # Manual dispatch is FULL in the existing classifier policy.
+              python3 scripts/ci/classify_changes.py "${args[@]}" --base origin/main --head HEAD --force-full
+              exit 0
+              ;;
+            pull_request) base="$PR_BASE" ;;
+            push) base="$PUSH_BEFORE" ;;
+            *) echo "Unexpected CI event" >&2; exit 1 ;;
+          esac
+          if [[ ! "$base" =~ ^[0-9a-f]{40}$ ]] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "Missing or invalid event base; refusing to skip tests" >&2
+            exit 1
           fi
+          python3 scripts/ci/classify_changes.py "${args[@]}" --exact-diff --base "$base" --head HEAD --pr-labels "$PR_LABELS"
+
+      - name: Validate classifier boolean outputs (fail closed)
+        env:
+          RUN_FRONTEND_ADMIN: ${{ steps.classify.outputs.run_frontend_admin }}
+          RUN_FRONTEND_E2E: ${{ steps.classify.outputs.run_frontend_e2e }}
+          RUN_FRONTEND_STOREFRONT: ${{ steps.classify.outputs.run_frontend_storefront }}
+        run: |
+          set -euo pipefail
+          case "$RUN_FRONTEND_ADMIN" in true|false) ;; *) echo "Invalid classifier output: run_frontend_admin" >&2; exit 1 ;; esac
+          case "$RUN_FRONTEND_E2E" in true|false) ;; *) echo "Invalid classifier output: run_frontend_e2e" >&2; exit 1 ;; esac
+          case "$RUN_FRONTEND_STOREFRONT" in true|false) ;; *) echo "Invalid classifier output: run_frontend_storefront" >&2; exit 1 ;; esac
 
   storefront:
     name: storefront
     needs: classify
+    if: ${{ always() && (needs.classify.result != 'success' || needs.classify.outputs.run_frontend_storefront == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
       run:
         working-directory: frontend/Storefront
     steps:
+      - name: Require successful classification
+        if: needs.classify.result != 'success'
+        working-directory: .
+        run: exit 1
+
       - uses: actions/checkout@v4
 
       - name: Skip (classifier)
@@ -78,12 +107,18 @@ jobs:
   admin-panel:
     name: admin-panel
     needs: classify
+    if: ${{ always() && (needs.classify.result != 'success' || needs.classify.outputs.run_frontend_admin == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
       run:
         working-directory: frontend/admin-panel
     steps:
+      - name: Require successful classification
+        if: needs.classify.result != 'success'
+        working-directory: .
+        run: exit 1
+
       - uses: actions/checkout@v4
 
       - name: Skip (classifier)
@@ -109,12 +144,18 @@ jobs:
   storefront-e2e:
     name: storefront-e2e
     needs: classify
+    if: ${{ always() && (needs.classify.result != 'success' || needs.classify.outputs.run_frontend_e2e == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
       run:
         working-directory: frontend/Storefront
     steps:
+      - name: Require successful classification
+        if: needs.classify.result != 'success'
+        working-directory: .
+        run: exit 1
+
       - uses: actions/checkout@v4
 
       - name: Skip (classifier)
@@ -146,7 +187,7 @@ jobs:
           name: karzar-calibrated-hero-review
           path: frontend/Storefront/test-results/hero-review/*.png
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 3
 
       - if: needs.classify.outputs.run_frontend_e2e == 'true'
         run: npm run test:http-contract
@@ -156,12 +197,18 @@ jobs:
   admin-panel-e2e:
     name: admin-panel-e2e
     needs: classify
+    if: ${{ always() && (needs.classify.result != 'success' || needs.classify.outputs.run_frontend_admin == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     defaults:
       run:
         working-directory: frontend/admin-panel
     steps:
+      - name: Require successful classification
+        if: needs.classify.result != 'success'
+        working-directory: .
+        run: exit 1
+
       - uses: actions/checkout@v4
 
       - name: Skip (classifier)

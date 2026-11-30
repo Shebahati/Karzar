@@ -47,25 +47,58 @@ jobs:
       - name: Classify
         id: classify
         env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
         run: |
           set -euo pipefail
-          args=(--github-output)
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.force_full }}" = "true" ]; then
-            args+=(--force-full)
-          elif [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/main" ]; then
-            args+=(--base "HEAD~1" --head HEAD)
-          else
-            args+=(--base origin/main --head HEAD --pr-labels "$PR_LABELS")
+          args=(--github-output --step-summary)
+          case "$EVENT_NAME" in
+            workflow_dispatch)
+              # Manual dispatch is FULL in the existing classifier policy.
+              python3 scripts/ci/classify_changes.py "${args[@]}" --base origin/main --head HEAD --force-full
+              exit 0
+              ;;
+            pull_request) base="$PR_BASE" ;;
+            push) base="$PUSH_BEFORE" ;;
+            *) echo "Unexpected CI event" >&2; exit 1 ;;
+          esac
+          if [[ ! "$base" =~ ^[0-9a-f]{40}$ ]] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "Missing or invalid event base; refusing to skip tests" >&2
+            exit 1
           fi
-          python3 scripts/ci/classify_changes.py "${args[@]}" --step-summary
+          python3 scripts/ci/classify_changes.py "${args[@]}" --exact-diff --base "$base" --head HEAD --pr-labels "$PR_LABELS"
+
+      - name: Validate classifier boolean outputs (fail closed)
+        env:
+          RUN_AODS_FAST: ${{ steps.classify.outputs.run_aods_fast }}
+          RUN_AODS_OPENAPI: ${{ steps.classify.outputs.run_aods_openapi }}
+          RUN_AUDIT_SCRIPT_VALIDATION: ${{ steps.classify.outputs.run_audit_script_validation }}
+          RUN_BACKEND_LINT: ${{ steps.classify.outputs.run_backend_lint }}
+          RUN_BACKEND_TEST_HEAVY: ${{ steps.classify.outputs.run_backend_test_heavy }}
+          RUN_DEPLOY_STAGING_GUARD: ${{ steps.classify.outputs.run_deploy_staging_guard }}
+        run: |
+          set -euo pipefail
+          case "$RUN_AODS_FAST" in true|false) ;; *) echo "Invalid classifier output: run_aods_fast" >&2; exit 1 ;; esac
+          case "$RUN_AODS_OPENAPI" in true|false) ;; *) echo "Invalid classifier output: run_aods_openapi" >&2; exit 1 ;; esac
+          case "$RUN_AUDIT_SCRIPT_VALIDATION" in true|false) ;; *) echo "Invalid classifier output: run_audit_script_validation" >&2; exit 1 ;; esac
+          case "$RUN_BACKEND_LINT" in true|false) ;; *) echo "Invalid classifier output: run_backend_lint" >&2; exit 1 ;; esac
+          case "$RUN_BACKEND_TEST_HEAVY" in true|false) ;; *) echo "Invalid classifier output: run_backend_test_heavy" >&2; exit 1 ;; esac
+          case "$RUN_DEPLOY_STAGING_GUARD" in true|false) ;; *) echo "Invalid classifier output: run_deploy_staging_guard" >&2; exit 1 ;; esac
 
   aods:
     name: aods
     needs: classify
+    if: ${{ always() && (needs.classify.result != 'success' || needs.classify.outputs.run_aods_fast == 'true' || needs.classify.outputs.run_aods_openapi == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: Require successful classification
+        if: needs.classify.result != 'success'
+        working-directory: .
+        run: exit 1
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -105,9 +138,15 @@ jobs:
   lint:
     name: lint
     needs: classify
+    if: ${{ always() && (needs.classify.result != 'success' || needs.classify.outputs.run_backend_lint == 'true' || needs.classify.outputs.run_audit_script_validation == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: Require successful classification
+        if: needs.classify.result != 'success'
+        working-directory: .
+        run: exit 1
+
       - uses: actions/checkout@v4
 
       - name: Skip Python lint (classifier)
@@ -116,7 +155,9 @@ jobs:
 
       - name: Validate read-only audit scripts
         if: needs.classify.outputs.run_audit_script_validation == 'true'
-        run: bash scripts/ci/validate_readonly_audit_scripts.sh '${{ needs.classify.outputs.changed_readonly_audit_scripts }}'
+        env:
+          AUDIT_SCRIPTS_JSON: ${{ needs.classify.outputs.changed_readonly_audit_scripts }}
+        run: bash scripts/ci/validate_readonly_audit_scripts.sh "$AUDIT_SCRIPTS_JSON"
 
       - name: Setup Python
         if: needs.classify.outputs.run_backend_lint == 'true'
@@ -143,9 +184,15 @@ jobs:
   test:
     name: test
     needs: classify
+    if: ${{ always() && (needs.classify.result != 'success' || needs.classify.outputs.run_backend_test_heavy == 'true' || needs.classify.outputs.run_deploy_staging_guard == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
+      - name: Require successful classification
+        if: needs.classify.result != 'success'
+        working-directory: .
+        run: exit 1
+
       - uses: actions/checkout@v4
 
       - name: Skip backend tests (classifier R0/R1)

@@ -6,6 +6,11 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    groups:
+      patch-version-updates:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: ["patch"]
     labels:
       - dependencies
 
@@ -15,6 +20,11 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    groups:
+      patch-version-updates:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: ["patch"]
     labels:
       - dependencies
 
@@ -24,6 +34,11 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    groups:
+      patch-version-updates:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: ["patch"]
     labels:
       - dependencies
 
@@ -33,5 +48,10 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    groups:
+      patch-version-updates:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: ["patch"]
     labels:
       - dependencies

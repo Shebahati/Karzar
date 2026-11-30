@@ -5,6 +5,10 @@ on:
   push:
     branches: [main]
 
+concurrency:
+  group: workflow-lint-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -15,14 +19,53 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Determine whether workflow lint is needed
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          base=""
+          case "$EVENT_NAME" in
+            pull_request) base="$PR_BASE" ;;
+            push) base="$PUSH_BEFORE" ;;
+          esac
+          # Any missing or invalid comparison must run the existing lint.
+          if [[ ! "$base" =~ ^[0-9a-f]{40}$ ]] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "required=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git diff --quiet "$base" HEAD -- .github/; then
+            echo "required=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "required=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Install actionlint
+        if: steps.scope.outputs.required != 'false'
         run: |
           set -euo pipefail
           ACTIONLINT_VERSION=1.7.7
-          curl -sSfL "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" | tar xz
-          sudo mv actionlint /usr/local/bin/
-          actionlint -version
+          file="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          url="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}"
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          cd "$tmp"
+          curl -fsSL --retry 3 "$url/$file" -o "$file"
+          curl -fsSL --retry 3 "$url/actionlint_${ACTIONLINT_VERSION}_checksums.txt" -o checksums.txt
+          awk -v file="$file" '$2 == file' checksums.txt > selected.sha256
+          test "$(wc -l < selected.sha256)" -eq 1
+          sha256sum -c selected.sha256
+          tar -xzf "$file" actionlint
+          mkdir -p "$RUNNER_TEMP/karzar-actionlint-bin"
+          install -m 0755 actionlint "$RUNNER_TEMP/karzar-actionlint-bin/actionlint"
+          echo "$RUNNER_TEMP/karzar-actionlint-bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/karzar-actionlint-bin/actionlint" -version
       - name: Lint workflows
+        if: steps.scope.outputs.required != 'false'
         run: |
           actionlint -shellcheck= \
             .github/workflows/backend-ci.yml \
