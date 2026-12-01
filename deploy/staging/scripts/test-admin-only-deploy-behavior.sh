@@ -28,6 +28,34 @@ python3 "${SCRIPT_DIR}/admin_container_spec.py" capture-fixture "$FIXTURE" "${TM
 grep -q '__INJECT_FROM_HOST__' "${TMP_SPEC}/run-spec.json" || fail "secret redaction marker"
 grep -q 'must-not-appear-in-spec' "${TMP_SPEC}/run-spec.json" && fail "raw secret leaked into spec"
 pass "capture redacts secrets"
+PYTHONPATH="$SCRIPT_DIR" python3 - "$FIXTURE" <<'PY'
+import copy, json, sys
+from admin_container_spec import _effective_binds, require_home_layout
+row = json.load(open(sys.argv[1]))[0]
+expected = ["/opt/karzar/state/home-layout:/app/runtime/home-layout:rw"]
+assert _effective_binds(row) == expected
+require_home_layout({"host_config": {"binds": expected}, "config": {"env": row["Config"]["Env"]}})
+legacy = copy.deepcopy(row)
+legacy["HostConfig"]["Binds"] = expected
+legacy["HostConfig"]["Mounts"] = []
+assert _effective_binds(legacy) == expected
+for field, value in [("Type", "volume"), ("RW", False), ("Propagation", "shared")]:
+    bad = copy.deepcopy(row)
+    bad["Mounts"][0][field] = value
+    try:
+        _effective_binds(bad)
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("unsafe effective mount accepted: " + field)
+try:
+    require_home_layout({"host_config": {"binds": []}, "config": {"env": row["Config"]["Env"]}})
+except RuntimeError:
+    pass
+else:
+    raise AssertionError("missing shared mount accepted")
+print("STRUCTURED_ADMIN_MOUNT_TESTS=PASS")
+PY
 
 export ADMIN_SESSION_SECRET=test-secret
 run_line="$(python3 "${SCRIPT_DIR}/admin_container_spec.py" print-run-with-image "${SCRIPT_DIR}/test-fixtures/run-spec-admin.json" "karzar-admin:sha-new")"
@@ -131,6 +159,7 @@ echo "$OUTPUT" | grep -q 'ROLLBACK_BEGIN' || fail "failed deploy must attempt ro
 echo "$OUTPUT" | grep -q 'ROLLBACK_OK\|DEPLOY_RECOVERED_AFTER_ROLLBACK' || fail "rollback must recover"
 [[ "$rc" -eq 3 ]] || fail "expected exit 3 after recovered rollback got ${rc}"
 grep -qE '\brm\b' "$DOCKER_LOG" || fail "docker rm interactions expected"
+[[ "$(grep -cE 'run .*--mount type=bind,source=/opt/karzar/state/home-layout,target=/app/runtime/home-layout' "$DOCKER_LOG")" -eq 2 ]] || fail "new and rollback must both preserve structured writable mount"
 pass "automatic rollback on readiness/deploy failure"
 
 # validate-only must not remove admin
@@ -179,6 +208,7 @@ set -e
 echo "$OUT_OK" | grep -q 'admin-only deploy complete' || fail "success marker missing"
 grep -qE '(^| )run( |$)' "$DOCKER_LOG" || fail "success path must docker run"
 karzar_admin_assert_unrelated_unchanged "${STATE_OK}/containers.census.before" || fail "non-admin containers must stay unchanged"
+grep -q 'LIVE_ADMIN_MOUNTS=PASS' <<< "$OUT_OK" || fail "post-switch mount verification missing"
 pass "successful admin-only deploy preserves isolation"
 
 # Readiness failure after switch triggers rollback
