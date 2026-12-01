@@ -92,12 +92,6 @@ if unsupported:
 print("LIVE_ADMIN_RUNTIME=PASS")
 PY
 
-if [[ "$MODE" == runtime-only ]]; then
-  echo "ADMIN_RUNTIME_PREFLIGHT=PASS (no image import or container replacement)"
-  exit 0
-fi
-: "${ARTIFACT_DIR:?}"
-
 # Use the exact active secret; never print it or store it in an artifact.
 ADMIN_SESSION_SECRET="$(docker inspect karzar_admin | python3 -c 'import json,sys; e=json.load(sys.stdin)[0]["Config"]["Env"]; print(next(v.split("=",1)[1] for v in e if v.startswith("ADMIN_SESSION_SECRET=")),end="")')"
 [[ "${#ADMIN_SESSION_SECRET}" -ge 32 ]]
@@ -109,23 +103,48 @@ if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
   unset mask
 fi
 
-# Image transport is from this run only. Fixed filenames, verified digest and revision.
-cd "$ARTIFACT_DIR"
-[[ -f admin-image.tar && -f admin-image.sha256 && -f admin-image.id ]]
-[[ "$(wc -l < admin-image.sha256)" -eq 1 ]]
-read -r digest filename < admin-image.sha256
-[[ "$digest" =~ ^[0-9a-f]{64}$ && "$filename" == admin-image.tar ]]
-sha256sum -c admin-image.sha256
-expected_id="$(cat admin-image.id)"
+# Rehearse exact old runtime using a stopped disposable container before
+# downloading anything. No app process is started and no live mount is written.
+spec_dir="$(mktemp -d "$state_root/rehearsal.XXXXXX")"
+trap 'rm -rf -- "$spec_dir"' EXIT
+spec="$spec_dir/run-spec.json"
+python3 "$SCRIPT_DIR/admin_container_spec.py" capture karzar_admin "$spec"
+python3 "$SCRIPT_DIR/admin_container_spec.py" verify "$spec"
+old_image="$(docker inspect karzar_admin --format '{{.Image}}')"
+python3 "$SCRIPT_DIR/admin_container_spec.py" rehearse-create "$spec" "$old_image" "karzar_admin_rehearsal_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}_old"
+if [[ "$MODE" == runtime-only ]]; then
+  echo "ADMIN_RUNTIME_PREFLIGHT=PASS (stopped rehearsal removed; no live replacement)"
+  exit 0
+fi
+
+if [[ "$MODE" == deploy ]]; then
+  # Same immutable image already loaded and validated on this VPS in this run.
+  : "${EXPECTED_ADMIN_IMAGE_ID:?}"
+  expected_id="$EXPECTED_ADMIN_IMAGE_ID"
+else
+  : "${ARTIFACT_DIR:?}"
+  cd "$ARTIFACT_DIR"
+  [[ -f admin-image.tar && -f admin-image.sha256 && -f admin-image.id ]]
+  [[ "$(wc -l < admin-image.sha256)" -eq 1 ]]
+  read -r digest filename < admin-image.sha256
+  [[ "$digest" =~ ^[0-9a-f]{64}$ && "$filename" == admin-image.tar ]]
+  sha256sum -c admin-image.sha256
+  expected_id="$(cat admin-image.id)"
+  [[ "$expected_id" =~ ^sha256:[0-9a-f]{64}$ ]]
+  docker load -i admin-image.tar
+fi
 [[ "$expected_id" =~ ^sha256:[0-9a-f]{64}$ ]]
-docker load -i admin-image.tar
 [[ "$(docker image inspect --format '{{.Id}}' "$KARZAR_ADMIN_IMAGE")" == "$expected_id" ]]
 [[ "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$KARZAR_ADMIN_IMAGE")" == "$GITHUB_SHA" ]]
 echo "ADMIN_IMAGE_INTEGRITY=PASS"
+python3 "$SCRIPT_DIR/admin_container_spec.py" rehearse-create "$spec" "$expected_id" "karzar_admin_rehearsal_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}_new"
 
 # Ensure the old image stays recoverable and no unrelated container changes.
 MODE=validate-only bash "$SCRIPT_DIR/deploy-admin-only.sh"
 if [[ "$MODE" == validate-only ]]; then
+  if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+    printf 'image_id=%s\n' "$expected_id" >> "$GITHUB_OUTPUT"
+  fi
   echo "ADMIN_ONLY_VALIDATION=PASS (no production replacement)"
   exit 0
 fi
