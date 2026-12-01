@@ -1,0 +1,171 @@
+name: SEO Step38 Live API Readonly Candidate
+
+# Temporary diagnostic. Public GET-only access. No secrets, merges or deploy.
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/seo-step38-live-api-readonly.yml"
+      - "frontend/Storefront/src/app/page.tsx"
+      - "frontend/Storefront/src/components/home/home-canonical-category-links.tsx"
+      - "frontend/Storefront/src/components/home/__tests__/home-canonical-category-links.test.tsx"
+
+permissions:
+  contents: read
+
+jobs:
+  live-candidate:
+    if: github.event.pull_request.number == 628
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend/Storefront
+    env:
+      CI: "true"
+      NEXT_PUBLIC_USE_MOCK: "false"
+      NEXT_PUBLIC_API_BASE_URL: "https://api.karzartools.com/api/v1"
+      NEXT_PUBLIC_SITE_URL: "https://www.karzartools.com"
+      NEXT_PUBLIC_GA_MEASUREMENT_ID: ""
+      NEXT_PUBLIC_GTM_ID: ""
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/Storefront/package-lock.json
+      - name: Record head and verify live API GET
+        run: |
+          set -euo pipefail
+          echo "CHECKOUT_SHA=$(git rev-parse HEAD)"
+          mkdir -p step38-live-audit
+          curl --retry 2 --retry-delay 2 --connect-timeout 12 --max-time 45 -fsS \
+            -H 'Accept: application/json' \
+            'https://api.karzartools.com/api/v1/categories/tree' > step38-live-audit/tree.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          t=json.loads(Path("step38-live-audit/tree.json").read_text())
+          assert isinstance(t,list) and t
+          print("LIVE_TREE_ROOTS="+str(len(t)))
+          PY
+      - name: Install exact frontend dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Focused code gates
+        run: |
+          npm run typecheck
+          npx vitest run src/components/home/__tests__/home-canonical-category-links.test.tsx
+      - name: Build candidate with public GET-only API
+        run: npm run build
+      - name: Start candidate localhost
+        run: |
+          set -euo pipefail
+          npm run start -- -p 3119 -H 127.0.0.1 > "$RUNNER_TEMP/step38-next.log" 2>&1 &
+          for i in $(seq 1 50); do
+            if curl -fsS --max-time 35 http://127.0.0.1:3119/ -o step38-live-audit/home.html; then
+              echo 'CANDIDATE_ROOT_200=PASS'
+              exit 0
+            fi
+            sleep 2
+          done
+          tail -n 100 "$RUNNER_TEMP/step38-next.log"
+          exit 1
+      - name: Verify actual SSR anchors and public targets
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from urllib.parse import urlsplit, quote, unquote
+          from urllib.request import urlopen,Request
+          class P(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.depth=0;self.anchors=[];self.canonical=None;self.noindex=False
+              def handle_starttag(self,tag,attrs):
+                  a=dict(attrs)
+                  if tag=="nav" and a.get("data-testid")=="home-canonical-category-links":self.depth=1
+                  elif self.depth:
+                      if tag=="nav":self.depth+=1
+                      if tag=="a":self.anchors.append(unquote(a.get("href","")))
+                  if tag=="link" and "canonical" in a.get("rel","").lower():self.canonical=a.get("href")
+                  if tag=="meta" and a.get("name","").lower()=="robots" and "noindex" in a.get("content","").lower():self.noindex=True
+              def handle_endtag(self,tag):
+                  if tag=="nav" and self.depth:self.depth-=1
+          p=P();p.feed(Path("step38-live-audit/home.html").read_text())
+          links=p.anchors
+          wanted={"انواع-کولیس","انواع-میکرومتر","ساعت-اندیکاتور","ارتفاع-سنج","خط-کش","انواع-گیج","مته","قلاویز","اینسرت-تراش-cnc","دستگاه‌های-صنعتی"}
+          tree=json.loads(Path("step38-live-audit/tree.json").read_text())
+          byslug={}
+          def visit(nodes):
+              for n in nodes:
+                  if n.get("slug") in wanted:byslug[n["slug"]]=n
+                  visit(n.get("subcategories") or [])
+          visit(tree)
+          assert 3<=len(links)<=10,links
+          assert len(links)==len(set(links))
+          rows=[]
+          for link in links:
+              assert link.startswith("/categories/") and "?" not in link
+              slug=link.split("/categories/",1)[1]
+              assert slug in byslug and (byslug[slug].get("product_count") or 0)>0,link
+              url="https://www.karzartools.com"+quote(link,safe="/-._~")
+              with urlopen(Request(url,headers={"User-Agent":"KarzarSEOReadOnly/38"}),timeout=30) as resp:
+                  status=resp.status; final=resp.geturl()
+                  body=resp.read(3_000_000).decode("utf-8","replace")
+              page=P();page.feed(body)
+              assert status==200 and unquote(urlsplit(final).path)==link,(link,status,final)
+              assert not page.noindex,link
+              assert page.canonical is not None,("canonical missing",link)
+              assert unquote(urlsplit(page.canonical).path)==link,(link,page.canonical)
+              rows.append({"url":link,"http":status,"canonical":page.canonical,"noindex":False})
+          Path("step38-live-audit/verified.json").write_text(json.dumps(rows,ensure_ascii=False,indent=2))
+          print("LIVE_PUBLIC_DESTINATIONS_AND_CANONICAL=PASS count="+str(len(rows)))
+          PY
+      - name: Install browser
+        run: npx playwright install --with-deps chromium
+      - name: Desktop and mobile Chromium contracts
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const { chromium }=require("@playwright/test");
+          const fs=require("node:fs");
+          (async()=>{
+            const expected=JSON.parse(fs.readFileSync("step38-live-audit/verified.json","utf8")).map(x=>x.url);
+            const browser=await chromium.launch();
+            try {
+              for(const [label,viewport] of [["desktop",{width:1366,height:768}],["mobile",{width:390,height:844}]]) {
+                const page=await browser.newPage({viewport});
+                const resp=await page.goto("http://127.0.0.1:3119/",{waitUntil:"domcontentloaded",timeout:60000});
+                if(resp.status()!==200)throw Error(label+" HTTP "+resp.status());
+                const anchors=page.locator('[data-testid="home-canonical-category-links"] a');
+                await anchors.first().waitFor({state:"attached"});
+                const links=await anchors.evaluateAll(nodes=>nodes.map(a=>decodeURIComponent(new URL(a.href).pathname)));
+                if(JSON.stringify(links)!==JSON.stringify(expected))throw Error(label+" unexpected links "+JSON.stringify(links));
+                await page.screenshot({path:"step38-live-audit/"+label+".png",fullPage:true});
+                console.log("BROWSER_"+label.toUpperCase()+"=PASS "+links.length);
+                await page.close();
+              }
+            } finally {await browser.close();}
+          })().catch(e=>{console.error(e);process.exit(1);});
+          NODE
+      - name: Store read-only evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: step38-pr628-public-live-api-evidence
+          path: |
+            frontend/Storefront/step38-live-audit/verified.json
+            frontend/Storefront/step38-live-audit/desktop.png
+            frontend/Storefront/step38-live-audit/mobile.png
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Confirm no production mutation
+        if: always()
+        run: |
+          echo 'API=PUBLIC_GET_ONLY'
+          echo 'PRODUCTION_MUTATIONS=NONE'
+          echo 'MERGE_OR_DEPLOY=NONE'
