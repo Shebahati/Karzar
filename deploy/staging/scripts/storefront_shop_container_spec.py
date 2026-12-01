@@ -92,7 +92,7 @@ def _effective_binds(row: dict[str, Any]) -> list[str]:
             resolved.append(old)
         else:
             resolved.append(f"{src}:{dest}:{'rw' if rw else 'ro'}")
-    if set(legacy) != visited:
+    if set(legacy) - visited:
         raise RuntimeError("HostConfig.Binds contains a mount absent from .Mounts")
     return resolved
 
