@@ -123,10 +123,10 @@ def require_home_layout(spec: dict[str, Any]) -> None:
             raise RuntimeError("required writable home-layout mount or environment mismatch")
 
 
-def verify_live_mounts(spec_path: Path) -> None:
+def verify_live_mounts(spec_path: Path, container: str | None = None) -> None:
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
     row = json.loads(subprocess.check_output(
-        ["docker", "inspect", spec["container_name"]], text=True
+        ["docker", "inspect", container or spec["container_name"]], text=True
     ))[0]
     actual = _effective_binds(row)
     expected = spec.get("host_config", {}).get("binds") or []
@@ -156,7 +156,7 @@ _RUNTIME_FLAGS = {
     "PidsLimit": "--pids-limit", "ShmSize": "--shm-size",
     "OomScoreAdj": "--oom-score-adj", "CgroupParent": "--cgroup-parent",
     "CgroupnsMode": "--cgroupns", "IpcMode": "--ipc", "PidMode": "--pid",
-    "UTSMode": "--uts", "UsernsMode": "--userns",
+    "UTSMode": "--uts", "UsernsMode": "--userns", "Runtime": "--runtime",
 }
 _LIST_FLAGS = {
     "CapAdd": "--cap-add", "CapDrop": "--cap-drop",
@@ -203,9 +203,14 @@ def _host_options(row: dict[str, Any]) -> dict[str, Any]:
     for key in _LIST_FLAGS:
         if hc.get(key):
             options[key] = hc[key]
-    for key in ("Tmpfs", "Sysctls", "Ulimits", "LogConfig"):
+    for key in ("Tmpfs", "Sysctls", "Ulimits"):
         if hc.get(key):
             options[key] = hc[key]
+    log = hc.get("LogConfig") or {}
+    if log.get("Type"):
+        if log["Type"] not in ("json-file", "local", "none") or set(log.get("Config") or {}) - {"max-size", "max-file", "compress", "mode", "max-buffer-size"}:
+            raise RuntimeError("unsupported logging driver/options (not persisted)")
+        options["LogConfig"] = log
     for key in ("MaskedPaths", "ReadonlyPaths"):
         if hc.get(key):
             options[key] = sorted(hc[key])
@@ -387,6 +392,46 @@ def validate_deploy_spec(spec_path: Path) -> None:
         raise RuntimeError(f"unsupported restart policy: {restart}")
 
 
+def rehearse_create(spec_path: Path, image: str, candidate: str) -> None:
+    """Create but NEVER start an isolated candidate; verify before any live swap."""
+    import re
+    if not re.fullmatch(r"karzar_admin_rehearsal_[0-9]+_[0-9]+_(old|new)", candidate):
+        raise RuntimeError("invalid rehearsal name")
+    spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    validate_deploy_spec(spec_path)
+    argv = build_run_argv(spec, image=image, include_oci_image_labels=False)
+    argv = ["docker", "create", "--name", candidate] + argv[5:]
+    # Never remove an existing name; only clean the container ID created here.
+    proc = subprocess.run(argv, capture_output=True, text=True, check=False)
+    if proc.returncode:
+        raise RuntimeError("stopped candidate creation failed (Docker output suppressed)")
+    cid = proc.stdout.strip()
+    if not re.fullmatch(r"[a-f0-9]{64}", cid):
+        raise RuntimeError("unexpected candidate ID; manual inspection required")
+    try:
+        verify_live_mounts(spec_path, cid)
+        row = json.loads(subprocess.check_output(["docker", "inspect", cid], text=True))[0]
+        if row.get("State", {}).get("Running"):
+            raise RuntimeError("rehearsal candidate unexpectedly running")
+        hc = row.get("HostConfig") or {}
+        expected = spec["host_config"]
+        if hc.get("PortBindings") != expected.get("port_bindings") or hc.get("RestartPolicy") != expected.get("restart_policy"):
+            raise RuntimeError("candidate port/restart policy differs")
+        old_mode = expected.get("network_mode") or "default"
+        new_mode = hc.get("NetworkMode") or "default"
+        if ("bridge" if old_mode == "default" else old_mode) != ("bridge" if new_mode == "default" else new_mode):
+            raise RuntimeError("candidate network differs")
+        env = row.get("Config", {}).get("Env") or []
+        actual_env = dict(x.split("=", 1) for x in env if "=" in x)
+        for saved in spec.get("config", {}).get("env") or []:
+            key, _, value = _resolve_env(saved).partition("=")
+            if actual_env.get(key) != value:
+                raise RuntimeError("candidate environment mismatch (values omitted)")
+    finally:
+        subprocess.run(["docker", "rm", "-v", cid], check=True, capture_output=True)
+    print("ADMIN_STOPPED_CANDIDATE_REHEARSAL=PASS")
+
+
 def deploy_new(spec_path: Path, new_image: str) -> None:
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
     validate_deploy_spec(spec_path)
@@ -443,6 +488,9 @@ def main() -> int:
         spec = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
         image = sys.argv[3] if len(sys.argv) > 3 else None
         print(" ".join(build_run_argv(spec, image=image, include_oci_image_labels=False)))
+        return 0
+    if cmd == "rehearse-create":
+        rehearse_create(Path(sys.argv[2]), sys.argv[3], sys.argv[4])
         return 0
     if cmd == "verify-live-mounts":
         verify_live_mounts(Path(sys.argv[2]))
