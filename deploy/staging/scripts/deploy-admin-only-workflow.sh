@@ -10,6 +10,7 @@ umask 077
 [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ && "$GITHUB_RUN_ID" =~ ^[0-9]+$ && "$GITHUB_RUN_ATTEMPT" =~ ^[0-9]+$ ]]
 [[ "$MODE" == validate-only || "$MODE" == deploy ]]
 [[ "$(id -un)" == github-runner ]]
+[[ -d /opt/karzar/state && -w /opt/karzar/state ]] || { echo "VERIFY=FAIL rollback state directory unavailable"; exit 1; }
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export KARZAR_ADMIN_CONTAINER=karzar_admin
 export ADMIN_BASE=http://127.0.0.1:3001
@@ -38,8 +39,10 @@ if hc.get("PortBindings") != {"3001/tcp":[{"HostIp":"127.0.0.1","HostPort":"3001
     stop("unsupported admin port bindings")
 if hc.get("NetworkMode") in ("host", "none") or str(hc.get("NetworkMode","")).startswith("container:"):
     stop("unsupported network")
-if len(row.get("NetworkSettings",{}).get("Networks",{})) != 1:
-    stop("multiple/absent network attachments")
+networks = row.get("NetworkSettings",{}).get("Networks",{})
+network_mode = hc.get("NetworkMode") or "default"
+if len(networks) != 1 or ("bridge" if network_mode == "default" else network_mode) not in networks:
+    stop("network attachment differs from reproducible runtime")
 if hc.get("Mounts") or any(m.get("Type") != "bind" for m in row.get("Mounts",[])):
     stop("mount type unsupported by existing rollback adapter")
 binds = hc.get("Binds") or []
@@ -50,7 +53,7 @@ for mount in mounts:
     matches = [b for b in binds if b.split(":")[:2] == [mount["Source"], mount["Destination"]]]
     if len(matches) != 1:
         stop("bind source/destination mismatch")
-    if mount["Destination"] in ("/app", "/app/.next", "/app/server.js"):
+    if mount["Destination"] in ("/", "/app", "/app/server.js") or mount["Destination"].startswith(("/app/.next", "/app/node_modules")):
         stop("bind masks application build")
 if cfg.get("Cmd") != image.get("Cmd") or cfg.get("Entrypoint") != image.get("Entrypoint") or cfg.get("User") != image.get("User") or cfg.get("WorkingDir") != image.get("WorkingDir"):
     stop("custom runtime command/user/workdir")
@@ -59,8 +62,12 @@ if hc.get("Privileged") or hc.get("ReadonlyRootfs") or hc.get("CapAdd") or hc.ge
 if (hc.get("RestartPolicy") or {}).get("MaximumRetryCount",0):
     stop("custom restart retry limit")
 env = dict(line.split("=",1) for line in cfg.get("Env",[]) if "=" in line)
-if len(env.get("ADMIN_SESSION_SECRET","")) < 32:
+secret = env.get("ADMIN_SESSION_SECRET","")
+if len(secret) < 32 or any(ord(char) < 32 or ord(char) == 127 for char in secret):
     stop("missing valid live admin session secret")
+shared = env.get("HOME_LAYOUT_SHARED_DIR")
+if shared and not any(m["Destination"] == shared and m.get("RW") for m in mounts):
+    stop("shared home layout writable mount missing")
 for key in env:
     if key != "ADMIN_SESSION_SECRET" and any(part in key.upper() for part in ("SECRET","PASSWORD","TOKEN","PRIVATE","KEY")):
         stop("additional sensitive runtime env needs explicit restore support")
@@ -71,6 +78,12 @@ PY
 ADMIN_SESSION_SECRET="$(docker inspect karzar_admin | python3 -c 'import json,sys; e=json.load(sys.stdin)[0]["Config"]["Env"]; print(next(v.split("=",1)[1] for v in e if v.startswith("ADMIN_SESSION_SECRET=")),end="")')"
 [[ "${#ADMIN_SESSION_SECRET}" -ge 32 ]]
 export ADMIN_SESSION_SECRET
+# GitHub runner redacts the value in subsequent command output.
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+  mask="${ADMIN_SESSION_SECRET//%/%25}"
+  printf '::add-mask::%s\n' "$mask"
+  unset mask
+fi
 
 # Image transport is from this run only. Fixed filenames, verified digest and revision.
 cd "$ARTIFACT_DIR"
