@@ -114,10 +114,10 @@ def test_readwrite_or_disagreement_is_rejected(row):
 
 def test_layout_env_missing_or_wrong_is_rejected():
     spec = _captured_spec(inspect_row())
-    spec["config"]["Env"] = ["NODE_ENV=production"]
+    spec["config"]["env"] = ["NODE_ENV=production"]
     with pytest.raises(RuntimeError):
         mod.require_home_layout(spec)
-    spec["config"]["Env"] = ["HOME_LAYOUT_SHARED_DIR=/tmp/other"]
+    spec["config"]["env"] = ["HOME_LAYOUT_SHARED_DIR=/tmp/other"]
     with pytest.raises(RuntimeError):
         mod.require_home_layout(spec)
 
