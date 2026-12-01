@@ -60,7 +60,7 @@ def _captured_spec(row):
             "restart_policy": row["HostConfig"]["RestartPolicy"],
             "network_mode": row["HostConfig"]["NetworkMode"],
         },
-        "config": row["Config"],
+        "config": {"env": row["Config"]["Env"], "labels": row["Config"]["Labels"]},
     }
 
 
