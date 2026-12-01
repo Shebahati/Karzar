@@ -146,6 +146,8 @@ def verify_live_mounts(spec_path: Path, container: str | None = None) -> None:
         ["docker", "inspect", container or spec["container_name"]], text=True
     ))[0]
     actual = _effective_binds(row)
+    if (row.get("HostConfig") or {}).get("VolumesFrom"):
+        raise RuntimeError("recreated admin unexpectedly inherits mounts")
     expected = spec.get("host_config", {}).get("binds") or []
     if sorted(_parse_bind(b) for b in actual) != sorted(_parse_bind(b) for b in expected):
         raise RuntimeError("running admin mounts differ from saved spec")
@@ -283,6 +285,7 @@ def capture(container: str, out_spec: Path) -> None:
             "port_bindings": row.get("HostConfig", {}).get("PortBindings") or {},
             "restart_policy": row.get("HostConfig", {}).get("RestartPolicy") or {},
             "binds": _effective_binds(row),
+            "volumes_from_normalized": _redundant_volumes_from(row),
             "runtime_options": _host_options(row),
             "network_mode": row.get("HostConfig", {}).get("NetworkMode") or "default",
         },
@@ -305,6 +308,7 @@ def capture_from_fixture(fixture_path: Path, out_spec: Path) -> None:
             "port_bindings": row.get("HostConfig", {}).get("PortBindings") or {},
             "restart_policy": row.get("HostConfig", {}).get("RestartPolicy") or {},
             "binds": _effective_binds(row),
+            "volumes_from_normalized": _redundant_volumes_from(row),
             "runtime_options": _host_options(row),
             "network_mode": row.get("HostConfig", {}).get("NetworkMode") or "default",
         },
@@ -432,18 +436,22 @@ def rehearse_create(spec_path: Path, image: str, candidate: str) -> None:
     if not re.fullmatch(r"[a-f0-9]{64}", cid):
         raise RuntimeError("unexpected candidate ID; manual inspection required")
     try:
-        verify_live_mounts(spec_path, cid)
+        discrepancies = []
+        try:
+            verify_live_mounts(spec_path, cid)
+        except RuntimeError as exc:
+            discrepancies.append(str(exc))
         row = json.loads(subprocess.check_output(["docker", "inspect", cid], text=True))[0]
         if row.get("State", {}).get("Running"):
             raise RuntimeError("rehearsal candidate unexpectedly running")
         hc = row.get("HostConfig") or {}
         expected = spec["host_config"]
         if hc.get("PortBindings") != expected.get("port_bindings") or hc.get("RestartPolicy") != expected.get("restart_policy"):
-            raise RuntimeError("candidate port/restart policy differs")
+            discrepancies.append("candidate port/restart policy differs")
         old_mode = expected.get("network_mode") or "default"
         new_mode = hc.get("NetworkMode") or "default"
         if ("bridge" if old_mode == "default" else old_mode) != ("bridge" if new_mode == "default" else new_mode):
-            raise RuntimeError("candidate network differs")
+            discrepancies.append("candidate network differs")
         # Compare *all* remaining HostConfig fields, not just the ones we know
         # how to serialize. Never print actual values in CI diagnostics.
         ignored = {"Binds", "Mounts", "NetworkMode", "MaskedPaths", "ReadonlyPaths"}
@@ -456,7 +464,7 @@ def rehearse_create(spec_path: Path, image: str, candidate: str) -> None:
         old_hc = live.get("HostConfig") or {}
         if _redundant_volumes_from(live):
             if hc.get("VolumesFrom"):
-                raise RuntimeError("candidate unexpectedly inherits mounts")
+                discrepancies.append("candidate unexpectedly inherits mounts")
             # Effective mount parity was independently proved above.
             ignored.add("VolumesFrom")
             print("REDUNDANT_VOLUMES_FROM_NORMALIZED=PASS", flush=True)
@@ -465,7 +473,7 @@ def rehearse_create(spec_path: Path, image: str, candidate: str) -> None:
             if key not in ignored and normalize(key, old_hc.get(key)) != normalize(key, hc.get(key))
         )
         if mismatches:
-            raise RuntimeError("candidate full HostConfig mismatch: " + ", ".join(mismatches))
+            discrepancies.append("candidate full HostConfig mismatch: " + ", ".join(mismatches))
         old_cfg = live.get("Config") or {}
         new_cfg = row.get("Config") or {}
         # Docker create attaches stdout/stderr by default, unlike docker run -d.
@@ -477,13 +485,15 @@ def rehearse_create(spec_path: Path, image: str, candidate: str) -> None:
         config_mismatches = [key for key in config_fields
                              if normalize(key, old_cfg.get(key)) != normalize(key, new_cfg.get(key))]
         if config_mismatches:
-            raise RuntimeError("candidate Config mismatch: " + ", ".join(config_mismatches))
+            discrepancies.append("candidate Config mismatch: " + ", ".join(config_mismatches))
         env = row.get("Config", {}).get("Env") or []
         actual_env = dict(x.split("=", 1) for x in env if "=" in x)
         for saved in spec.get("config", {}).get("env") or []:
             key, _, value = _resolve_env(saved).partition("=")
             if actual_env.get(key) != value:
-                raise RuntimeError("candidate environment mismatch (values omitted)")
+                discrepancies.append("candidate environment mismatch (values omitted)")
+        if discrepancies:
+            raise RuntimeError("; ".join(sorted(set(discrepancies))))
     finally:
         subprocess.run(["docker", "rm", "-v", cid], check=True, capture_output=True)
     print("ADMIN_STOPPED_CANDIDATE_REHEARSAL=PASS")
