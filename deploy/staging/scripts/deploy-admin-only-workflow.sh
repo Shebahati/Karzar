@@ -10,12 +10,26 @@ umask 077
 [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ && "$GITHUB_RUN_ID" =~ ^[0-9]+$ && "$GITHUB_RUN_ATTEMPT" =~ ^[0-9]+$ ]]
 [[ "$MODE" == validate-only || "$MODE" == deploy ]]
 [[ "$(id -un)" == github-runner ]]
-[[ -d /opt/karzar/state && -w /opt/karzar/state ]] || { echo "VERIFY=FAIL rollback state directory unavailable"; exit 1; }
+# The self-hosted runner cannot necessarily write /opt/karzar/state.
+# Keep rollback records in a persistent private directory outside the checkout
+# and runner temporary workspace; never chmod/chown the live server directories.
+runner_home="$(getent passwd "$(id -u)" | cut -d: -f6)"
+[[ "$runner_home" == /* && -d "$runner_home" && ! -L "$runner_home" && -w "$runner_home" && -x "$runner_home" && "$(stat -c '%u' "$runner_home")" == "$(id -u)" ]] || {
+  echo "VERIFY=FAIL runner home unavailable or not owned by runner"; exit 1;
+}
+state_root="$runner_home/.karzar-admin-deploy-state"
+if [[ ! -e "$state_root" && ! -L "$state_root" ]]; then
+  mkdir -m 0700 -- "$state_root"
+fi
+[[ -d "$state_root" && ! -L "$state_root" && -w "$state_root" && -x "$state_root" && "$(stat -c '%u:%a' "$state_root")" == "$(id -u):700" ]] || {
+  echo "VERIFY=FAIL private rollback state root unavailable"; exit 1;
+}
+echo "ROLLBACK_STATE_ROOT=PASS"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export KARZAR_ADMIN_CONTAINER=karzar_admin
 export ADMIN_BASE=http://127.0.0.1:3001
 export KARZAR_ADMIN_IMAGE="karzar-admin:sha-${GITHUB_SHA}-run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-export KARZAR_ADMIN_DEPLOY_STATE_DIR="/opt/karzar/state/admin-only-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+export KARZAR_ADMIN_DEPLOY_STATE_DIR="$state_root/admin-only-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
 unset KARZAR_MOCK_REVISION_MAP KARZAR_MOCK_SOURCE_MAP KARZAR_ADMIN_WAIT_HTTP_SCRIPT
 
 # Confirm host identity and all existing containers before importing an image.
