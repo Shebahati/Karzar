@@ -42,14 +42,12 @@ describe("Step 38 homepage canonical hub links", () => {
     ]);
   });
 
-  it("includes nonempty descendants under an otherwise empty parent, not a dead empty hub", () => {
+  it("rejects a zero-count hub even if its descendants have products", () => {
     const tree = [
       node(20, "انواع-میکرومتر", 0, [node(21, "child", 3)]),
       node(22, "مته", 0),
     ];
-    expect(selectHomeCanonicalCategoryLinks(tree).map((x) => x.slug)).toEqual([
-      "انواع-میکرومتر",
-    ]);
+    expect(selectHomeCanonicalCategoryLinks(tree)).toEqual([]);
   });
 
   it("SSR renders Persian canonical hubs as normal href anchors", () => {
