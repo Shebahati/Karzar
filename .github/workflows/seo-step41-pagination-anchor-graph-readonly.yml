@@ -1,0 +1,62 @@
+name: SEO Step41 Real Pagination Anchor Graph Readonly
+
+on:
+  push:
+    branches:
+      - audit/seo-step40-metrology249-link-coverage-20261201
+    paths:
+      - ".github/workflows/seo-step41-pagination-anchor-graph-readonly.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seo-step41-real-pagination-graph
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: 249 products reachable by actual SSR page links
+    runs-on: [self-hosted, karzar-vps]
+    timeout-minutes: 10
+    steps:
+      - name: Checkout frozen audit inputs
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Verify release and source integrity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/audit/seo-step40-metrology249-link-coverage-20261201"
+          running_rev="$(docker inspect karzar_shop --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}')"
+          test "$running_rev" = "30afaf7c58feb45ec7f8364e7f9a62cc8199206a"
+          digest="$(tr -d '\r\n' < .github/seo-audits/step40-metrology249-public-paths.zlib.b64 | sha256sum | awk '{print $1}')"
+          test "$digest" = "24abbae4722e62c0872d07ff64ed73a8d8ff7648b64915f5ba766db57b86de9c"
+          python3 -m py_compile audit/seo-step40-metrology249/live_link_coverage_readonly.py
+          python3 -m py_compile audit/seo-step40-metrology249/pagination_graph_readonly.py
+          echo 'STEP41_PREFLIGHT=PASS'
+
+      - name: Follow real anchor links across 25 live pagination graphs
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 audit/seo-step40-metrology249/pagination_graph_readonly.py
+
+      - name: Save per-product hop counts and category graph
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: step41-metrology249-real-pagination-graph
+          path: /tmp/karzar-seo-step41-metrology249-graph/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Read-only guarantee
+        if: always()
+        shell: bash
+        run: |
+          echo 'HTTP_METHODS=GET_only'
+          echo 'DOCKER_COMMANDS=inspect_only'
+          echo 'PRODUCTION_MUTATIONS=NONE'
