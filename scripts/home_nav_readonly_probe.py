@@ -14,8 +14,6 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-SHOP = "https://www.karzartools.com"
-API = "https://api.karzartools.com/api/v1"
 
 
 def get_json(url: str, timeout: int) -> tuple[object | None, str | None]:
@@ -267,8 +265,8 @@ def run(shop: str, api: str, timeout: int) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--shop", default=SHOP)
-    parser.add_argument("--api", default=API)
+    parser.add_argument("--shop", required=True)
+    parser.add_argument("--api", required=True)
     parser.add_argument("--timeout", type=int, default=15)
     parser.add_argument("--out", type=Path, help="Optional local JSON evidence path")
     args = parser.parse_args()

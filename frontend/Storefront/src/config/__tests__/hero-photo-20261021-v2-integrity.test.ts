@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import manifest from "@/config/hero-photo-20261021-v2-manifest.json";
+import historicalManifest from "@/config/hero-photo-20261021-v2-manifest.json";
+import manifest from "@/config/hero-campaign-current-assets.json";
 import { HERO_CALIBRATED_ASSET_DIR } from "@/config/hero-campaign-five";
 
 const publicRoot = path.join(process.cwd(), "public");
@@ -20,8 +21,12 @@ describe("hero photo-20261021-v2 source integrity", () => {
     expect(HERO_CALIBRATED_ASSET_DIR).toBe("/images/hero/reborn-5/photo-20261021-v2");
   });
 
-  it("matches Owner-approved MANIFEST.json byte hashes for all ten WebPs", () => {
+  it("matches the exact PR612-era manifest byte hashes for all ten WebPs", () => {
     expect(manifest.assets).toHaveLength(10);
+    expect(manifest.assets.map((asset) => asset.path_relative_repo).sort()).toEqual(
+      historicalManifest.assets.map((asset) => asset.path_relative_repo).sort(),
+    );
+    expect(new Set(manifest.assets.map((asset) => asset.path_relative_repo)).size).toBe(10);
     for (const asset of manifest.assets) {
       const rel = asset.path_relative_repo.replace(
         /^frontend\/Storefront\/public\//,
@@ -29,7 +34,12 @@ describe("hero photo-20261021-v2 source integrity", () => {
       );
       const abs = path.join(publicRoot, rel);
       const hash = sha256File(abs);
-      expect(hash).toBe(asset.sha256);
+      expect(hash, asset.path_relative_repo).toBe(asset.sha256);
+      expect(readFileSync(abs).length).toBe(asset.bytes);
+      if (rel.includes("-mobile-")) {
+        const previous = historicalManifest.assets.find((entry) => entry.path_relative_repo === asset.path_relative_repo);
+        expect(hash).toBe(previous?.sha256);
+      }
       expect(hash).not.toBe(PLACEHOLDER_PACK_H01_DESKTOP_SHA256);
     }
   });

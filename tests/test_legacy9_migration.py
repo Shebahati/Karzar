@@ -1,17 +1,19 @@
 """PR #598 fail-closed tests. All offline; never contact production."""
 from __future__ import annotations
+
 import csv
 import json
-from pathlib import Path
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'scripts/catalog_target'))
-import legacy9_migration as m
-import legacy9_rollback as rollback
-import legacy9_pg_isolated as pg_sandbox
 from unittest import mock
+
+import legacy9_migration as m
+import legacy9_pg_isolated as pg_sandbox
+import legacy9_rollback as rollback
 
 ROOT=Path(__file__).resolve().parents[1]
 DATA=ROOT/'audit/taxonomy-legacy9-20261114'
@@ -25,7 +27,8 @@ PRODUCTS=None   # deterministic synthetic fixture created in setUpClass
 def write_csv(path,rows):
     with path.open('w',newline='',encoding='utf8') as f:
         writer=csv.DictWriter(f,fieldnames=list(rows[0]))
-        writer.writeheader();writer.writerows(rows)
+        writer.writeheader()
+        writer.writerows(rows)
 
 class TestLegacy9(unittest.TestCase):
     @classmethod
@@ -65,35 +68,43 @@ class TestLegacy9(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             rows=m.csvrows(PRODUCTS)
             rows[0]['product_name']+=' تغییر نام'
-            path=Path(tmp)/'products.csv';write_csv(path,rows)
+            path=Path(tmp)/'products.csv'
+            write_csv(path,rows)
             with self.assertRaisesRegex(m.GateError,'stale_name_hash'):
                 m.audit(path,CATEGORIES,PLAN,EVIDENCE,PROPOSALS)
 
     def test_sku_drift_blocked(self):
         with tempfile.TemporaryDirectory() as tmp:
-            rows=m.csvrows(PRODUCTS);rows[0]['sku']='UNEXPECTED'
-            path=Path(tmp)/'products.csv';write_csv(path,rows)
+            rows=m.csvrows(PRODUCTS)
+            rows[0]['sku']='UNEXPECTED'
+            path=Path(tmp)/'products.csv'
+            write_csv(path,rows)
             with self.assertRaisesRegex(m.GateError,'stale_sku_or_category'):
                 m.audit(path,CATEGORIES,PLAN,EVIDENCE,PROPOSALS)
 
     def test_deleted_or_inactive_blocked(self):
         with tempfile.TemporaryDirectory() as tmp:
-            rows=m.csvrows(PRODUCTS);rows[0]['is_active']='f'
-            path=Path(tmp)/'products.csv';write_csv(path,rows)
+            rows=m.csvrows(PRODUCTS)
+            rows[0]['is_active']='f'
+            path=Path(tmp)/'products.csv'
+            write_csv(path,rows)
             with self.assertRaisesRegex(m.GateError,'inactive_or_deleted'):
                 m.audit(path,CATEGORIES,PLAN,EVIDENCE,PROPOSALS)
 
     def test_product_cohort_drift_blocked(self):
         with tempfile.TemporaryDirectory() as tmp:
             rows=m.csvrows(PRODUCTS)[:-1]
-            path=Path(tmp)/'products.csv';write_csv(path,rows)
+            path=Path(tmp)/'products.csv'
+            write_csv(path,rows)
             with self.assertRaisesRegex(m.GateError,'product_cohort_drift'):
                 m.audit(path,CATEGORIES,PLAN,EVIDENCE,PROPOSALS)
 
     def test_evidence_drift_blocked(self):
         with tempfile.TemporaryDirectory() as tmp:
-            rows=m.csvrows(EVIDENCE);rows[0]['decision']='KEEP'
-            path=Path(tmp)/'evidence.csv';write_csv(path,rows)
+            rows=m.csvrows(EVIDENCE)
+            rows[0]['decision']='KEEP'
+            path=Path(tmp)/'evidence.csv'
+            write_csv(path,rows)
             with self.assertRaisesRegex(m.GateError,'stale_evidence_row'):
                 m.audit(PRODUCTS,CATEGORIES,PLAN,path,PROPOSALS)
 
@@ -103,7 +114,7 @@ class TestLegacy9(unittest.TestCase):
 
     def fake_release(self,ids=None,codes=None,authorize=False):
         a=self.audit
-        rows=m.rows_by(a.plan,'product_id')
+        m.rows_by(a.plan,'product_id')
         cats=m.rows_by(a.proposals,'code')
         ids=ids or [next(r['product_id'] for r in a.plan if r['decision']=='MOVE_EXISTING_REVIEW')]
         codes=codes or []
@@ -126,7 +137,8 @@ class TestLegacy9(unittest.TestCase):
 
     def validate_release(self,release,commit=False):
         with tempfile.TemporaryDirectory() as tmp:
-            f=Path(tmp)/'release.json';f.write_text(json.dumps(release,ensure_ascii=False))
+            f=Path(tmp)/'release.json'
+            f.write_text(json.dumps(release,ensure_ascii=False))
             return m.load_owner_release(self.audit,f,require_commit=commit)
 
     def test_commit_denied_without_independent_authorization(self):
@@ -240,7 +252,8 @@ class TestLegacy9(unittest.TestCase):
             for row in rows:
                 if row['category_id']=='5':
                     row['parent_id']='157' # depth over limit for annular
-            path=Path(tmp)/'categories.csv';write_csv(path,rows)
+            path=Path(tmp)/'categories.csv'
+            write_csv(path,rows)
             with self.assertRaisesRegex(m.GateError,'baseline_category_structure_drift'):
                 m.audit(PRODUCTS,path,PLAN,EVIDENCE,PROPOSALS)
 

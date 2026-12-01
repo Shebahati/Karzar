@@ -1,0 +1,107 @@
+{
+  "purpose": "Exact bytes currently in the campaign after PR612; original 20261021 manifest is historical and unchanged. This record does not attest original camera sources or grant deployment approval.",
+  "source_pr": 612,
+  "desktop_replacement_commit": "051b9999970074f37af167f7c6db1ac1ef1bbebe",
+  "assets": [
+    {
+      "path_relative_repo": "frontend/Storefront/public/images/hero/reborn-5/photo-20261021-v2/H01-special-offers-desktop-16x9.webp",
+      "sha256": "550cae3c8b7b485305023caf15072d152fb7c2d27553bb220a390e06c0ef88bc",
+      "bytes": 235404,
+      "result_px": [
+        2048,
+        917
+      ],
+      "last_asset_commit": "051b9999970074f37af167f7c6db1ac1ef1bbebe"
+    },
+    {
+      "path_relative_repo": "frontend/Storefront/public/images/hero/reborn-5/photo-20261021-v2/H01-special-offers-mobile-4x3.webp",
+      "sha256": "80337be9d02cd740fade34ee38d73a32c0db6bd2ea86ee2eed5a67bed7354aac",
+      "bytes": 71248,
+      "result_px": [
+        1200,
+        900
+      ],
+      "last_asset_commit": "4ad3720752357c8f7444ef817df17a6f2dfd775e"
+    },
+    {
+      "path_relative_repo": "frontend/Storefront/public/images/hero/reborn-5/photo-20261021-v2/H02-measuring-tools-desktop-16x9.webp",
+      "sha256": "d65520aefcc745f5ccee4ae5a9e5e3d38d8d2e76bb9091af398530dc3fcbf4c4",
+      "bytes": 199744,
+      "result_px": [
+        2048,
+        917
+      ],
+      "last_asset_commit": "051b9999970074f37af167f7c6db1ac1ef1bbebe"
+    },
+    {
+      "path_relative_repo": "frontend/Storefront/public/images/hero/reborn-5/photo-20261021-v2/H02-measuring-tools-mobile-4x3.webp",
+      "sha256": "cc08ccb4d41fa979a38caeb08d4f7c0b1be63bc4b3afe43140c0633fdac57a71",
+      "bytes": 72950,
+      "result_px": [
+        1200,
+        900
+      ],
+      "last_asset_commit": "4ad3720752357c8f7444ef817df17a6f2dfd775e"
+    },
+    {
+      "path_relative_repo": "frontend/Storefront/public/images/hero/reborn-5/photo-20261021-v2/H03-inserts-turning-tools-desktop-16x9.webp",
+      "sha256": "bb37a23b8f03b1a9524787f6b71ccd046ea6b16cc9231284f278ea5456f8210a",
+      "bytes": 186260,
+      "result_px": [
+        2048,
+        917
+      ],
+      "last_asset_commit": "051b9999970074f37af167f7c6db1ac1ef1bbebe"
+    },
+    {
+      "path_relative_repo": "frontend/Storefront/public/images/hero/reborn-5/photo-20261021-v2/H03-inserts-turning-tools-mobile-4x3.webp",
+      "sha256": "79eac98fb280907577e7c4093674d6345df138fe5969c7b35b7de2808351a4bd",
+      "bytes": 90796,
+      "result_px": [
+        1200,
+        900
+      ],
+      "last_asset_commit": "0dee5413399409cb1805114c969a956446a6512e"
+    },
+    {
+      "path_relative_repo": "frontend/Storefront/public/images/hero/reborn-5/photo-20261021-v2/H04-end-mills-desktop-16x9.webp",
+      "sha256": "a65ff6cb7ff042c87843dbe63f59dddf6b942af1c1ed4dd5c09694b29d93db9d",
+      "bytes": 261392,
+      "result_px": [
+        2048,
+        1143
+      ],
+      "last_asset_commit": "051b9999970074f37af167f7c6db1ac1ef1bbebe"
+    },
+    {
+      "path_relative_repo": "frontend/Storefront/public/images/hero/reborn-5/photo-20261021-v2/H04-end-mills-mobile-4x3.webp",
+      "sha256": "78eadd4985e7265d901f58b4be5c438de098ff09c6d866a043bde732fb5293d1",
+      "bytes": 92136,
+      "result_px": [
+        1200,
+        900
+      ],
+      "last_asset_commit": "0dee5413399409cb1805114c969a956446a6512e"
+    },
+    {
+      "path_relative_repo": "frontend/Storefront/public/images/hero/reborn-5/photo-20261021-v2/H05-industrial-machines-desktop-16x9.webp",
+      "sha256": "a4e3fa8c59281d1999bb9740211337a64c5636bbf77c418aa58b7feef0a314ea",
+      "bytes": 282908,
+      "result_px": [
+        2048,
+        917
+      ],
+      "last_asset_commit": "051b9999970074f37af167f7c6db1ac1ef1bbebe"
+    },
+    {
+      "path_relative_repo": "frontend/Storefront/public/images/hero/reborn-5/photo-20261021-v2/H05-industrial-machines-mobile-4x3.webp",
+      "sha256": "7464ba4f01848825cdec277c74c1973da7f5708c89ad9f0b117db419d61ddfaf",
+      "bytes": 133820,
+      "result_px": [
+        1200,
+        900
+      ],
+      "last_asset_commit": "0dee5413399409cb1805114c969a956446a6512e"
+    }
+  ]
+}

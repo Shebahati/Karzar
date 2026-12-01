@@ -5,18 +5,19 @@ outside a temporary test folder. Old 1,385 frozen plan remains untouched.
 """
 from __future__ import annotations
 
-from collections import Counter
 import csv
+import importlib
 import json
-from pathlib import Path
 import sys
 import tempfile
 import unittest
+from collections import Counter
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts/catalog_target"))
-import legacy9_migration as migration
-from legacy9_step9_overlay import review_overlay
+migration = importlib.import_module("legacy9_migration")
+review_overlay = importlib.import_module("legacy9_step9_overlay").review_overlay
 
 DATA = ROOT / "audit/taxonomy-legacy9-20261114"
 LEDGER = DATA / "rebases/20261118/owner_approved_550_review_only.json"

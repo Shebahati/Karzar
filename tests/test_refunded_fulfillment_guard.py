@@ -41,6 +41,11 @@ def manual_portal_test_env(monkeypatch):
     monkeypatch.setattr(settings, "SHIPPING_TEHRAN_MOTORCYCLE_48H_ENABLED", False)
     monkeypatch.setattr(settings, "SHIPPING_TEHRAN_EXPRESS_3H_ENABLED", False)
     monkeypatch.setattr(settings, "SHIPPING_POSTEX_CHECKOUT_ENABLED", True)
+    provider = FakeProvider()
+    monkeypatch.setattr("app.services.logistics.service.get_provider", lambda: provider)
+    monkeypatch.setattr("app.services.logistics.booking_worker.get_provider", lambda: provider)
+    monkeypatch.setattr("app.services.logistics.tracking_worker.get_provider", lambda: provider)
+    monkeypatch.setattr("app.api.endpoints.shipping.get_provider", lambda: provider)
 
 
 @pytest.fixture

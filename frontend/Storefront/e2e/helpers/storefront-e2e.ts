@@ -118,7 +118,10 @@ export async function openPdpViaSearch(page: Page) {
   }
   await assertNoHorizontalOverflow(page);
 
-  const searchOpen = page.getByRole("button", { name: "جستجو" }).first();
+  // The desktop trigger stays attached even at mobile widths; its mount marker
+  // proves SiteHeader has hydrated before the first search interaction.
+  await expect(page.locator("#karzar-mega-menu-trigger")).toHaveAttribute("data-hydrated", "true", { timeout: 20_000 });
+  const searchOpen = page.locator("header").getByRole("button", { name: "جستجو", exact: true });
   await expect(searchOpen).toBeVisible({ timeout: 15_000 });
   await searchOpen.click();
 

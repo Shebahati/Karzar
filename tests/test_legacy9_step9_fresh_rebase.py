@@ -1,21 +1,23 @@
 """PR598 fresh rebase: offline security regression tests (no DB, SSH, SQL)."""
 import hashlib
 import json
-from pathlib import Path
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'scripts'/'catalog_target'))
 import legacy9_migration as legacy
 import legacy9_step9_fresh_rebase as fresh
 
+
 class FreshRebaseSafetyTests(unittest.TestCase):
     def test_soft_deleted_and_name_drift_events(self):
         name='new title'
         oldname='old title'
-        digest=lambda x: hashlib.sha256(x.encode('utf8')).hexdigest()
+        def digest(x):
+            return hashlib.sha256(x.encode('utf8')).hexdigest()
         hist=SimpleNamespace(
             products_by_id={'11':{},'12':{}},
             plan=[
@@ -56,4 +58,5 @@ class FreshRebaseSafetyTests(unittest.TestCase):
         self.assertIn("'production_apply_authorized':False",src)
         self.assertIn("'sql_emitted':False",src)
 
-if __name__=='__main__': unittest.main()
+if __name__=='__main__':
+    unittest.main()
