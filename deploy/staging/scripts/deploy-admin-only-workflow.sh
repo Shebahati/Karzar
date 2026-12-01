@@ -43,52 +43,59 @@ echo "DATABASE_IDENTITY=PASS"
 # Refuse unsupported configurations BEFORE the production container can be removed.
 PYTHONPATH="$SCRIPT_DIR" python3 - <<'PY'
 import json, subprocess
-from admin_container_spec import _effective_binds, require_home_layout, _host_options, _runtime_args
+from admin_container_spec import _effective_binds, require_home_layout, _host_options, _runtime_args, _redundant_volumes_from
 def stop(reason):
     raise SystemExit("VERIFY=FAIL " + reason)
 row = json.loads(subprocess.check_output(["docker", "inspect", "karzar_admin"]))[0]
 hc, cfg = row["HostConfig"], row["Config"]
 image = json.loads(subprocess.check_output(["docker", "image", "inspect", row["Image"]]))[0]["Config"]
-if hc.get("PortBindings") != {"3001/tcp":[{"HostIp":"127.0.0.1","HostPort":"3001"}]}:
-    stop("unsupported admin port bindings")
-if hc.get("NetworkMode") in ("host", "none") or str(hc.get("NetworkMode","")).startswith("container:"):
-    stop("unsupported network")
+# Report the full shape of nonempty HostConfig fields before evaluating
+# individual guards. Never dump raw inspect data or values of strings/maps.
+for key, value in sorted(hc.items()):
+    if value is None or value is False or value == "" or value == [] or value == {} or value == 0:
+        continue
+    detail = str(value) if type(value) in (bool, int) else (
+        "count=" + str(len(value)) if isinstance(value, (list, dict)) else "configured"
+    )
+    print("ADMIN_HOST_CONFIG " + key + "=" + detail, flush=True)
+unsupported = []
+def check(ok, label):
+    print("ADMIN_RUNTIME_CHECK " + label + "=" + ("PASS" if ok else "FAIL"), flush=True)
+    if not ok:
+        unsupported.append(label)
+check(hc.get("PortBindings") == {"3001/tcp":[{"HostIp":"127.0.0.1","HostPort":"3001"}]}, "port_bindings")
+check(hc.get("NetworkMode") not in ("host", "none") and not str(hc.get("NetworkMode","")).startswith("container:"), "network_mode")
 networks = row.get("NetworkSettings",{}).get("Networks",{})
 network_mode = hc.get("NetworkMode") or "default"
-if len(networks) != 1 or ("bridge" if network_mode == "default" else network_mode) not in networks:
-    stop("network attachment differs from reproducible runtime")
+check(len(networks) == 1 and ("bridge" if network_mode == "default" else network_mode) in networks, "network_attachment")
 try:
     binds = _effective_binds(row)
     require_home_layout({"host_config": {"binds": binds}, "config": {"env": cfg.get("Env") or []}})
+    print("ADMIN_EFFECTIVE_BINDS=PASS count=" + str(len(binds)), flush=True)
+    if _redundant_volumes_from(row):
+        print("ADMIN_VOLUMES_FROM=REDUNDANT_EXPLICIT_BIND_PARITY", flush=True)
 except RuntimeError as exc:
-    stop(str(exc))
+    unsupported.append("effective_mounts: " + str(exc))
+    print("ADMIN_EFFECTIVE_BINDS=FAIL", flush=True)
 mounts = row.get("Mounts") or []
-print("ADMIN_EFFECTIVE_BINDS=PASS count=" + str(len(binds)))
-if cfg.get("Cmd") != image.get("Cmd") or cfg.get("Entrypoint") != image.get("Entrypoint") or cfg.get("User") != image.get("User") or cfg.get("WorkingDir") != image.get("WorkingDir"):
-    stop("custom runtime command/user/workdir")
+check(all(cfg.get(k) == image.get(k) for k in ("Cmd", "Entrypoint", "User", "WorkingDir")), "image_runtime_defaults")
 try:
     host_options = _host_options(row)
     _runtime_args(host_options)
+    print("ADMIN_HOST_OPTIONS=PASS fields=" + ",".join(sorted(host_options)), flush=True)
 except (RuntimeError, ValueError, TypeError, KeyError) as exc:
-    stop("host configuration cannot be reproduced: " + type(exc).__name__ + (
-        ": " + str(exc) if isinstance(exc, RuntimeError) else ""
-    ))
-print("ADMIN_HOST_OPTIONS=PASS fields=" + ",".join(sorted(host_options)), flush=True)
-unsupported = []
-if (hc.get("RestartPolicy") or {}).get("MaximumRetryCount",0) and (hc.get("RestartPolicy") or {}).get("Name") != "on-failure":
-    unsupported.append("RestartPolicy.MaximumRetryCount")
+    unsupported.append("host_configuration: " + (str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__))
+    print("ADMIN_HOST_OPTIONS=FAIL", flush=True)
+restart = hc.get("RestartPolicy") or {}
+check(not restart.get("MaximumRetryCount",0) or restart.get("Name") == "on-failure", "restart_retry_limit")
 env = dict(line.split("=",1) for line in cfg.get("Env",[]) if "=" in line)
 secret = env.get("ADMIN_SESSION_SECRET","")
-if len(secret) < 32 or any(ord(char) < 32 or ord(char) == 127 for char in secret):
-    stop("missing valid live admin session secret")
+check(len(secret) >= 32 and not any(ord(char) < 32 or ord(char) == 127 for char in secret), "session_secret_valid")
 shared = env.get("HOME_LAYOUT_SHARED_DIR")
-if shared and not any(m["Destination"] == shared and m.get("RW") for m in mounts):
-    stop("shared home layout writable mount missing")
-for key in env:
-    if key != "ADMIN_SESSION_SECRET" and any(part in key.upper() for part in ("SECRET","PASSWORD","TOKEN","PRIVATE","KEY")):
-        unsupported.append("additional sensitive runtime env (value and name omitted)")
+check(not shared or any(m["Destination"] == shared and m.get("RW") for m in mounts), "shared_layout_writable")
+check(not any(key != "ADMIN_SESSION_SECRET" and any(part in key.upper() for part in ("SECRET","PASSWORD","TOKEN","PRIVATE","KEY")) for key in env), "sensitive_env_reproducible")
 if unsupported:
-    stop("unsupported runtime options: " + ", ".join(sorted(set(unsupported))))
+    stop("unsupported runtime options: " + "; ".join(sorted(set(unsupported))))
 print("LIVE_ADMIN_RUNTIME=PASS")
 PY
 
