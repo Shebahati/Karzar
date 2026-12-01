@@ -70,6 +70,9 @@ if karzar_shop_container_exists; then
   HAS_PREVIOUS=1
   karzar_storefront_capture_run_spec "$KARZAR_SHOP_CONTAINER" "$STATE_DIR"
   karzar_storefront_verify_rollback_prerequisites "$STATE_DIR"
+  # Explicitly require the persistent, readonly home-layout bind BEFORE any swap.
+  # The snapshot uses effective .Mounts as HostConfig.Binds may be empty.
+  python3 "${SCRIPT_DIR}/storefront_shop_container_spec.py" require-home-layout "${STATE_DIR}/run-spec.json"
   prev_image="$(python3 -c "import json;print(json.load(open('${STATE_DIR}/run-spec.json'))['image_ref'])")"
   prev_id="$(python3 -c "import json;print(json.load(open('${STATE_DIR}/run-spec.json'))['image_id'])")"
 else
@@ -126,6 +129,10 @@ rollback_shop() {
     echo "ROLLBACK_FAILED restore command failed" >&2
     return 2
   fi
+  if ! python3 "${SCRIPT_DIR}/storefront_shop_container_spec.py" verify-live-layout "${STATE_DIR}/run-spec.json" "$KARZAR_SHOP_CONTAINER"; then
+    echo "ROLLBACK_FAILED restored shop lost home-layout mount" >&2
+    return 2
+  fi
   if ! karzar_run_shop_readiness "$KARZAR_SHOP_CONTAINER" "$KARZAR_LIVE_SHOP_BASE" shop_rollback; then
     echo "ROLLBACK_FAILED restored container not ready on ${KARZAR_LIVE_SHOP_BASE}" >&2
     return 2
@@ -157,6 +164,12 @@ fi
 
 if ! karzar_assert_running_shop_revision "$GITHUB_SHA"; then
   rollback_shop "revision_mismatch_after_switch" || { echo "MANUAL_RECOVERY_REQUIRED"; exit 4; }
+  echo "DEPLOY_RECOVERED_AFTER_ROLLBACK"
+  exit 3
+fi
+
+if ! python3 "${SCRIPT_DIR}/storefront_shop_container_spec.py" verify-live-layout "${STATE_DIR}/run-spec.json" "$KARZAR_SHOP_CONTAINER"; then
+  rollback_shop "home_layout_mount_mismatch" || { echo "MANUAL_RECOVERY_REQUIRED"; exit 4; }
   echo "DEPLOY_RECOVERED_AFTER_ROLLBACK"
   exit 3
 fi
