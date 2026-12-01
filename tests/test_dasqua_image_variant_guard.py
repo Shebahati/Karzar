@@ -45,6 +45,7 @@ def test_preserve_suffixes_never_collapses_variants():
     ]:
         assert preserve_dasqua_code(value) == expected
     assert preserve_dasqua_code("4111-8102-A") != preserve_dasqua_code("4111-8102")
+    assert preserve_dasqua_code(" 4111 - 8102 - A ") == "4111-8102-A"
 
 
 def test_exact_title_requires_unique_matching_model_code():
