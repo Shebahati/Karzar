@@ -7,6 +7,8 @@ export default defineConfig({
     "**/entity-http-status.spec.ts",
     "**/crawl-discovery.spec.ts",
     "**/sitemap-contract.spec.ts",
+    // Real-data relay is never provisioned by this mock server. Use the dedicated config.
+    "**/taxonomy-phase1-live-readonly.spec.ts",
   ],
   fullyParallel: false,
   forbidOnly: !!process.env.CI,

@@ -13,6 +13,8 @@ import {
   campaignMediaForSlide,
 } from "@/lib/hero-campaign-layout";
 
+import currentAssets from "@/config/hero-campaign-current-assets.json";
+
 const publicRoot = path.join(process.cwd(), "public");
 
 const EXPECTED = [
@@ -103,7 +105,9 @@ describe("calibrated five-hero assets", () => {
     }
   });
 
-  it("stores 1920×1080 desktop and 1200×900 mobile masters", () => {
+  it("matches PR612 desktop dimensions and retains 1200×900 mobile masters", () => {
+    const dimensions = new Map(currentAssets.assets.map((asset) => [path.basename(asset.path_relative_repo), asset.result_px]));
+    expect(dimensions.size).toBe(10);
     for (const expected of EXPECTED) {
       const desktop = webpSize(
         path.join(publicRoot, HERO_CALIBRATED_ASSET_DIR.slice(1), expected.desktop),
@@ -111,7 +115,9 @@ describe("calibrated five-hero assets", () => {
       const mobile = webpSize(
         path.join(publicRoot, HERO_CALIBRATED_ASSET_DIR.slice(1), expected.mobile),
       );
-      expect(desktop).toEqual({ width: 1920, height: 1080 });
+      const expectedDesktop = dimensions.get(expected.desktop);
+      expect(expectedDesktop).toBeDefined();
+      expect([desktop.width, desktop.height]).toEqual(expectedDesktop);
       expect(mobile).toEqual({ width: 1200, height: 900 });
     }
   });

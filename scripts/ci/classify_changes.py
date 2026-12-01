@@ -134,23 +134,20 @@ def domains_from_tags(tag_union: set[str]) -> list[str]:
     return ordered
 
 
-def git_changed_paths(base: str, head: str) -> list[str]:
+def git_changed_paths(base: str, head: str, *, exact: bool = False) -> list[str]:
+    # Treat renames as deletion + addition so neither risk domain disappears.
+    # NUL-delimited output preserves unusual file names without Git quoting.
+    args = ["git", "diff", "--name-only", "--no-renames", "-z"]
+    comparison = [base, head] if exact else [f"{base}...{head}"]
     proc = subprocess.run(
-        ["git", "diff", "--name-only", f"{base}...{head}"],
-        cwd=REPO,
-        capture_output=True,
-        text=True,
-        check=False,
+        [*args, *comparison, "--"], cwd=REPO, capture_output=True, check=False
     )
-    if proc.returncode != 0:
+    if proc.returncode != 0 and not exact:
         proc = subprocess.run(
-            ["git", "diff", "--name-only", base, head],
-            cwd=REPO,
-            capture_output=True,
-            text=True,
-            check=True,
+            [*args, base, head, "--"], cwd=REPO, capture_output=True, check=True
         )
-    return [line.strip() for line in proc.stdout.splitlines() if line.strip()]
+    proc.check_returncode()
+    return [os.fsdecode(path) for path in proc.stdout.split(b"\0") if path]
 
 
 def parse_labels(raw: str | None) -> set[str]:
@@ -523,6 +520,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--base", default="origin/main")
     parser.add_argument("--head", default="HEAD")
     parser.add_argument("--paths", nargs="*", help="explicit paths (skip git diff)")
+    parser.add_argument("--exact-diff", action="store_true", help="compare the two commit trees directly; fail on invalid base")
     parser.add_argument("--force-full", action="store_true")
     parser.add_argument("--pr-labels", default="")
     parser.add_argument("--event", default=os.environ.get("GITHUB_EVENT_NAME", ""))
@@ -541,7 +539,7 @@ def main(argv: list[str] | None = None) -> int:
         print("readonly audit allowlist OK")
         return 0
 
-    paths = args.paths if args.paths is not None else git_changed_paths(args.base, args.head)
+    paths = args.paths if args.paths is not None else git_changed_paths(args.base, args.head, exact=args.exact_diff)
     result = classify(
         paths,
         force_full=args.force_full,

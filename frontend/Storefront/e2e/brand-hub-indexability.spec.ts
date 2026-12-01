@@ -10,8 +10,10 @@
 import { expect, test, type Page } from "@playwright/test";
 
 async function settleClientHydration(page: Page, path: string): Promise<void> {
-  await page.goto(path, { waitUntil: "load" });
+  const response = await page.goto(path, { waitUntil: "domcontentloaded" });
+  expect(response?.ok(), `brand hub response: ${path}`).toBe(true);
   await expect(page.locator("#main-content h1")).toBeVisible();
+  await expect(page.locator("#karzar-mega-menu-trigger")).toHaveAttribute("data-hydrated", "true", { timeout: 20_000 });
   // Regression for the previous mount effect. Let hydration and URL effects run.
   await page.waitForTimeout(900);
 }
