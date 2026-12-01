@@ -30,7 +30,7 @@ grep -q 'must-not-appear-in-spec' "${TMP_SPEC}/run-spec.json" && fail "raw secre
 pass "capture redacts secrets"
 PYTHONPATH="$SCRIPT_DIR" python3 - "$FIXTURE" <<'PY'
 import copy, json, sys
-from admin_container_spec import _effective_binds, require_home_layout, _host_options, _runtime_args
+from admin_container_spec import _effective_binds, require_home_layout, _host_options, _runtime_args, _redundant_volumes_from
 row = json.load(open(sys.argv[1]))[0]
 expected = ["/opt/karzar/state/home-layout:/app/runtime/home-layout:rw"]
 assert _effective_binds(row) == expected
@@ -73,6 +73,31 @@ for key, value in [("Privileged", True), ("Devices", [{"PathOnHost": "/dev/sda"}
     else:
         raise AssertionError("unsupported runtime accepted: " + key)
 print("ADMIN_RUNTIME_OPTIONS_TESTS=PASS")
+assert not _redundant_volumes_from(row)
+inherited = copy.deepcopy(row)
+inherited["HostConfig"]["VolumesFrom"] = ["historical-source:rw"]
+assert _redundant_volumes_from(inherited)
+assert _host_options(inherited) == opts
+assert "--volumes-from" not in _runtime_args(_host_options(inherited))
+for change in ("extra", "mode", "source", "named-volume"):
+    bad = copy.deepcopy(inherited)
+    if change == "extra":
+        other = copy.deepcopy(bad["Mounts"][0])
+        other["Destination"] = "/app/runtime/extra"
+        bad["Mounts"].append(other)
+    elif change == "mode":
+        bad["Mounts"][0]["RW"] = False
+    elif change == "source":
+        bad["Mounts"][0]["Source"] = "/tmp/wrong"
+    else:
+        bad["Mounts"][0]["Type"] = "volume"
+    try:
+        _host_options(bad)
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("unsafe VolumesFrom normalization: " + change)
+print("ADMIN_REDUNDANT_VOLUMES_FROM_TESTS=PASS")
 PY
 
 export ADMIN_SESSION_SECRET=test-secret
