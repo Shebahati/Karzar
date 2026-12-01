@@ -33,6 +33,7 @@ from app.core.logging import get_logger, setup_logging
 from app.crud import product as crud_product
 from app.db.database import async_session_maker
 from app.db.models.product import Brand, Product, ProductImage
+from scripts.dasqua_image_identity import preserve_dasqua_code, has_one_exact_model
 
 setup_logging()
 logger = get_logger(__name__)
@@ -74,7 +75,7 @@ BRAND_CFG = {
 
 MODEL_RE = re.compile(
     r"\b("
-    r"\d{3,5}-\d{3,5}[A-Za-z]?"
+    r"\d{3,5}-\d{3,5}(?:-[A-Za-z0-9]+|[A-Za-z])?"
     r"|[A-Z]{1,6}\d{2,4}[A-Z]?(?:-[A-Z0-9]{1,10}){0,4}"
     r"|AST-[A-Z0-9/-]+"
     r"|D\d{2,4}"
@@ -98,11 +99,8 @@ def normalize_token(tok: str) -> str:
 
 
 def normalize_dasqua_code(tok: str) -> str:
-    """Strip trailing letter suffixes common on shopmill (2020-1005A → 2020-1005)."""
-    t = normalize_token(tok)
-    m = re.match(r"^(\d{3,5}-\d{3,5})[A-Z]*$", t)
-    return m.group(1) if m else t
-
+    """Never collapse vendor variant suffixes (2020-1005A != 2020-1005)."""
+    return preserve_dasqua_code(tok)
 
 def extract_models(text: str) -> list[str]:
     found = [normalize_token(m.group(1)) for m in MODEL_RE.finditer(text or "")]
@@ -203,7 +201,7 @@ def build_model_map(
             continue
         if not page.get("image_url"):
             continue
-        models = page.get("models") or extract_models(page.get("name") or "")
+        models = extract_models(page.get("name") or "")  # stale cache may have lost -A suffix
         for model in models:
             buckets[model].append(page)
 
@@ -230,8 +228,10 @@ def find_by_sku_in_title(
     index: list[dict],
     sku: str,
     require_brand_tokens: tuple[str, ...],
+    *,
+    strict_dasqua: bool = False,
 ) -> dict | None:
-    """Highest confidence: catalog SKU appears in shopmill title (optional letter suffix)."""
+    """Require a single exact DASQUA code; other brands keep legacy policy."""
     sku_raw = sku.strip()
     if len(sku_raw) < 4:
         return None
@@ -248,7 +248,10 @@ def find_by_sku_in_title(
             continue
         if not page.get("image_url"):
             continue
-        if pat.search(name):
+        if strict_dasqua:
+            if has_one_exact_model(name, sku):
+                hits.append(page)
+        elif pat.search(name):
             hits.append(page)
     if not hits:
         return None
@@ -261,6 +264,8 @@ def find_by_sku_in_title(
 def catalog_match_keys(sku: str, name: str, brand_key: str) -> list[str]:
     keys: list[str] = []
     sku_n = normalize_token(sku)
+    if brand_key == "dasqua":
+        return [preserve_dasqua_code(sku_n)]  # no family/name fallback
     if brand_key == "sanou" and sku_n.startswith("SO-"):
         # Internal distributor id — do not use as model
         pass
@@ -390,7 +395,8 @@ async def run(
                 # 1) Exact SKU in shopmill title (best)
                 if not (brand_key == "sanou" and normalize_token(sku).startswith("SO-")):
                     hit = find_by_sku_in_title(
-                        index, sku, tuple(cfg["require_brand_tokens"])
+                        index, sku, tuple(cfg["require_brand_tokens"]),
+                        strict_dasqua=(brand_key == "dasqua"),
                     )
                     if hit:
                         used_key = f"sku_title:{normalize_token(sku)}"
@@ -416,6 +422,21 @@ async def run(
                             "issue_codes": reason,
                             "issue_fa": "مدل در ایندکس شاپ‌میل پیدا نشد / مبهم بود",
                             "detail_url": "",
+                            "image_url": "",
+                        }
+                    )
+                    continue
+
+                if brand_key == "dasqua" and not has_one_exact_model(
+                    hit.get("name") or "", sku
+                ):
+                    rejected_rows.append(
+                        {
+                            "sku": sku,
+                            "product_name": name or "",
+                            "issue_codes": "dasqua_exact_variant_identity_not_verified",
+                            "issue_fa": "عنوان منبع، کد و واریانت دقیق و یکتا را تأیید نمی‌کند",
+                            "detail_url": hit.get("permalink") or "",
                             "image_url": "",
                         }
                     )
