@@ -32,6 +32,30 @@
             "Propagation": "rprivate"
           }
         }
+      ],
+      "Init": true,
+      "Memory": 536870912,
+      "NanoCpus": 1500000000,
+      "PidsLimit": 256,
+      "SecurityOpt": [
+        "no-new-privileges:true"
+      ],
+      "CapDrop": [
+        "ALL"
+      ],
+      "ShmSize": 67108864,
+      "LogConfig": {
+        "Type": "json-file",
+        "Config": {
+          "max-size": "10m",
+          "max-file": "3"
+        }
+      },
+      "MaskedPaths": [
+        "/proc/kcore"
+      ],
+      "ReadonlyPaths": [
+        "/proc/sys"
       ]
     },
     "Config": {

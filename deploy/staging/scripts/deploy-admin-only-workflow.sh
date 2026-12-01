@@ -5,10 +5,9 @@ umask 077
 : "${GITHUB_SHA:?}"
 : "${GITHUB_RUN_ID:?}"
 : "${GITHUB_RUN_ATTEMPT:?}"
-: "${ARTIFACT_DIR:?}"
 : "${MODE:?}"
 [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ && "$GITHUB_RUN_ID" =~ ^[0-9]+$ && "$GITHUB_RUN_ATTEMPT" =~ ^[0-9]+$ ]]
-[[ "$MODE" == validate-only || "$MODE" == deploy ]]
+[[ "$MODE" == runtime-only || "$MODE" == validate-only || "$MODE" == deploy ]]
 [[ "$(id -un)" == github-runner ]]
 # The self-hosted runner cannot necessarily write /opt/karzar/state.
 # Keep rollback records in a persistent private directory outside the checkout
@@ -44,7 +43,7 @@ echo "DATABASE_IDENTITY=PASS"
 # Refuse unsupported configurations BEFORE the production container can be removed.
 PYTHONPATH="$SCRIPT_DIR" python3 - <<'PY'
 import json, subprocess
-from admin_container_spec import _effective_binds, require_home_layout
+from admin_container_spec import _effective_binds, require_home_layout, _host_options, _runtime_args
 def stop(reason):
     raise SystemExit("VERIFY=FAIL " + reason)
 row = json.loads(subprocess.check_output(["docker", "inspect", "karzar_admin"]))[0]
@@ -67,10 +66,17 @@ mounts = row.get("Mounts") or []
 print("ADMIN_EFFECTIVE_BINDS=PASS count=" + str(len(binds)))
 if cfg.get("Cmd") != image.get("Cmd") or cfg.get("Entrypoint") != image.get("Entrypoint") or cfg.get("User") != image.get("User") or cfg.get("WorkingDir") != image.get("WorkingDir"):
     stop("custom runtime command/user/workdir")
-if hc.get("Privileged") or hc.get("ReadonlyRootfs") or hc.get("CapAdd") or hc.get("CapDrop") or hc.get("Devices") or hc.get("DeviceRequests") or hc.get("ExtraHosts") or hc.get("SecurityOpt") or hc.get("Tmpfs") or hc.get("Links") or hc.get("VolumesFrom") or hc.get("Init") or hc.get("Memory") or hc.get("NanoCpus") or hc.get("CpuQuota") or hc.get("CpusetCpus") or hc.get("PidsLimit") not in (None,0,-1):
-    stop("custom host options not reproduced")
-if (hc.get("RestartPolicy") or {}).get("MaximumRetryCount",0):
-    stop("custom restart retry limit")
+try:
+    host_options = _host_options(row)
+    _runtime_args(host_options)
+except (RuntimeError, ValueError, TypeError, KeyError) as exc:
+    stop("host configuration cannot be reproduced: " + type(exc).__name__ + (
+        ": " + str(exc) if isinstance(exc, RuntimeError) else ""
+    ))
+print("ADMIN_HOST_OPTIONS=PASS fields=" + ",".join(sorted(host_options)), flush=True)
+unsupported = []
+if (hc.get("RestartPolicy") or {}).get("MaximumRetryCount",0) and (hc.get("RestartPolicy") or {}).get("Name") != "on-failure":
+    unsupported.append("RestartPolicy.MaximumRetryCount")
 env = dict(line.split("=",1) for line in cfg.get("Env",[]) if "=" in line)
 secret = env.get("ADMIN_SESSION_SECRET","")
 if len(secret) < 32 or any(ord(char) < 32 or ord(char) == 127 for char in secret):
@@ -80,7 +86,9 @@ if shared and not any(m["Destination"] == shared and m.get("RW") for m in mounts
     stop("shared home layout writable mount missing")
 for key in env:
     if key != "ADMIN_SESSION_SECRET" and any(part in key.upper() for part in ("SECRET","PASSWORD","TOKEN","PRIVATE","KEY")):
-        stop("additional sensitive runtime env needs explicit restore support")
+        unsupported.append("additional sensitive runtime env (value and name omitted)")
+if unsupported:
+    stop("unsupported runtime options: " + ", ".join(sorted(set(unsupported))))
 print("LIVE_ADMIN_RUNTIME=PASS")
 PY
 
@@ -95,23 +103,48 @@ if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
   unset mask
 fi
 
-# Image transport is from this run only. Fixed filenames, verified digest and revision.
-cd "$ARTIFACT_DIR"
-[[ -f admin-image.tar && -f admin-image.sha256 && -f admin-image.id ]]
-[[ "$(wc -l < admin-image.sha256)" -eq 1 ]]
-read -r digest filename < admin-image.sha256
-[[ "$digest" =~ ^[0-9a-f]{64}$ && "$filename" == admin-image.tar ]]
-sha256sum -c admin-image.sha256
-expected_id="$(cat admin-image.id)"
+# Rehearse exact old runtime using a stopped disposable container before
+# downloading anything. No app process is started and no live mount is written.
+spec_dir="$(mktemp -d "$state_root/rehearsal.XXXXXX")"
+trap 'rm -rf -- "$spec_dir"' EXIT
+spec="$spec_dir/run-spec.json"
+python3 "$SCRIPT_DIR/admin_container_spec.py" capture karzar_admin "$spec"
+python3 "$SCRIPT_DIR/admin_container_spec.py" verify "$spec"
+old_image="$(docker inspect karzar_admin --format '{{.Image}}')"
+python3 "$SCRIPT_DIR/admin_container_spec.py" rehearse-create "$spec" "$old_image" "karzar_admin_rehearsal_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}_old"
+if [[ "$MODE" == runtime-only ]]; then
+  echo "ADMIN_RUNTIME_PREFLIGHT=PASS (stopped rehearsal removed; no live replacement)"
+  exit 0
+fi
+
+if [[ "$MODE" == deploy ]]; then
+  # Same immutable image already loaded and validated on this VPS in this run.
+  : "${EXPECTED_ADMIN_IMAGE_ID:?}"
+  expected_id="$EXPECTED_ADMIN_IMAGE_ID"
+else
+  : "${ARTIFACT_DIR:?}"
+  cd "$ARTIFACT_DIR"
+  [[ -f admin-image.tar && -f admin-image.sha256 && -f admin-image.id ]]
+  [[ "$(wc -l < admin-image.sha256)" -eq 1 ]]
+  read -r digest filename < admin-image.sha256
+  [[ "$digest" =~ ^[0-9a-f]{64}$ && "$filename" == admin-image.tar ]]
+  sha256sum -c admin-image.sha256
+  expected_id="$(cat admin-image.id)"
+  [[ "$expected_id" =~ ^sha256:[0-9a-f]{64}$ ]]
+  docker load -i admin-image.tar
+fi
 [[ "$expected_id" =~ ^sha256:[0-9a-f]{64}$ ]]
-docker load -i admin-image.tar
 [[ "$(docker image inspect --format '{{.Id}}' "$KARZAR_ADMIN_IMAGE")" == "$expected_id" ]]
 [[ "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$KARZAR_ADMIN_IMAGE")" == "$GITHUB_SHA" ]]
 echo "ADMIN_IMAGE_INTEGRITY=PASS"
+python3 "$SCRIPT_DIR/admin_container_spec.py" rehearse-create "$spec" "$expected_id" "karzar_admin_rehearsal_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}_new"
 
 # Ensure the old image stays recoverable and no unrelated container changes.
 MODE=validate-only bash "$SCRIPT_DIR/deploy-admin-only.sh"
 if [[ "$MODE" == validate-only ]]; then
+  if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+    printf 'image_id=%s\n' "$expected_id" >> "$GITHUB_OUTPUT"
+  fi
   echo "ADMIN_ONLY_VALIDATION=PASS (no production replacement)"
   exit 0
 fi

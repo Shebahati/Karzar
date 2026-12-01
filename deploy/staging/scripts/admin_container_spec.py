@@ -123,10 +123,10 @@ def require_home_layout(spec: dict[str, Any]) -> None:
             raise RuntimeError("required writable home-layout mount or environment mismatch")
 
 
-def verify_live_mounts(spec_path: Path) -> None:
+def verify_live_mounts(spec_path: Path, container: str | None = None) -> None:
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
     row = json.loads(subprocess.check_output(
-        ["docker", "inspect", spec["container_name"]], text=True
+        ["docker", "inspect", container or spec["container_name"]], text=True
     ))[0]
     actual = _effective_binds(row)
     expected = spec.get("host_config", {}).get("binds") or []
@@ -136,7 +136,114 @@ def verify_live_mounts(spec_path: Path) -> None:
         "host_config": {"binds": actual},
         "config": {"env": row.get("Config", {}).get("Env") or []},
     })
+    expected_options = spec.get("host_config", {}).get("runtime_options") or {}
+    actual_options = _host_options(row)
+    if actual_options != expected_options:
+        fields = sorted(k for k in set(actual_options) | set(expected_options) if actual_options.get(k) != expected_options.get(k))
+        raise RuntimeError("running admin host options differ: " + ", ".join(fields))
     print("LIVE_ADMIN_MOUNTS=PASS")
+    print("LIVE_ADMIN_HOST_OPTIONS=PASS")
+
+
+# Reproduce ordinary Docker security/resource/runtime options rather than
+# silently discarding them. Only explicit, reviewed fields are serialized.
+_RUNTIME_FLAGS = {
+    "Memory": "--memory", "MemorySwap": "--memory-swap",
+    "MemoryReservation": "--memory-reservation", "MemorySwappiness": "--memory-swappiness",
+    "CpuShares": "--cpu-shares", "CpuPeriod": "--cpu-period", "CpuQuota": "--cpu-quota",
+    "CpuRealtimePeriod": "--cpu-rt-period", "CpuRealtimeRuntime": "--cpu-rt-runtime",
+    "CpusetCpus": "--cpuset-cpus", "CpusetMems": "--cpuset-mems",
+    "PidsLimit": "--pids-limit", "ShmSize": "--shm-size",
+    "OomScoreAdj": "--oom-score-adj", "CgroupParent": "--cgroup-parent",
+    "CgroupnsMode": "--cgroupns", "IpcMode": "--ipc", "PidMode": "--pid",
+    "UTSMode": "--uts", "UsernsMode": "--userns", "Runtime": "--runtime",
+}
+_LIST_FLAGS = {
+    "CapAdd": "--cap-add", "CapDrop": "--cap-drop",
+    "SecurityOpt": "--security-opt", "ExtraHosts": "--add-host",
+    "Dns": "--dns", "DnsOptions": "--dns-option", "DnsSearch": "--dns-search",
+    "GroupAdd": "--group-add",
+}
+_BOOL_FLAGS = {"ReadonlyRootfs": "--read-only", "Init": "--init",
+               "OomKillDisable": "--oom-kill-disable"}
+
+
+def _host_options(row: dict[str, Any]) -> dict[str, Any]:
+    hc = row.get("HostConfig") or {}
+    # Do not recreate privileged/device-sharing or ambiguous namespace configurations.
+    blocked = [key for key in (
+        "Privileged", "Devices", "DeviceRequests", "DeviceCgroupRules",
+        "Links", "VolumesFrom", "AutoRemove", "PublishAllPorts", "ContainerIDFile",
+        "BindsFrom", "StorageOpt", "MaskedPaths", "ReadonlyPaths",
+        "BlkioWeight", "BlkioWeightDevice", "BlkioDeviceReadBps", "BlkioDeviceWriteBps",
+        "BlkioDeviceReadIOps", "BlkioDeviceWriteIOps", "VolumeDriver",
+    ) if hc.get(key)]
+    # Docker's standard masked/readonly paths are reproduced automatically;
+    # check their parity after creation rather than rejecting standard defaults.
+    blocked = [key for key in blocked if key not in ("MaskedPaths", "ReadonlyPaths")]
+    for key in ("PidMode", "IpcMode", "UTSMode"):
+        if str(hc.get(key) or "").startswith("container:"):
+            blocked.append(key)
+    if blocked:
+        raise RuntimeError("unsupported host options: " + ", ".join(sorted(set(blocked))))
+    options = {}
+    for key in _RUNTIME_FLAGS:
+        value = hc.get(key)
+        if key == "MemorySwappiness":
+            if value is not None and value != -1:
+                options[key] = value
+        elif value not in (None, "", 0):
+            options[key] = value
+    # NanoCpus requires decimal conversion without floating-point rounding.
+    if hc.get("NanoCpus"):
+        options["NanoCpus"] = hc["NanoCpus"]
+    for key in _BOOL_FLAGS:
+        if hc.get(key):
+            options[key] = True
+    for key in _LIST_FLAGS:
+        if hc.get(key):
+            options[key] = hc[key]
+    for key in ("Tmpfs", "Sysctls", "Ulimits"):
+        if hc.get(key):
+            options[key] = hc[key]
+    log = hc.get("LogConfig") or {}
+    if log.get("Type"):
+        if log["Type"] not in ("json-file", "local", "none") or set(log.get("Config") or {}) - {"max-size", "max-file", "compress", "mode", "max-buffer-size"}:
+            raise RuntimeError("unsupported logging driver/options (not persisted)")
+        options["LogConfig"] = log
+    for key in ("MaskedPaths", "ReadonlyPaths"):
+        if hc.get(key):
+            options[key] = sorted(hc[key])
+    return options
+
+
+def _runtime_args(options: dict[str, Any]) -> list[str]:
+    args: list[str] = []
+    for key, flag in _RUNTIME_FLAGS.items():
+        if key in options:
+            args.extend([flag, str(options[key])])
+    if "NanoCpus" in options:
+        nano = options["NanoCpus"]
+        if type(nano) is not int or nano < 0:
+            raise RuntimeError("invalid NanoCpus")
+        args.extend(["--cpus", f"{nano // 1000000000}.{nano % 1000000000:09d}"])
+    for key, flag in _BOOL_FLAGS.items():
+        if options.get(key):
+            args.append(flag)
+    for key, flag in _LIST_FLAGS.items():
+        for value in options.get(key) or []:
+            args.extend([flag, str(value)])
+    for key, flag, delimiter in (("Tmpfs", "--tmpfs", ":"), ("Sysctls", "--sysctl", "=")):
+        for name, value in (options.get(key) or {}).items():
+            args.extend([flag, f"{name}{delimiter}{value}"])
+    for item in options.get("Ulimits") or []:
+        args.extend(["--ulimit", f"{item['Name']}={item['Soft']}:{item['Hard']}"])
+    log = options.get("LogConfig") or {}
+    if log.get("Type"):
+        args.extend(["--log-driver", log["Type"]])
+        for name, value in (log.get("Config") or {}).items():
+            args.extend(["--log-opt", f"{name}={value}"])
+    return args
 
 
 def capture(container: str, out_spec: Path) -> None:
@@ -158,6 +265,7 @@ def capture(container: str, out_spec: Path) -> None:
             "port_bindings": row.get("HostConfig", {}).get("PortBindings") or {},
             "restart_policy": row.get("HostConfig", {}).get("RestartPolicy") or {},
             "binds": _effective_binds(row),
+            "runtime_options": _host_options(row),
             "network_mode": row.get("HostConfig", {}).get("NetworkMode") or "default",
         },
         "config": {
@@ -179,6 +287,7 @@ def capture_from_fixture(fixture_path: Path, out_spec: Path) -> None:
             "port_bindings": row.get("HostConfig", {}).get("PortBindings") or {},
             "restart_policy": row.get("HostConfig", {}).get("RestartPolicy") or {},
             "binds": _effective_binds(row),
+            "runtime_options": _host_options(row),
             "network_mode": row.get("HostConfig", {}).get("NetworkMode") or "default",
         },
         "config": {"env": env_lines, "labels": row.get("Config", {}).get("Labels") or {}},
@@ -237,8 +346,11 @@ def build_run_argv(
     argv = ["docker", "run", "-d", "--name", name]
     restart = (hc.get("restart_policy") or {}).get("Name") or ""
     if restart and restart != "no":
-        argv.extend(["--restart", restart])
+        retry = (hc.get("restart_policy") or {}).get("MaximumRetryCount", 0)
+        policy = f"{restart}:{retry}" if restart == "on-failure" and retry else restart
+        argv.extend(["--restart", policy])
     argv.extend(_port_args(hc.get("port_bindings") or {}))
+    argv.extend(_runtime_args(hc.get("runtime_options") or {}))
     network_mode = hc.get("network_mode") or "default"
     if network_mode and network_mode not in ("default", "bridge"):
         argv.extend(["--network", network_mode])
@@ -274,17 +386,89 @@ def validate_deploy_spec(spec_path: Path) -> None:
         if bind.startswith("/var/lib/postgresql") or ":postgres" in bind:
             raise RuntimeError("ambiguous bind references database path")
     require_home_layout(spec)
+    _runtime_args(hc.get("runtime_options") or {})
     restart = (hc.get("restart_policy") or {}).get("Name") or "no"
     if restart not in ("unless-stopped", "always", "on-failure", "no"):
         raise RuntimeError(f"unsupported restart policy: {restart}")
+
+
+def rehearse_create(spec_path: Path, image: str, candidate: str) -> None:
+    """Create but NEVER start an isolated candidate; verify before any live swap."""
+    import re
+    if not re.fullmatch(r"karzar_admin_rehearsal_[0-9]+_[0-9]+_(old|new)", candidate):
+        raise RuntimeError("invalid rehearsal name")
+    spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    validate_deploy_spec(spec_path)
+    live = json.loads(subprocess.check_output(["docker", "inspect", spec["container_name"]], text=True))[0]
+    if live.get("Image") != spec["image_id"]:
+        raise RuntimeError("live admin changed since capture")
+    argv = build_run_argv(spec, image=image, include_oci_image_labels=False)
+    argv = ["docker", "create", "--name", candidate] + argv[5:]
+    # Never remove an existing name; only clean the container ID created here.
+    proc = subprocess.run(argv, capture_output=True, text=True, check=False)
+    if proc.returncode:
+        raise RuntimeError("stopped candidate creation failed (Docker output suppressed)")
+    cid = proc.stdout.strip()
+    if not re.fullmatch(r"[a-f0-9]{64}", cid):
+        raise RuntimeError("unexpected candidate ID; manual inspection required")
+    try:
+        verify_live_mounts(spec_path, cid)
+        row = json.loads(subprocess.check_output(["docker", "inspect", cid], text=True))[0]
+        if row.get("State", {}).get("Running"):
+            raise RuntimeError("rehearsal candidate unexpectedly running")
+        hc = row.get("HostConfig") or {}
+        expected = spec["host_config"]
+        if hc.get("PortBindings") != expected.get("port_bindings") or hc.get("RestartPolicy") != expected.get("restart_policy"):
+            raise RuntimeError("candidate port/restart policy differs")
+        old_mode = expected.get("network_mode") or "default"
+        new_mode = hc.get("NetworkMode") or "default"
+        if ("bridge" if old_mode == "default" else old_mode) != ("bridge" if new_mode == "default" else new_mode):
+            raise RuntimeError("candidate network differs")
+        # Compare *all* remaining HostConfig fields, not just the ones we know
+        # how to serialize. Never print actual values in CI diagnostics.
+        ignored = {"Binds", "Mounts", "NetworkMode", "MaskedPaths", "ReadonlyPaths"}
+        def normalize(key, value):
+            if key == "ConsoleSize" and value in (None, [], [0, 0]):
+                return None
+            if value is None or value is False or value == "" or value == [] or value == {}:
+                return None
+            return value
+        old_hc = live.get("HostConfig") or {}
+        mismatches = sorted(
+            key for key in set(old_hc) | set(hc)
+            if key not in ignored and normalize(key, old_hc.get(key)) != normalize(key, hc.get(key))
+        )
+        if mismatches:
+            raise RuntimeError("candidate full HostConfig mismatch: " + ", ".join(mismatches))
+        old_cfg = live.get("Config") or {}
+        new_cfg = row.get("Config") or {}
+        # Docker create attaches stdout/stderr by default, unlike docker run -d.
+        # These client attachment flags are not runtime logging configuration;
+        # LogConfig is independently compared above. Actual deployment uses -d.
+        config_fields = ("Cmd", "Entrypoint", "User", "WorkingDir", "Healthcheck",
+                         "StopSignal", "StopTimeout", "Tty", "OpenStdin", "StdinOnce",
+                         "AttachStdin", "Domainname")
+        config_mismatches = [key for key in config_fields
+                             if normalize(key, old_cfg.get(key)) != normalize(key, new_cfg.get(key))]
+        if config_mismatches:
+            raise RuntimeError("candidate Config mismatch: " + ", ".join(config_mismatches))
+        env = row.get("Config", {}).get("Env") or []
+        actual_env = dict(x.split("=", 1) for x in env if "=" in x)
+        for saved in spec.get("config", {}).get("env") or []:
+            key, _, value = _resolve_env(saved).partition("=")
+            if actual_env.get(key) != value:
+                raise RuntimeError("candidate environment mismatch (values omitted)")
+    finally:
+        subprocess.run(["docker", "rm", "-v", cid], check=True, capture_output=True)
+    print("ADMIN_STOPPED_CANDIDATE_REHEARSAL=PASS")
 
 
 def deploy_new(spec_path: Path, new_image: str) -> None:
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
     validate_deploy_spec(spec_path)
     name = spec["container_name"]
-    subprocess.run(["docker", "rm", "-f", name], check=False, capture_output=True)
     argv = build_run_argv(spec, image=new_image, include_oci_image_labels=False)
+    subprocess.run(["docker", "rm", "-f", name], check=False, capture_output=True)
     proc = subprocess.run(argv, check=False, capture_output=True, text=True)
     if proc.returncode != 0:
         raise RuntimeError(proc.stderr.strip() or "docker run deploy-new failed")
@@ -307,8 +491,8 @@ def verify_prerequisites(spec_path: Path) -> None:
 def restore(spec_path: Path, image_override: str | None = None) -> None:
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
     name = spec["container_name"]
-    subprocess.run(["docker", "rm", "-f", name], check=False, capture_output=True)
     argv = build_run_argv(spec, image=image_override)
+    subprocess.run(["docker", "rm", "-f", name], check=False, capture_output=True)
     proc = subprocess.run(argv, check=False, capture_output=True, text=True)
     if proc.returncode != 0:
         raise RuntimeError(proc.stderr.strip() or "docker run restore failed")
@@ -335,6 +519,9 @@ def main() -> int:
         spec = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
         image = sys.argv[3] if len(sys.argv) > 3 else None
         print(" ".join(build_run_argv(spec, image=image, include_oci_image_labels=False)))
+        return 0
+    if cmd == "rehearse-create":
+        rehearse_create(Path(sys.argv[2]), sys.argv[3], sys.argv[4])
         return 0
     if cmd == "verify-live-mounts":
         verify_live_mounts(Path(sys.argv[2]))
