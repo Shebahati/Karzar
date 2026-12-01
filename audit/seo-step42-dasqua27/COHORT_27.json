@@ -1,0 +1,223 @@
+{
+  "scope": 27,
+  "historical_source": "KARZAR_SEO_STEP40_41_LINK_AUDIT_249_20261201/STEP40_41_PRIORITY_GRAPH_27.csv",
+  "historical_gsc_through": "2026-11-27",
+  "products": [
+    {
+      "product_id": 1307,
+      "sku": "4005-0090",
+      "public_path": "/product/4005-0090",
+      "assigned_category": "انواع-میکرومتر",
+      "historic_pagination_hops": 5,
+      "brand": "Dasqua | داسکوا"
+    },
+    {
+      "product_id": 1312,
+      "sku": "4111-8102",
+      "public_path": "/product/4111-8102",
+      "assigned_category": "انواع-میکرومتر",
+      "historic_pagination_hops": 5,
+      "brand": "Dasqua | داسکوا"
+    },
+    {
+      "product_id": 1316,
+      "sku": "4111-8108",
+      "public_path": "/product/4111-8108",
+      "assigned_category": "انواع-میکرومتر",
+      "historic_pagination_hops": 5,
+      "brand": "Dasqua | داسکوا"
+    },
+    {
+      "product_id": 1326,
+      "sku": "4111-8640",
+      "public_path": "/product/4111-8640",
+      "assigned_category": "انواع-میکرومتر",
+      "historic_pagination_hops": 6,
+      "brand": "Dasqua | داسکوا"
+    },
+    {
+      "product_id": 1327,
+      "sku": "4111-8645",
+      "public_path": "/product/4111-8645",
+      "assigned_category": "انواع-میکرومتر",
+      "historic_pagination_hops": 6,
+      "brand": "Dasqua | داسکوا"
+    },
+    {
+      "product_id": 1336,
+      "sku": "4112-7445",
+      "public_path": "/product/4112-7445",
+      "assigned_category": "انواع-میکرومتر",
+      "historic_pagination_hops": 6,
+      "brand": "Dasqua | داسکوا"
+    },
+    {
+      "product_id": 1345,
+      "sku": "4146-1010",
+      "public_path": "/product/4146-1010",
+      "assigned_category": "انواع-میکرومتر",
+      "historic_pagination_hops": 6,
+      "brand": "Dasqua | داسکوا"
+    },
+    {
+      "product_id": 1348,
+      "sku": "4146-5105",
+      "public_path": "/product/4146-5105",
+      "assigned_category": "انواع-میکرومتر",
+      "historic_pagination_hops": 6,
+      "brand": "Dasqua | داسکوا"
+    },
+    {
+      "product_id": 1353,
+      "sku": "4210-2125",
+      "public_path": "/product/4210-2125",
+      "assigned_category": "انواع-میکرومتر",
+      "historic_pagination_hops": 6,
+      "brand": "Dasqua | داسکوا"
+    },
+    {
+      "product_id": 1355,
+      "sku": "4210-2140",
+      "public_path": "/product/4210-2140",
+      "assigned_category": "انواع-میکرومتر",
+      "historic_pagination_hops": 6,
+      "brand": "Dasqua | داسکوا"
+    },
+    {
+      "product_id": 1356,
+      "sku": "4210-2145",
+      "public_path": "/product/4210-2145",
+      "assigned_category": "انواع-میکرومتر",
+      "historic_pagination_hops": 6,
+      "brand": "Dasqua | داسکوا"
+    },
+    {
+      "product_id": 1362,
+      "sku": "4220-2109",
+      "public_path": "/product/4220-2109",
+      "assigned_category": "انواع-میکرومتر",
+      "historic_pagination_hops": 6,
+      "brand": "Dasqua | داسکوا"
+    },
+    {
+      "product_id": 1367,
+      "sku": "4230-2025",
+      "public_path": "/product/4230-2025",
+      "assigned_category": "انواع-میکرومتر",
+      "historic_pagination_hops": 5,
+      "brand": "Dasqua | داسکوا"
+    },
+    {
+      "product_id": 1371,
+      "sku": "4311-8107",
+      "public_path": "/product/4311-8107",
+      "assigned_category": "انواع-میکرومتر",
+      "historic_pagination_hops": 5,
+      "brand": "Dasqua | داسکوا"
+    },
+    {
+      "product_id": 1376,
+      "sku": "4311-8119",
+      "public_path": "/product/4311-8119",
+      "assigned_category": "انواع-میکرومتر",
+      "historic_pagination_hops": 5,
+      "brand": "Dasqua | داسکوا"
+    },
+    {
+      "product_id": 1384,
+      "sku": "4410-1125",
+      "public_path": "/product/4410-1125",
+      "assigned_category": "انواع-میکرومتر",
+      "historic_pagination_hops": 5,
+      "brand": "Dasqua | داسکوا"
+    },
+    {
+      "product_id": 1386,
+      "sku": "4411-3215",
+      "public_path": "/product/4411-3215",
+      "assigned_category": "انواع-میکرومتر",
+      "historic_pagination_hops": 5,
+      "brand": "Dasqua | داسکوا"
+    },
+    {
+      "product_id": 1387,
+      "sku": "4411-3220",
+      "public_path": "/product/4411-3220",
+      "assigned_category": "انواع-میکرومتر",
+      "historic_pagination_hops": 5,
+      "brand": "Dasqua | داسکوا"
+    },
+    {
+      "product_id": 1404,
+      "sku": "4411-5117",
+      "public_path": "/product/4411-5117",
+      "assigned_category": "انواع-میکرومتر",
+      "historic_pagination_hops": 4,
+      "brand": "Dasqua | داسکوا"
+    },
+    {
+      "product_id": 1411,
+      "sku": "4440-1010",
+      "public_path": "/product/4440-1010",
+      "assigned_category": "انواع-میکرومتر",
+      "historic_pagination_hops": 4,
+      "brand": "Dasqua | داسکوا"
+    },
+    {
+      "product_id": 1418,
+      "sku": "4511-5106",
+      "public_path": "/product/4511-5106",
+      "assigned_category": "انواع-میکرومتر",
+      "historic_pagination_hops": 4,
+      "brand": "Dasqua | داسکوا"
+    },
+    {
+      "product_id": 1422,
+      "sku": "4511-5110",
+      "public_path": "/product/4511-5110",
+      "assigned_category": "انواع-میکرومتر",
+      "historic_pagination_hops": 4,
+      "brand": "Dasqua | داسکوا"
+    },
+    {
+      "product_id": 1423,
+      "sku": "4511-5111",
+      "public_path": "/product/4511-5111",
+      "assigned_category": "انواع-میکرومتر",
+      "historic_pagination_hops": 4,
+      "brand": "Dasqua | داسکوا"
+    },
+    {
+      "product_id": 1425,
+      "sku": "4511-5113",
+      "public_path": "/product/4511-5113",
+      "assigned_category": "انواع-میکرومتر",
+      "historic_pagination_hops": 4,
+      "brand": "Dasqua | داسکوا"
+    },
+    {
+      "product_id": 1433,
+      "sku": "4511-5121",
+      "public_path": "/product/4511-5121",
+      "assigned_category": "انواع-میکرومتر",
+      "historic_pagination_hops": 4,
+      "brand": "Dasqua | داسکوا"
+    },
+    {
+      "product_id": 1434,
+      "sku": "4511-9205",
+      "public_path": "/product/4511-9205",
+      "assigned_category": "انواع-میکرومتر",
+      "historic_pagination_hops": 4,
+      "brand": "Dasqua | داسکوا"
+    },
+    {
+      "product_id": 1085,
+      "sku": "1310-0012",
+      "public_path": "/product/1310-0012",
+      "assigned_category": "انواع-کولیس",
+      "historic_pagination_hops": 4,
+      "brand": "Dasqua | داسکوا"
+    }
+  ]
+}
