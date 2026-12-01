@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import { HomeView } from "@/components/home/home-view";
+import { HomeCanonicalCategoryLinks } from "@/components/home/home-canonical-category-links";
 import { NAV_GROUPS, navGroupsFromApi } from "@/config/nav-groups";
 import { catalogKeys } from "@/features/catalog/keys";
 import { INDEXABLE_STATIC_CANONICALS, selfCanonicalAlternates } from "@/lib/crawl-hygiene";
@@ -75,14 +76,17 @@ export default async function HomePage() {
     queryClient.getQueryData<CategoryTreeNode[]>(catalogKeys.categoriesTree()) ?? [];
 
   return (
-    <HydrationBoundary state={dehydrate(queryClient)}>
-      <HomeView
-        initialBrands={initialBrands}
-        initialCategoryTree={initialCategoryTree}
-        initialDesignedHeroPack={initialDesignedHeroPack}
-        initialDesignedHeroPackUpdatedAt={initialDesignedHeroPackUpdatedAt}
-        initialHeroDesignMeta={initialHeroDesignMeta}
-      />
-    </HydrationBoundary>
+    <>
+      <HydrationBoundary state={dehydrate(queryClient)}>
+        <HomeView
+          initialBrands={initialBrands}
+          initialCategoryTree={initialCategoryTree}
+          initialDesignedHeroPack={initialDesignedHeroPack}
+          initialDesignedHeroPackUpdatedAt={initialDesignedHeroPackUpdatedAt}
+          initialHeroDesignMeta={initialHeroDesignMeta}
+        />
+      </HydrationBoundary>
+      <HomeCanonicalCategoryLinks initialTree={initialCategoryTree} />
+    </>
   );
 }
