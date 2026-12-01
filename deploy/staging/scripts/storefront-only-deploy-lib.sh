@@ -363,7 +363,7 @@ karzar_run_shop_smoke() {
   API_READY_URL="$KARZAR_API_READY_URL" \
   ADMIN_BASE="$KARZAR_ADMIN_BASE" \
   PUBLIC_SITE="$KARZAR_PUBLIC_SITE_URL" \
-    bash "${SCRIPT_DIR}/smoke-storefront-only-deploy.sh" "$phase"
+    bash "${SCRIPT_DIR}/smoke-storefront-only-deploy.sh" "$phase" || return 1
 
   # Verify the runtime fetch reads the mounted shared layout, not baked JSON.
   local headers
