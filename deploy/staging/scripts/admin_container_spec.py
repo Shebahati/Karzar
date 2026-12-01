@@ -399,6 +399,9 @@ def rehearse_create(spec_path: Path, image: str, candidate: str) -> None:
         raise RuntimeError("invalid rehearsal name")
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
     validate_deploy_spec(spec_path)
+    live = json.loads(subprocess.check_output(["docker", "inspect", spec["container_name"]], text=True))[0]
+    if live.get("Image") != spec["image_id"]:
+        raise RuntimeError("live admin changed since capture")
     argv = build_run_argv(spec, image=image, include_oci_image_labels=False)
     argv = ["docker", "create", "--name", candidate] + argv[5:]
     # Never remove an existing name; only clean the container ID created here.
@@ -421,6 +424,31 @@ def rehearse_create(spec_path: Path, image: str, candidate: str) -> None:
         new_mode = hc.get("NetworkMode") or "default"
         if ("bridge" if old_mode == "default" else old_mode) != ("bridge" if new_mode == "default" else new_mode):
             raise RuntimeError("candidate network differs")
+        # Compare *all* remaining HostConfig fields, not just the ones we know
+        # how to serialize. Never print actual values in CI diagnostics.
+        ignored = {"Binds", "Mounts", "NetworkMode", "MaskedPaths", "ReadonlyPaths"}
+        def normalize(key, value):
+            if key == "ConsoleSize" and value in (None, [], [0, 0]):
+                return None
+            if value is None or value is False or value == "" or value == [] or value == {}:
+                return None
+            return value
+        old_hc = live.get("HostConfig") or {}
+        mismatches = sorted(
+            key for key in set(old_hc) | set(hc)
+            if key not in ignored and normalize(key, old_hc.get(key)) != normalize(key, hc.get(key))
+        )
+        if mismatches:
+            raise RuntimeError("candidate full HostConfig mismatch: " + ", ".join(mismatches))
+        old_cfg = live.get("Config") or {}
+        new_cfg = row.get("Config") or {}
+        config_fields = ("Cmd", "Entrypoint", "User", "WorkingDir", "Healthcheck",
+                         "StopSignal", "StopTimeout", "Tty", "OpenStdin", "StdinOnce",
+                         "AttachStdin", "AttachStdout", "AttachStderr", "Domainname")
+        config_mismatches = [key for key in config_fields
+                             if normalize(key, old_cfg.get(key)) != normalize(key, new_cfg.get(key))]
+        if config_mismatches:
+            raise RuntimeError("candidate Config mismatch: " + ", ".join(config_mismatches))
         env = row.get("Config", {}).get("Env") or []
         actual_env = dict(x.split("=", 1) for x in env if "=" in x)
         for saved in spec.get("config", {}).get("env") or []:
