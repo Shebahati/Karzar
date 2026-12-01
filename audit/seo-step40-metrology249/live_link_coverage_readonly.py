@@ -69,7 +69,7 @@ def get(path: str) -> Response:
     # Production-safe cap: only GET, bounded concurrency; no retries on 429/5xx.
     time.sleep(0.13)
     request = Request(
-        BASE + encoded(path), method="GET",
+        BASE + encoded(urlsplit(path).path) + (("?" + urlsplit(path).query) if urlsplit(path).query else ""), method="GET",
         headers={"User-Agent": "Karzar-SEO-Step40-Readonly/1.0", "Accept": "text/html"},
     )
     try:
