@@ -1,0 +1,143 @@
+name: SEO Step43 DASQUA24 DB Baseline Readonly
+
+on:
+  push:
+    branches:
+      - audit/seo-step43-dasqua24-live-baseline-20261201
+    paths:
+      - ".github/workflows/seo-step43-dasqua24-db-baseline-readonly.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seo-step43-dasqua24-readonly
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: 24 exact DASQUA SKUs and source fields, readonly SQL
+    runs-on: [self-hosted, karzar-vps]
+    timeout-minutes: 10
+    steps:
+      - name: Readonly identity / production guard
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/audit/seo-step43-dasqua24-live-baseline-20261201"
+          running_rev="$(docker inspect karzar_shop --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}')"
+          test "$running_rev" = "30afaf7c58feb45ec7f8364e7f9a62cc8199206a"
+          echo "STEP43_PREFLIGHT=PASS release=30afaf7c58fe"
+
+      - name: Capture current exact product identity and fields via REPEATABLE READ READ ONLY
+        shell: bash
+        run: |
+          set -euo pipefail
+          outdir="$RUNNER_TEMP/seo-step43-dasqua24"
+          mkdir -p "$outdir"
+          chmod 700 "$outdir"
+          docker exec -i lathe_postgres sh -c 'psql -X -qAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d karzar_staging' > "$outdir/live24.jsonl" <<'SQL'
+          BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;
+          SELECT jsonb_build_object(
+            'type','database_identity',
+            'database',current_database(),
+            'read_only',current_setting('transaction_read_only'),
+            'system_identifier',(SELECT system_identifier::text FROM pg_control_system())
+          );
+          WITH wanted(product_id, sku) AS (
+            VALUES
+              (1326,'4111-8640'),(1327,'4111-8645'),(1336,'4112-7445'),
+              (1345,'4146-1010'),(1348,'4146-5105'),(1353,'4210-2125'),
+              (1362,'4220-2109'),(1307,'4005-0090'),(1312,'4111-8102'),
+              (1316,'4111-8108'),(1367,'4230-2025'),(1371,'4311-8107'),
+              (1376,'4311-8119'),(1384,'4410-1125'),(1386,'4411-3215'),
+              (1387,'4411-3220'),(1404,'4411-5117'),(1411,'4440-1010'),
+              (1418,'4511-5106'),(1422,'4511-5110'),(1423,'4511-5111'),
+              (1425,'4511-5113'),(1433,'4511-5121'),(1434,'4511-9205')
+          )
+          SELECT jsonb_build_object(
+            'type','product',
+            'expected_id',w.product_id,
+            'expected_sku',w.sku,
+            'data',(
+              SELECT jsonb_object_agg(key,value)
+              FROM jsonb_each(to_jsonb(p))
+              WHERE key IN (
+                'id','sku','slug','name','brand_id','category_id',
+                'deleted_at','is_active','is_available','base_price',
+                'short_description','description','specifications'
+              )
+            ),
+            'image_count',(
+              SELECT count(*) FROM product_images i WHERE i.product_id=p.id
+            ),
+            'images',(
+              SELECT coalesce(jsonb_agg(jsonb_build_object(
+                'is_primary',i.is_primary,'image_url',i.image_url
+              ) ORDER BY i.is_primary DESC, i.id), '[]'::jsonb)
+              FROM product_images i WHERE i.product_id=p.id
+            )
+          )
+          FROM wanted w
+          LEFT JOIN products p ON p.id=w.product_id
+          ORDER BY w.product_id;
+          COMMIT;
+          SQL
+          chmod 600 "$outdir/live24.jsonl"
+          python3 - "$outdir/live24.jsonl" "$outdir/summary.json" <<'PY'
+          import json,sys,collections
+          path,out=sys.argv[1:]
+          objects=[json.loads(line) for line in open(path,encoding="utf-8") if line.strip()]
+          assert len(objects)==26,(len(objects),"expected identity + 24 rows + COMMIT ignored")
+          head=objects[0]
+          assert head["type"]=="database_identity" and head["database"]=="karzar_staging"
+          assert head["read_only"]=="on"
+          assert head["system_identifier"]=="7664189378775347234", "database identity mismatch"
+          rows=objects[1:25]
+          assert len(rows)==24 and all(x["type"]=="product" for x in rows)
+          fail=[]
+          for x in rows:
+            d=x.get("data") or {}
+            if d.get("id")!=x["expected_id"] or d.get("sku")!=x["expected_sku"] or d.get("brand_id")!=4 or d.get("deleted_at") is not None:
+              fail.append(x["expected_sku"])
+          assert not fail, "product identity drift: "+",".join(fail)
+          result={
+            "scope":24,
+            "brand":"DASQUA",
+            "identity_verified":24,
+            "missing_images":sum(x["image_count"]==0 for x in rows),
+            "already_have_images":sum(x["image_count"]>0 for x in rows),
+            "short_description_missing":sum(not (x["data"].get("short_description") or "").strip() for x in rows),
+            "description_missing":sum(not (x["data"].get("description") or "").strip() for x in rows),
+            "sellable_now":sum(x["data"]["is_active"] and x["data"]["is_available"] and x["data"]["base_price"] is not None for x in rows),
+            "p0_six":[
+              {"sku":x["expected_sku"],
+               "name":x["data"]["name"],
+               "short_description":x["data"].get("short_description"),
+               "description":x["data"].get("description"),
+               "specifications":x["data"].get("specifications"),
+               "image_count":x["image_count"]}
+              for x in rows if x["expected_sku"] in {"4111-8102","4111-8108","4111-8640","4111-8645","4210-2125","4511-5121"}
+            ],
+          }
+          with open(out,"w",encoding="utf-8") as f:json.dump(result,f,ensure_ascii=False,indent=2)
+          safe={k:v for k,v in result.items() if k!="p0_six"}
+          print("STEP43_CURRENT_LIVE " + json.dumps(safe,ensure_ascii=False))
+          print("STEP43_READONLY_DB_IDENTITY=PASS")
+          PY
+
+      - name: Save audit result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: step43-dasqua24-live-db-snapshot
+          path: ${{ runner.temp }}/seo-step43-dasqua24/
+          retention-days: 7
+          if-no-files-found: warn
+
+      - name: Confirm no mutation
+        if: always()
+        run: |
+          echo 'SQL_TRANSACTION=REPEATABLE_READ_READ_ONLY'
+          echo 'PRODUCTION_MUTATIONS=NONE'
+          echo 'ADMIN_API_MUTATIONS=NONE'
