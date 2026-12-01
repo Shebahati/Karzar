@@ -5,10 +5,9 @@ umask 077
 : "${GITHUB_SHA:?}"
 : "${GITHUB_RUN_ID:?}"
 : "${GITHUB_RUN_ATTEMPT:?}"
-: "${ARTIFACT_DIR:?}"
 : "${MODE:?}"
 [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ && "$GITHUB_RUN_ID" =~ ^[0-9]+$ && "$GITHUB_RUN_ATTEMPT" =~ ^[0-9]+$ ]]
-[[ "$MODE" == validate-only || "$MODE" == deploy ]]
+[[ "$MODE" == runtime-only || "$MODE" == validate-only || "$MODE" == deploy ]]
 [[ "$(id -un)" == github-runner ]]
 # The self-hosted runner cannot necessarily write /opt/karzar/state.
 # Keep rollback records in a persistent private directory outside the checkout
@@ -67,10 +66,28 @@ mounts = row.get("Mounts") or []
 print("ADMIN_EFFECTIVE_BINDS=PASS count=" + str(len(binds)))
 if cfg.get("Cmd") != image.get("Cmd") or cfg.get("Entrypoint") != image.get("Entrypoint") or cfg.get("User") != image.get("User") or cfg.get("WorkingDir") != image.get("WorkingDir"):
     stop("custom runtime command/user/workdir")
-if hc.get("Privileged") or hc.get("ReadonlyRootfs") or hc.get("CapAdd") or hc.get("CapDrop") or hc.get("Devices") or hc.get("DeviceRequests") or hc.get("ExtraHosts") or hc.get("SecurityOpt") or hc.get("Tmpfs") or hc.get("Links") or hc.get("VolumesFrom") or hc.get("Init") or hc.get("Memory") or hc.get("NanoCpus") or hc.get("CpuQuota") or hc.get("CpusetCpus") or hc.get("PidsLimit") not in (None,0,-1):
-    stop("custom host options not reproduced")
+# Emit all unsupported option names in one pass, without dumping Docker inspect
+# or arbitrary strings that could contain credentials.
+unsupported = []
+for key in ("Privileged", "ReadonlyRootfs", "CapAdd", "CapDrop", "Devices",
+            "DeviceRequests", "ExtraHosts", "SecurityOpt", "Tmpfs", "Links",
+            "VolumesFrom", "Init", "Memory", "NanoCpus", "CpuQuota", "CpusetCpus"):
+    value = hc.get(key)
+    if value:
+        unsupported.append(key)
+        detail = str(value) if type(value) in (bool, int) else (
+            "count=" + str(len(value)) if isinstance(value, (list, dict)) else "configured"
+        )
+        print("ADMIN_UNSUPPORTED_HOST_OPTION " + key + "=" + detail, flush=True)
+if hc.get("PidsLimit") not in (None, 0, -1):
+    unsupported.append("PidsLimit")
+    value = hc["PidsLimit"]
+    print("ADMIN_UNSUPPORTED_HOST_OPTION PidsLimit=" + (
+        str(value) if type(value) is int else "configured"
+    ), flush=True)
 if (hc.get("RestartPolicy") or {}).get("MaximumRetryCount",0):
-    stop("custom restart retry limit")
+    unsupported.append("RestartPolicy.MaximumRetryCount")
+    print("ADMIN_UNSUPPORTED_HOST_OPTION RestartPolicy.MaximumRetryCount=configured", flush=True)
 env = dict(line.split("=",1) for line in cfg.get("Env",[]) if "=" in line)
 secret = env.get("ADMIN_SESSION_SECRET","")
 if len(secret) < 32 or any(ord(char) < 32 or ord(char) == 127 for char in secret):
@@ -80,9 +97,17 @@ if shared and not any(m["Destination"] == shared and m.get("RW") for m in mounts
     stop("shared home layout writable mount missing")
 for key in env:
     if key != "ADMIN_SESSION_SECRET" and any(part in key.upper() for part in ("SECRET","PASSWORD","TOKEN","PRIVATE","KEY")):
-        stop("additional sensitive runtime env needs explicit restore support")
+        unsupported.append("additional sensitive runtime env (value and name omitted)")
+if unsupported:
+    stop("unsupported runtime options: " + ", ".join(sorted(set(unsupported))))
 print("LIVE_ADMIN_RUNTIME=PASS")
 PY
+
+if [[ "$MODE" == runtime-only ]]; then
+  echo "ADMIN_RUNTIME_PREFLIGHT=PASS (no image import or container replacement)"
+  exit 0
+fi
+: "${ARTIFACT_DIR:?}"
 
 # Use the exact active secret; never print it or store it in an artifact.
 ADMIN_SESSION_SECRET="$(docker inspect karzar_admin | python3 -c 'import json,sys; e=json.load(sys.stdin)[0]["Config"]["Env"]; print(next(v.split("=",1)[1] for v in e if v.startswith("ADMIN_SESSION_SECRET=")),end="")')"
