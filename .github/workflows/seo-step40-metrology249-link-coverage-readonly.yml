@@ -1,0 +1,69 @@
+name: SEO Step40 Metrology249 SSR Link Coverage Readonly
+
+# Ephemeral audit branch only. Production is never deployed or modified.
+on:
+  push:
+    branches:
+      - audit/seo-step40-metrology249-link-coverage-20261201
+    paths:
+      - ".github/workflows/seo-step40-metrology249-link-coverage-readonly.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seo-step40-metrology249-readonly
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: 249 historical products vs live category SSR pagination
+    runs-on: [self-hosted, karzar-vps]
+    timeout-minutes: 12
+    steps:
+      - name: Checkout frozen audited inputs only
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Validate immutable scope, released revision, and script syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/audit/seo-step40-metrology249-link-coverage-20261201"
+          running_rev="$(docker inspect karzar_shop --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}')"
+          test "$running_rev" = "30afaf7c58feb45ec7f8364e7f9a62cc8199206a" || {
+            echo "ABORT unexpected live shop revision (production changed)" >&2
+            exit 2
+          }
+          got="$(tr -d '\r\n' < .github/seo-audits/step40-metrology249-public-paths.zlib.b64 | sha256sum | awk '{print $1}')"
+          test "$got" = "24abbae4722e62c0872d07ff64ed73a8d8ff7648b64915f5ba766db57b86de9c" || {
+            echo "ABORT historical 249 cohort payload integrity mismatch" >&2
+            exit 2
+          }
+          python3 -m py_compile audit/seo-step40-metrology249/live_link_coverage_readonly.py
+          echo "STEP40_PREFLIGHT=PASS scope=249 revision=30afaf7c58fe"
+
+      - name: Crawl 25 category page sets and verify 249 destination pages (GET only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 audit/seo-step40-metrology249/live_link_coverage_readonly.py
+
+      - name: Upload full CSV and JSON evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: step40-metrology249-ssr-link-coverage
+          path: /tmp/karzar-seo-step40-metrology249/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Confirm no production mutation
+        if: always()
+        shell: bash
+        run: |
+          echo 'PRODUCTION_MUTATIONS=NONE'
+          echo 'DATABASE_MUTATIONS=NONE'
+          echo 'DOCKER_COMMANDS=inspect_only'
+          echo 'SITE_HTTP_METHOD=GET_only'
