@@ -1,0 +1,108 @@
+name: SEO Step39 Category Product SSR Readonly
+
+on:
+  push:
+    branches:
+      - audit/seo-step38-production-ssr-readonly-20261201
+    paths:
+      - ".github/workflows/seo-step39-category-product-links-readonly.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seo-step39-category-product-ssr
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: Audit live category SSR product links (read-only)
+    runs-on: [self-hosted, karzar-vps]
+    timeout-minutes: 10
+    steps:
+      - name: Confirm product-card anchors in raw HTML (GET only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from urllib.parse import quote, urlsplit, parse_qs, unquote
+          from urllib.request import Request, urlopen
+          import json
+          import sys
+          
+          BASE="http://127.0.0.1:3000"
+          ROOT="https://www.karzartools.com"
+          SLUGS=("انواع-کولیس","انواع-میکرومتر","ساعت-اندیکاتور","ارتفاع-سنج","خط-کش","انواع-گیج","مته","قلاویز","اینسرت-تراش-cnc","دستگاه‌های-صنعتی")
+          def norm(href): return unquote(urlsplit(href).path).rstrip("/") or "/"
+          
+          class Raw(HTMLParser):
+              def __init__(self):
+                  super().__init__(convert_charrefs=True)
+                  self.anchors=[]
+                  self.canonicals=[]
+                  self.robots=[]
+              def handle_starttag(self, tag, attrs):
+                  d=dict(attrs)
+                  if tag=="a" and d.get("href"): self.anchors.append(d["href"])
+                  if tag=="link" and "canonical" in (d.get("rel") or "").lower().split():
+                      self.canonicals.append(d.get("href") or "")
+                  if tag=="meta" and (d.get("name") or "").lower() in ("robots","googlebot"):
+                      self.robots.append(d.get("content") or "")
+          
+          def fetch(path):
+              req=Request(BASE+path,headers={"User-Agent":"Karzar-Category-SSR-Readonly/1.0"})
+              with urlopen(req,timeout=25) as resp:
+                  return resp.status,{k.lower():v for k,v in resp.headers.items()},resp.read().decode("utf-8","replace")
+          
+          fail=[]
+          count=0
+          total_product_links=0
+          for slug in SLUGS:
+              path="/categories/"+slug
+              url="/categories/"+quote(slug,safe="-")
+              try:
+                  status,headers,html=fetch(url)
+                  doc=Raw();doc.feed(html)
+                  product_links=sorted(set(norm(x) for x in doc.anchors if norm(x).startswith("/product/")))
+                  pagination_links=[
+                      h for h in doc.anchors
+                      if norm(h)==path and
+                      any(int(x)>=2 for x in parse_qs(urlsplit(h).query).get("page",[]) if x.isdecimal())
+                  ]
+                  canonical_expected=ROOT+path
+                  canonical_valid=(len(doc.canonicals)==1 and
+                      urlsplit(doc.canonicals[0]).netloc.lower()=="www.karzartools.com" and
+                      norm(doc.canonicals[0])==path and
+                      not urlsplit(doc.canonicals[0]).query)
+                  indexable=not any("noindex" in x.lower() for x in doc.robots+[headers.get("x-robots-tag","")])
+                  passed=status==200 and len(product_links)>0 and canonical_valid and indexable
+                  count+=int(passed)
+                  total_product_links+=len(product_links)
+                  print(f"CATEGORY_{slug}={'PASS' if passed else 'FAIL'} http={status} ssr_product_links={len(product_links)} pagination_page2_anchors={len(pagination_links)} canonical={canonical_valid} indexable={indexable}",flush=True)
+                  if not passed:
+                      fail.append(slug)
+                  for link in product_links[:2]:
+                      print("  SAMPLE_PRODUCT_LINK="+link,flush=True)
+                  if pagination_links:
+                      href=pagination_links[0]
+                      pstatus,pheaders,phtml=fetch(url+"?page=2")
+                      pdoc=Raw();pdoc.feed(phtml)
+                      page2_products=set(norm(x) for x in pdoc.anchors if norm(x).startswith("/product/"))
+                      page2_canonical=(len(pdoc.canonicals)==1 and
+                          norm(pdoc.canonicals[0])==path and parse_qs(urlsplit(pdoc.canonicals[0]).query).get("page")==["2"])
+                      print(f"  PAGE2_{slug}={'PASS' if pstatus==200 and page2_products and page2_canonical else 'FAIL'} http={pstatus} ssr_product_links={len(page2_products)} canonical_page2={page2_canonical}",flush=True)
+                      if pstatus!=200 or not page2_products or not page2_canonical:
+                          fail.append("page2:"+slug)
+              except Exception as e:
+                  print(f"CATEGORY_{slug}=FAIL error={type(e).__name__} {e}",flush=True)
+                  fail.append(slug)
+          print(f"STEP39_CATEGORY_PLP_SSR={'PASS' if not fail else 'FAIL'} hubs_pass={count}/10 unique_per_hub_links_total={total_product_links} fail={json.dumps(fail,ensure_ascii=False)}",flush=True)
+          sys.exit(1 if fail else 0)
+          PY
+      - name: Read-only confirmation
+        if: always()
+        run: |
+          echo 'PRODUCTION_MUTATIONS=NONE'
+          echo 'HTTP_METHODS=GET_only'
+          echo 'DB_MUTATIONS=NONE'
