@@ -37,7 +37,21 @@ jobs:
           # Any missing or invalid comparison must run the existing lint.
           if [[ ! "$base" =~ ^[0-9a-f]{40}$ ]] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
             echo "required=true" >> "$GITHUB_OUTPUT"
+            echo "admin_runtime=true" >> "$GITHUB_OUTPUT"
             exit 0
+          fi
+          if git diff --quiet "$base" HEAD -- \
+            .github/workflows/deploy-admin-only.yml .github/workflows/ci-workflow-lint.yml \
+            deploy/staging/scripts/admin_container_spec.py \
+            deploy/staging/scripts/deploy-admin-only.sh \
+            deploy/staging/scripts/deploy-admin-only-workflow.sh \
+            deploy/staging/scripts/admin-only-deploy-lib.sh \
+            deploy/staging/scripts/test-admin-runtime-docker.sh \
+            deploy/staging/scripts/test-admin-only-deploy-behavior.sh \
+            deploy/staging/scripts/test-fixtures/karzar_admin_inspect.json; then
+            echo "admin_runtime=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "admin_runtime=true" >> "$GITHUB_OUTPUT"
           fi
           if git diff --quiet "$base" HEAD -- .github/; then
             echo "required=false" >> "$GITHUB_OUTPUT"
@@ -80,3 +94,6 @@ jobs:
           set -euo pipefail
           bash -n deploy/staging/scripts/deploy-admin-only-workflow.sh
           bash deploy/staging/scripts/test-deploy-admin-only.sh
+      - name: Real Docker admin runtime rehearsal (isolated hosted runner)
+        if: steps.scope.outputs.admin_runtime == 'true'
+        run: bash deploy/staging/scripts/test-admin-runtime-docker.sh
