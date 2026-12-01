@@ -50,7 +50,7 @@ jobs:
       - name: Effective Mounts capture and rollback regression tests
         run: |
           set -euo pipefail
-          python3 -m pytest -q tests/test_storefront_home_layout_mount_guard.py tests/test_storefront_shop_container_spec.py
+          python3 -m pytest --noconftest -q tests/test_storefront_home_layout_mount_guard.py tests/test_storefront_shop_container_spec.py
       - name: Existing storefront deploy mocked behavior tests
         run: bash deploy/staging/scripts/test-storefront-only-deploy-behavior.sh
       - name: No production mutation
