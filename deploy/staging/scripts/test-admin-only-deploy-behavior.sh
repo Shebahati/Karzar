@@ -30,7 +30,7 @@ grep -q 'must-not-appear-in-spec' "${TMP_SPEC}/run-spec.json" && fail "raw secre
 pass "capture redacts secrets"
 PYTHONPATH="$SCRIPT_DIR" python3 - "$FIXTURE" <<'PY'
 import copy, json, sys
-from admin_container_spec import _effective_binds, require_home_layout
+from admin_container_spec import _effective_binds, require_home_layout, _host_options, _runtime_args
 row = json.load(open(sys.argv[1]))[0]
 expected = ["/opt/karzar/state/home-layout:/app/runtime/home-layout:rw"]
 assert _effective_binds(row) == expected
@@ -55,6 +55,24 @@ except RuntimeError:
 else:
     raise AssertionError("missing shared mount accepted")
 print("STRUCTURED_ADMIN_MOUNT_TESTS=PASS")
+opts = _host_options(row)
+args = _runtime_args(opts)
+for flag, value in [("--memory", "536870912"), ("--cpus", "1.500000000"),
+                    ("--pids-limit", "256"), ("--security-opt", "no-new-privileges:true"),
+                    ("--cap-drop", "ALL"), ("--log-opt", "max-size=10m")]:
+    assert any(args[i:i+2] == [flag, value] for i in range(len(args))), flag
+assert "--init" in args
+for key, value in [("Privileged", True), ("Devices", [{"PathOnHost": "/dev/sda"}]),
+                   ("AutoRemove", True), ("LogConfig", {"Type": "syslog", "Config": {}})]:
+    bad = copy.deepcopy(row)
+    bad["HostConfig"][key] = value
+    try:
+        _host_options(bad)
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("unsupported runtime accepted: " + key)
+print("ADMIN_RUNTIME_OPTIONS_TESTS=PASS")
 PY
 
 export ADMIN_SESSION_SECRET=test-secret
@@ -209,6 +227,7 @@ echo "$OUT_OK" | grep -q 'admin-only deploy complete' || fail "success marker mi
 grep -qE '(^| )run( |$)' "$DOCKER_LOG" || fail "success path must docker run"
 karzar_admin_assert_unrelated_unchanged "${STATE_OK}/containers.census.before" || fail "non-admin containers must stay unchanged"
 grep -q 'LIVE_ADMIN_MOUNTS=PASS' <<< "$OUT_OK" || fail "post-switch mount verification missing"
+grep -q 'LIVE_ADMIN_HOST_OPTIONS=PASS' <<< "$OUT_OK" || fail "host option parity missing"
 pass "successful admin-only deploy preserves isolation"
 
 # Readiness failure after switch triggers rollback
