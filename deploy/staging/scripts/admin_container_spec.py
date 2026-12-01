@@ -442,9 +442,12 @@ def rehearse_create(spec_path: Path, image: str, candidate: str) -> None:
             raise RuntimeError("candidate full HostConfig mismatch: " + ", ".join(mismatches))
         old_cfg = live.get("Config") or {}
         new_cfg = row.get("Config") or {}
+        # Docker create attaches stdout/stderr by default, unlike docker run -d.
+        # These client attachment flags are not runtime logging configuration;
+        # LogConfig is independently compared above. Actual deployment uses -d.
         config_fields = ("Cmd", "Entrypoint", "User", "WorkingDir", "Healthcheck",
                          "StopSignal", "StopTimeout", "Tty", "OpenStdin", "StdinOnce",
-                         "AttachStdin", "AttachStdout", "AttachStderr", "Domainname")
+                         "AttachStdin", "Domainname")
         config_mismatches = [key for key in config_fields
                              if normalize(key, old_cfg.get(key)) != normalize(key, new_cfg.get(key))]
         if config_mismatches:
