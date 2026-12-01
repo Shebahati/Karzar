@@ -75,3 +75,8 @@ jobs:
             .github/workflows/collaborator-scope-gate.yml \
             .github/workflows/deploy-storefront-only.yml \
             .github/workflows/deploy-admin-only.yml
+      - name: Admin deploy and rollback safety selftests
+        run: |
+          set -euo pipefail
+          bash -n deploy/staging/scripts/deploy-admin-only-workflow.sh
+          bash deploy/staging/scripts/test-deploy-admin-only.sh
