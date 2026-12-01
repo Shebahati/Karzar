@@ -73,4 +73,5 @@ jobs:
             .github/workflows/ci-full-regression.yml \
             .github/workflows/ci-workflow-lint.yml \
             .github/workflows/collaborator-scope-gate.yml \
-            .github/workflows/deploy-storefront-only.yml
+            .github/workflows/deploy-storefront-only.yml \
+            .github/workflows/deploy-admin-only.yml
