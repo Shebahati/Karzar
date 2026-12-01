@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { catalogService } from "@/services/catalog";
 import { ApiError } from "@/lib/api-client";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { MobileSidebar } from "./mobile-sidebar";
 
 const ROUTE_TITLES: { prefix: string; title: string }[] = [
   { prefix: "/catalog/products/new", title: "افزودن محصول جدید" },
@@ -68,13 +69,16 @@ export function Header() {
   }, []);
 
   return (
-    <header className="glass sticky top-0 z-30 flex h-20 items-center gap-4 px-6 lg:px-8">
-      <div className="flex min-w-0 flex-col">
-        <h1 className="truncate text-xl font-bold text-ink">{title}</h1>
-        <p className="text-xs text-muted-foreground">پنل مدیریت فروشگاه کارزار</p>
+    <header className="glass sticky top-0 z-30 flex h-20 items-center gap-2 px-3 sm:gap-4 sm:px-6 lg:px-8">
+      <MobileSidebar />
+      <div className="flex min-w-0 flex-1 flex-col md:flex-initial">
+        <h1 className="truncate text-base font-bold sm:text-xl text-ink">{title}</h1>
+        <p className="hidden text-xs text-muted-foreground sm:block">پنل مدیریت فروشگاه کارزار</p>
       </div>
 
-      <ThemeToggle />
+      <div className="shrink-0 max-sm:[&>button]:w-28">
+        <ThemeToggle />
+      </div>
       <div className="relative ms-auto hidden w-72 md:block">
         <span className="pointer-events-none absolute inset-y-0 start-3 flex items-center text-muted-foreground">
           <Search set="light" size={18} />
@@ -99,7 +103,7 @@ export function Header() {
         />
       </div>
 
-      <div className="flex items-center gap-3 rounded-xl bg-card/60 py-1.5 pe-2 ps-3 shadow-soft">
+      <div className="hidden shrink-0 items-center gap-3 rounded-xl bg-card/60 sm:flex py-1.5 pe-2 ps-3 shadow-soft">
         <div className="hidden flex-col items-end leading-tight sm:flex">
           <span className="text-sm font-bold text-foreground">مدیر سیستم</span>
           <span className="text-xs text-muted-foreground">سوپر ادمین</span>
