@@ -1,0 +1,172 @@
+name: SEO Step38 Production SSR Readonly Audit
+
+# One-time, branch-scoped, read-only smoke. Does not deploy or edit a container.
+on:
+  push:
+    branches:
+      - audit/seo-step38-production-ssr-readonly-20261201
+    paths:
+      - ".github/workflows/seo-step38-production-ssr-readonly.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seo-step38-production-ssr-readonly
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: Audit live SSR / canonical links (read-only)
+    runs-on: [self-hosted, karzar-vps]
+    timeout-minutes: 10
+    steps:
+      - name: Audit public and VPS-local SSR HTML without production mutation
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from urllib.parse import urlsplit, unquote, quote
+          from urllib.request import Request, urlopen
+          import json
+          import subprocess
+          import sys
+          import time
+          
+          SHA = "30afaf7c58feb45ec7f8364e7f9a62cc8199206a"
+          SITE = "https://www.karzartools.com"
+          LOCAL = "http://127.0.0.1:3000"
+          SLUGS = (
+              "انواع-کولیس", "انواع-میکرومتر", "ساعت-اندیکاتور",
+              "ارتفاع-سنج", "خط-کش", "انواع-گیج", "مته",
+              "قلاویز", "اینسرت-تراش-cnc", "دستگاه‌های-صنعتی",
+          )
+          EXPECTED = ["/categories/" + slug for slug in SLUGS]
+          failures = []
+          evidence = {"sha": SHA, "checks": {}, "targets": []}
+          
+          def check(key, passed, details=None):
+              evidence["checks"][key] = bool(passed)
+              print(f"{key}={'PASS' if passed else 'FAIL'}" + (f" {details}" if details else ""), flush=True)
+              if not passed:
+                  failures.append(key)
+          
+          def fetch(url):
+              request = Request(url, headers={"User-Agent": "Karzar-SSR-Audit/1.0", "Accept": "text/html"})
+              with urlopen(request, timeout=30) as resp:
+                  body = resp.read()
+                  return resp.status, resp.geturl(), {k.lower(): v for k,v in resp.headers.items()}, body.decode("utf-8", "replace")
+          
+          def normal_path(href):
+              return unquote(urlsplit(href).path).rstrip("/") or "/"
+          
+          class RawHTML(HTMLParser):
+              def __init__(self):
+                  super().__init__(convert_charrefs=True)
+                  self.nav_depth = 0
+                  self.nav_count = 0
+                  self.links = []
+                  self.canonicals = []
+                  self.robots = []
+              def handle_starttag(self, tag, attrs):
+                  values = dict(attrs)
+                  if tag == "nav":
+                      if self.nav_depth:
+                          self.nav_depth += 1
+                      elif values.get("data-testid") == "home-canonical-category-links":
+                          self.nav_count += 1
+                          self.nav_depth = 1
+                  if tag == "a" and self.nav_depth and values.get("href"):
+                      self.links.append(values["href"])
+                  if tag == "link" and "canonical" in (values.get("rel") or "").lower().split():
+                      self.canonicals.append(values.get("href") or "")
+                  if tag == "meta" and (values.get("name") or "").lower() in ("robots", "googlebot"):
+                      self.robots.append(values.get("content") or "")
+              def handle_endtag(self, tag):
+                  if tag == "nav" and self.nav_depth:
+                      self.nav_depth -= 1
+          
+          def parse(raw):
+              parser = RawHTML()
+              parser.feed(raw)
+              return parser
+          
+          def indexable(parsed, headers):
+              return not any("noindex" in item.lower() for item in
+                             parsed.robots + [headers.get("x-robots-tag", "")])
+          
+          def canonical_ok(parsed, expected_url):
+              if len(parsed.canonicals) != 1:
+                  return False
+              found = urlsplit(parsed.canonicals[0])
+              want = urlsplit(expected_url)
+              return ((found.scheme, found.netloc.lower(), normal_path(parsed.canonicals[0]))
+                      == (want.scheme, want.netloc.lower(), normal_path(expected_url))
+                      and not found.query and not found.fragment)
+          
+          print("AUDIT_SCOPE=LIVE_HTTP_AND_DOCKER_INSPECT_READ_ONLY", flush=True)
+          row = json.loads(subprocess.check_output(["docker", "inspect", "karzar_shop"], text=True))[0]
+          label = (row.get("Config", {}).get("Labels") or {}).get("org.opencontainers.image.revision", "")
+          check("LIVE_SHOP_REVISION", label == SHA, label[:12])
+          mounts = [x for x in (row.get("Mounts") or []) if x.get("Destination") == "/app/runtime/home-layout"]
+          check("LIVE_HOME_LAYOUT_READONLY_BIND", len(mounts) == 1 and
+                (mounts[0].get("Type"), mounts[0].get("Source"), mounts[0].get("RW"))
+                == ("bind", "/opt/karzar/state/home-layout", False))
+          env = row.get("Config", {}).get("Env") or []
+          check("LIVE_HOME_LAYOUT_ENV", env.count("HOME_LAYOUT_SHARED_DIR=/app/runtime/home-layout") == 1)
+          layout_status, _, layout_headers, _ = fetch(LOCAL + "/api/storefront/home-layout")
+          check("LIVE_LAYOUT_SHARED_RESPONSE", layout_status == 200 and
+                layout_headers.get("x-home-layout-source", "").strip().lower() == "shared")
+          for name,base in [("LOCAL",LOCAL), ("PUBLIC",SITE)]:
+              status, final_url, headers, raw = fetch(base + "/")
+              doc = parse(raw)
+              found = [normal_path(h) for h in doc.links]
+              check(f"SSR_HOME_{name}_HTTP", status == 200)
+              check(f"SSR_HOME_{name}_NAV", doc.nav_count == 1)
+              check(f"SSR_HOME_{name}_LINKS", found == EXPECTED,
+                    f"count={len(found)} expected={len(EXPECTED)}")
+              if found != EXPECTED:
+                  print(f"SSR_{name}_FOUND=" + json.dumps(found, ensure_ascii=False))
+              check(f"SSR_HOME_{name}_INDEXABLE", indexable(doc, headers))
+              check(f"SSR_HOME_{name}_CANONICAL", canonical_ok(doc, SITE + "/"),
+                    "canonicals=" + json.dumps(doc.canonicals,ensure_ascii=False))
+              evidence[name.lower()+"_homepage"] = {
+                  "status": status, "url": final_url,
+                  "nav_count": doc.nav_count, "links": found,
+                  "canonical": doc.canonicals, "robots": doc.robots,
+              }
+          for slug in SLUGS:
+              path = "/categories/" + slug
+              url = SITE + "/categories/" + quote(slug, safe="-")
+              try:
+                  status, final_url, headers, raw = fetch(url)
+                  doc = parse(raw)
+                  can = canonical_ok(doc, SITE + path)
+                  idx = indexable(doc, headers)
+                  passed = status == 200 and can and idx and normal_path(final_url) == path
+                  evidence["targets"].append({
+                      "slug": slug, "status": status, "canonical": doc.canonicals,
+                      "indexable": idx, "final_url": final_url, "pass": passed
+                  })
+                  print(f"TARGET_{slug}={'PASS' if passed else 'FAIL'} status={status} canonical={can} indexable={idx}",flush=True)
+                  if not passed: failures.append("target:" + slug)
+              except Exception as exc:
+                  failures.append("target:" + slug)
+                  print(f"TARGET_{slug}=FAIL error={type(exc).__name__}: {exc}",flush=True)
+          check("PUBLIC_TARGETS_10", len(evidence["targets"]) == 10 and
+                all(x["pass"] for x in evidence["targets"]), f"verified={len(evidence['targets'])}")
+          output = "/tmp/karzar-step38-public-ssr-readonly-result.json"
+          with open(output, "w", encoding="utf-8") as file:
+              json.dump(evidence, file, ensure_ascii=False, indent=2)
+          print("AUDIT_RESULT_JSON=" + output)
+          print("SEO_STEP38_POST_DEPLOY_AUDIT=" + ("PASS" if not failures else "FAIL"),
+                "failures=" + json.dumps(failures, ensure_ascii=False), flush=True)
+          sys.exit(1 if failures else 0)
+          PY
+      - name: Emit safety proof
+        if: always()
+        run: |
+          echo 'PRODUCTION_MUTATIONS=NONE'
+          echo 'DOCKER_COMMANDS=inspect_only'
+          echo 'HTTP_METHODS=GET_only'
