@@ -1,0 +1,70 @@
+name: SEO Step42 DASQUA27 Evidence Readonly
+
+on:
+  push:
+    branches:
+      - audit/seo-step42-dasqua27-evidence-20261201
+    paths:
+      - ".github/workflows/seo-step42-dasqua27-live-evidence-readonly.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seo-step42-dasqua27-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: 27 DASQUA PDP signals and real brand link graph
+    runs-on: [self-hosted, karzar-vps]
+    timeout-minutes: 10
+    steps:
+      - name: Checkout frozen audit inputs
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Static scope, syntax and production revision guard
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/audit/seo-step42-dasqua27-evidence-20261201"
+          running_rev="$(docker inspect karzar_shop --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}')"
+          test "$running_rev" = "30afaf7c58feb45ec7f8364e7f9a62cc8199206a" || {
+            echo "ABORT unexpected live shop revision" >&2
+            exit 2
+          }
+          python3 -m py_compile audit/seo-step42-dasqua27/LIVE_AUDIT.py
+          python3 - <<'PY'
+          import json
+          r=json.load(open("audit/seo-step42-dasqua27/COHORT_27.json"))
+          assert r["scope"]==27 and len(r["products"])==27
+          assert len({x["sku"] for x in r["products"]})==27
+          assert {x["brand"] for x in r["products"]}=={"Dasqua | داسکوا"}
+          print("STEP42_PREFLIGHT=PASS scope=27 brand=DASQUA readonly=yes")
+          PY
+
+      - name: Audit live raw HTML and structured product metadata (GET only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 audit/seo-step42-dasqua27/LIVE_AUDIT.py
+
+      - name: Archive row-level evidence and brand graph
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: step42-dasqua27-live-ssr-and-brand-graph
+          path: /tmp/karzar-seo-step42-dasqua27/
+          if-no-files-found: warn
+          retention-days: 10
+
+      - name: No production mutation
+        if: always()
+        shell: bash
+        run: |
+          echo 'PRODUCTION_MUTATIONS=NONE'
+          echo 'DOCKER_COMMANDS=inspect_only'
+          echo 'HTTP_METHODS=GET_only'
+          echo 'DATABASE_MUTATIONS=NONE'
