@@ -374,7 +374,14 @@ karzar_run_shop_smoke() {
     echo "VERIFY=FAIL ${phase} shared home-layout GET failed" >&2
     return 1
   fi
-  if ! grep -qiE '^x-home-layout-source:[[:space:]]*shared[[:space:]]*
+  if ! grep -qiF "x-home-layout-source: shared" "$headers"; then
+    rm -f "$headers"
+    echo "VERIFY=FAIL ${phase} home-layout source not shared" >&2
+    return 1
+  fi
+  rm -f "$headers"
+  echo "HOME_LAYOUT_SHARED_SOURCE=PASS phase=${phase}"
+}
 
 karzar_write_storefront_only_handoff_marker() {
   local dir="$1"
