@@ -88,7 +88,7 @@ jobs:
           import json,sys,collections
           path,out=sys.argv[1:]
           objects=[json.loads(line) for line in open(path,encoding="utf-8") if line.strip()]
-          assert len(objects)==26,(len(objects),"expected identity + 24 rows + COMMIT ignored")
+          assert len(objects)==25,(len(objects),"expected identity + 24 rows")
           head=objects[0]
           assert head["type"]=="database_identity" and head["database"]=="karzar_staging"
           assert head["read_only"]=="on"
