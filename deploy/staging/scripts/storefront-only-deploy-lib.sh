@@ -288,8 +288,12 @@ karzar_run_candidate_smoke() {
   trap karzar_cleanup_own_candidate_container EXIT
   karzar_reject_foreign_candidate_container || return 1
   karzar_cleanup_own_candidate_container || return 1
+  # Candidate must exercise the SAME persistent layout as live, but never write it.
+  # Docker --mount fails rather than creating a missing source directory.
   if ! docker run -d --name "$KARZAR_SHOP_CANDIDATE_NAME" \
     --label "karzar.storefront_only.candidate_owner=${KARZAR_CANDIDATE_RUN_ID}" \
+    --mount "type=bind,source=/opt/karzar/state/home-layout,target=/app/runtime/home-layout,readonly" \
+    -e "HOME_LAYOUT_SHARED_DIR=/app/runtime/home-layout" \
     -p "$KARZAR_SHOP_CANDIDATE_PUBLISH" \
     "$shop_tag"; then
     echo "VERIFY=FAIL candidate container start" >&2
@@ -360,6 +364,65 @@ karzar_run_shop_smoke() {
   ADMIN_BASE="$KARZAR_ADMIN_BASE" \
   PUBLIC_SITE="$KARZAR_PUBLIC_SITE_URL" \
     bash "${SCRIPT_DIR}/smoke-storefront-only-deploy.sh" "$phase"
+
+  # Verify the runtime fetch reads the mounted shared layout, not baked JSON.
+  local headers
+  headers="$(mktemp)"
+  if ! curl --connect-timeout 8 --max-time 25 -fsS -D "$headers" -o /dev/null \
+      "${shop_base}/api/storefront/home-layout"; then
+    rm -f "$headers"
+    echo "VERIFY=FAIL ${phase} shared home-layout GET failed" >&2
+    return 1
+  fi
+  if ! grep -qiE '^x-home-layout-source:[[:space:]]*shared[[:space:]]*
+
+karzar_write_storefront_only_handoff_marker() {
+  local dir="$1"
+  local sha="$2"
+  local bundle_sha="$3"
+  local shop_tag="$4"
+  local mode="$5"
+  local marker="${dir}/${KARZAR_STOREFRONT_ONLY_MARKER}"
+  local tmp="${marker}.tmp.$$"
+  umask 077
+  cat > "$tmp" <<EOF
+sha=${sha}
+bundle_sha256=${bundle_sha}
+shop_image=${shop_tag}
+mode=${mode}
+EOF
+  chmod 0600 "$tmp"
+  mv -f "$tmp" "$marker"
+}
+
+karzar_read_storefront_only_handoff_marker() {
+  local marker="$1"
+  KARZAR_SF_HANDOFF_SHA=""
+  KARZAR_SF_HANDOFF_BUNDLE_SHA=""
+  KARZAR_SF_HANDOFF_SHOP=""
+  KARZAR_SF_HANDOFF_MODE=""
+  [[ -f "$marker" ]] || return 1
+  local line key val
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    [[ -z "$line" ]] && continue
+    key="${line%%=*}"
+    val="${line#*=}"
+    case "$key" in
+      sha) KARZAR_SF_HANDOFF_SHA="$val" ;;
+      bundle_sha256) KARZAR_SF_HANDOFF_BUNDLE_SHA="$val" ;;
+      shop_image) KARZAR_SF_HANDOFF_SHOP="$val" ;;
+      mode) KARZAR_SF_HANDOFF_MODE="$val" ;;
+    esac
+  done < "$marker"
+  [[ -n "$KARZAR_SF_HANDOFF_SHA" && -n "$KARZAR_SF_HANDOFF_BUNDLE_SHA" ]]
+}
+ "$headers"; then
+    rm -f "$headers"
+    echo "VERIFY=FAIL ${phase} home-layout source not shared" >&2
+    return 1
+  fi
+  rm -f "$headers"
+  echo "HOME_LAYOUT_SHARED_SOURCE=PASS phase=${phase}"
 }
 
 karzar_write_storefront_only_handoff_marker() {
