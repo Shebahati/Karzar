@@ -43,7 +43,7 @@ echo "DATABASE_IDENTITY=PASS"
 # Refuse unsupported configurations BEFORE the production container can be removed.
 PYTHONPATH="$SCRIPT_DIR" python3 - <<'PY'
 import json, subprocess
-from admin_container_spec import _effective_binds, require_home_layout
+from admin_container_spec import _effective_binds, require_home_layout, _host_options, _runtime_args
 def stop(reason):
     raise SystemExit("VERIFY=FAIL " + reason)
 row = json.loads(subprocess.check_output(["docker", "inspect", "karzar_admin"]))[0]
@@ -66,28 +66,17 @@ mounts = row.get("Mounts") or []
 print("ADMIN_EFFECTIVE_BINDS=PASS count=" + str(len(binds)))
 if cfg.get("Cmd") != image.get("Cmd") or cfg.get("Entrypoint") != image.get("Entrypoint") or cfg.get("User") != image.get("User") or cfg.get("WorkingDir") != image.get("WorkingDir"):
     stop("custom runtime command/user/workdir")
-# Emit all unsupported option names in one pass, without dumping Docker inspect
-# or arbitrary strings that could contain credentials.
+try:
+    host_options = _host_options(row)
+    _runtime_args(host_options)
+except (RuntimeError, ValueError, TypeError, KeyError) as exc:
+    stop("host configuration cannot be reproduced: " + type(exc).__name__ + (
+        ": " + str(exc) if isinstance(exc, RuntimeError) else ""
+    ))
+print("ADMIN_HOST_OPTIONS=PASS fields=" + ",".join(sorted(host_options)), flush=True)
 unsupported = []
-for key in ("Privileged", "ReadonlyRootfs", "CapAdd", "CapDrop", "Devices",
-            "DeviceRequests", "ExtraHosts", "SecurityOpt", "Tmpfs", "Links",
-            "VolumesFrom", "Init", "Memory", "NanoCpus", "CpuQuota", "CpusetCpus"):
-    value = hc.get(key)
-    if value:
-        unsupported.append(key)
-        detail = str(value) if type(value) in (bool, int) else (
-            "count=" + str(len(value)) if isinstance(value, (list, dict)) else "configured"
-        )
-        print("ADMIN_UNSUPPORTED_HOST_OPTION " + key + "=" + detail, flush=True)
-if hc.get("PidsLimit") not in (None, 0, -1):
-    unsupported.append("PidsLimit")
-    value = hc["PidsLimit"]
-    print("ADMIN_UNSUPPORTED_HOST_OPTION PidsLimit=" + (
-        str(value) if type(value) is int else "configured"
-    ), flush=True)
-if (hc.get("RestartPolicy") or {}).get("MaximumRetryCount",0):
+if (hc.get("RestartPolicy") or {}).get("MaximumRetryCount",0) and (hc.get("RestartPolicy") or {}).get("Name") != "on-failure":
     unsupported.append("RestartPolicy.MaximumRetryCount")
-    print("ADMIN_UNSUPPORTED_HOST_OPTION RestartPolicy.MaximumRetryCount=configured", flush=True)
 env = dict(line.split("=",1) for line in cfg.get("Env",[]) if "=" in line)
 secret = env.get("ADMIN_SESSION_SECRET","")
 if len(secret) < 32 or any(ord(char) < 32 or ord(char) == 127 for char in secret):
