@@ -111,6 +111,23 @@ def _effective_binds(row: dict[str, Any]) -> list[str]:
     return [f"{src}:{dest}:{'rw' if rw else 'ro'}" for src, dest, rw in actual.values()]
 
 
+def _redundant_volumes_from(row: dict[str, Any]) -> bool:
+    """Flatten only redundant inheritance; never drop a unique effective mount.
+
+    Docker resolves --volumes-from at creation. Direct bind configuration must
+    already account for every effective mount, including source, target, RW,
+    and propagation. Recreating these same binds removes the possibility that
+    a source container's later changes introduce unintended mounts.
+    """
+    refs = (row.get("HostConfig") or {}).get("VolumesFrom")
+    if not refs:
+        return False
+    if not isinstance(refs, list) or not all(isinstance(x, str) and x.strip() for x in refs):
+        raise RuntimeError("unsupported VolumesFrom metadata")
+    _effective_binds(row)  # proves explicit configuration equals all effective binds
+    return True
+
+
 def require_home_layout(spec: dict[str, Any]) -> None:
     env = spec.get("config", {}).get("env") or []
     shared = [v for v in env if v.startswith("HOME_LAYOUT_SHARED_DIR=")]
@@ -170,10 +187,11 @@ _BOOL_FLAGS = {"ReadonlyRootfs": "--read-only", "Init": "--init",
 
 def _host_options(row: dict[str, Any]) -> dict[str, Any]:
     hc = row.get("HostConfig") or {}
+    _redundant_volumes_from(row)
     # Do not recreate privileged/device-sharing or ambiguous namespace configurations.
     blocked = [key for key in (
         "Privileged", "Devices", "DeviceRequests", "DeviceCgroupRules",
-        "Links", "VolumesFrom", "AutoRemove", "PublishAllPorts", "ContainerIDFile",
+        "Links", "AutoRemove", "PublishAllPorts", "ContainerIDFile",
         "BindsFrom", "StorageOpt", "MaskedPaths", "ReadonlyPaths",
         "BlkioWeight", "BlkioWeightDevice", "BlkioDeviceReadBps", "BlkioDeviceWriteBps",
         "BlkioDeviceReadIOps", "BlkioDeviceWriteIOps", "VolumeDriver",
@@ -402,6 +420,8 @@ def rehearse_create(spec_path: Path, image: str, candidate: str) -> None:
     live = json.loads(subprocess.check_output(["docker", "inspect", spec["container_name"]], text=True))[0]
     if live.get("Image") != spec["image_id"]:
         raise RuntimeError("live admin changed since capture")
+    if sorted(_effective_binds(live)) != sorted(spec["host_config"].get("binds") or []) or _host_options(live) != (spec["host_config"].get("runtime_options") or {}):
+        raise RuntimeError("live admin mounts or host options changed since capture")
     argv = build_run_argv(spec, image=image, include_oci_image_labels=False)
     argv = ["docker", "create", "--name", candidate] + argv[5:]
     # Never remove an existing name; only clean the container ID created here.
@@ -434,6 +454,12 @@ def rehearse_create(spec_path: Path, image: str, candidate: str) -> None:
                 return None
             return value
         old_hc = live.get("HostConfig") or {}
+        if _redundant_volumes_from(live):
+            if hc.get("VolumesFrom"):
+                raise RuntimeError("candidate unexpectedly inherits mounts")
+            # Effective mount parity was independently proved above.
+            ignored.add("VolumesFrom")
+            print("REDUNDANT_VOLUMES_FROM_NORMALIZED=PASS", flush=True)
         mismatches = sorted(
             key for key in set(old_hc) | set(hc)
             if key not in ignored and normalize(key, old_hc.get(key)) != normalize(key, hc.get(key))
