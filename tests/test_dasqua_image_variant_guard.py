@@ -18,7 +18,7 @@ def extracted_namespace(file_name: str, names: set[str], compiled_constants: set
     tree = ast.parse((ROOT / "scripts" / file_name).read_text(encoding="utf-8"))
     nodes = []
     for node in tree.body:
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in names:
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name in names:
             nodes.append(node)
         elif isinstance(node, ast.Assign) and any(
             isinstance(t, ast.Name) and t.id in compiled_constants for t in node.targets
