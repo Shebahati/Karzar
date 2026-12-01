@@ -1,0 +1,60 @@
+name: Storefront Mount Preservation CI
+
+# No VPS access or credentials. Runs only on deploy spec/rollback safety changes.
+on:
+  pull_request:
+    paths:
+      - "deploy/staging/scripts/storefront_shop_container_spec.py"
+      - "deploy/staging/scripts/storefront-only-deploy-lib.sh"
+      - "deploy/staging/scripts/deploy-storefront-only.sh"
+      - "tests/test_storefront_home_layout_mount_guard.py"
+      - "tests/test_storefront_shop_container_spec.py"
+      - ".github/workflows/storefront-mount-guard-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "deploy/staging/scripts/storefront_shop_container_spec.py"
+      - "deploy/staging/scripts/storefront-only-deploy-lib.sh"
+      - "deploy/staging/scripts/deploy-storefront-only.sh"
+      - "tests/test_storefront_home_layout_mount_guard.py"
+      - "tests/test_storefront_shop_container_spec.py"
+      - ".github/workflows/storefront-mount-guard-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: storefront-mount-guard-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    name: Effective bind preservation and rollback tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Static syntax gates
+        run: |
+          set -euo pipefail
+          python3 -m py_compile deploy/staging/scripts/storefront_shop_container_spec.py
+          bash -n deploy/staging/scripts/deploy-storefront-only.sh
+          bash -n deploy/staging/scripts/storefront-only-deploy-lib.sh
+      - name: Install test dependency
+        run: python3 -m pip install pytest==8.4.2
+      - name: Effective Mounts capture and rollback regression tests
+        run: |
+          set -euo pipefail
+          python3 -m pytest --noconftest -q tests/test_storefront_home_layout_mount_guard.py tests/test_storefront_shop_container_spec.py
+      - name: Existing storefront deploy mocked behavior tests
+        run: bash deploy/staging/scripts/test-storefront-only-deploy-behavior.sh
+      - name: No production mutation
+        if: always()
+        run: |
+          echo 'VPS_ACCESS=NONE'
+          echo 'PRODUCTION_MUTATIONS=NONE'

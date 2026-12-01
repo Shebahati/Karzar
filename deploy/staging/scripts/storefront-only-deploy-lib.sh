@@ -288,8 +288,12 @@ karzar_run_candidate_smoke() {
   trap karzar_cleanup_own_candidate_container EXIT
   karzar_reject_foreign_candidate_container || return 1
   karzar_cleanup_own_candidate_container || return 1
+  # Candidate must exercise the SAME persistent layout as live, but never write it.
+  # Docker --mount fails rather than creating a missing source directory.
   if ! docker run -d --name "$KARZAR_SHOP_CANDIDATE_NAME" \
     --label "karzar.storefront_only.candidate_owner=${KARZAR_CANDIDATE_RUN_ID}" \
+    --mount "type=bind,source=/opt/karzar/state/home-layout,target=/app/runtime/home-layout,readonly" \
+    -e "HOME_LAYOUT_SHARED_DIR=/app/runtime/home-layout" \
     -p "$KARZAR_SHOP_CANDIDATE_PUBLISH" \
     "$shop_tag"; then
     echo "VERIFY=FAIL candidate container start" >&2
@@ -359,7 +363,24 @@ karzar_run_shop_smoke() {
   API_READY_URL="$KARZAR_API_READY_URL" \
   ADMIN_BASE="$KARZAR_ADMIN_BASE" \
   PUBLIC_SITE="$KARZAR_PUBLIC_SITE_URL" \
-    bash "${SCRIPT_DIR}/smoke-storefront-only-deploy.sh" "$phase"
+    bash "${SCRIPT_DIR}/smoke-storefront-only-deploy.sh" "$phase" || return 1
+
+  # Verify the runtime fetch reads the mounted shared layout, not baked JSON.
+  local headers
+  headers="$(mktemp)"
+  if ! curl --connect-timeout 8 --max-time 25 -fsS -D "$headers" -o /dev/null \
+      "${shop_base}/api/storefront/home-layout"; then
+    rm -f "$headers"
+    echo "VERIFY=FAIL ${phase} shared home-layout GET failed" >&2
+    return 1
+  fi
+  if ! grep -qiF "x-home-layout-source: shared" "$headers"; then
+    rm -f "$headers"
+    echo "VERIFY=FAIL ${phase} home-layout source not shared" >&2
+    return 1
+  fi
+  rm -f "$headers"
+  echo "HOME_LAYOUT_SHARED_SOURCE=PASS phase=${phase}"
 }
 
 karzar_write_storefront_only_handoff_marker() {

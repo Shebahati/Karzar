@@ -29,6 +29,112 @@ def _write_secure(path: Path, content: str, mode: int = 0o600) -> None:
     tmp.replace(path)
 
 
+# The published home layout is durable state, NOT part of the image.
+HOME_LAYOUT_SOURCE = "/opt/karzar/state/home-layout"
+HOME_LAYOUT_TARGET = "/app/runtime/home-layout"
+HOME_LAYOUT_ENV = f"HOME_LAYOUT_SHARED_DIR={HOME_LAYOUT_TARGET}"
+
+
+def _parse_bind(raw: str) -> tuple[str, str, bool]:
+    """Parse Linux Docker -v bind with explicit readonly/readwrite semantics."""
+    parts = raw.split(":", 2)
+    if len(parts) < 2:
+        raise RuntimeError(f"unrecognized mount entry (not source:destination): {raw!r}")
+    source, destination = parts[:2]
+    if not os.path.isabs(source) or not os.path.isabs(destination):
+        raise RuntimeError("only absolute bind mounts are safe for this production release")
+    opts = set(parts[2].split(",")) if len(parts) > 2 else set()
+    if "ro" in opts and "rw" in opts:
+        raise RuntimeError("ambiguous rw/ro bind options")
+    return source, destination, "ro" not in opts
+
+
+def _effective_binds(row: dict[str, Any]) -> list[str]:
+    """Resolve Docker's effective .Mounts, not just HostConfig.Binds.
+
+    Docker may record a bind under HostConfig.Mounts while HostConfig.Binds
+    is empty. Dropping it would silently lose the published home layout.
+    Unknown effective mount types fail closed rather than being dropped.
+    """
+    raw = row.get("HostConfig", {}).get("Binds") or []
+    legacy: dict[str, str] = {}
+    for value in raw:
+        _src, dest, _rw = _parse_bind(value)
+        if dest in legacy:
+            raise RuntimeError("duplicate HostConfig.Binds destination")
+        legacy[dest] = value
+
+    actual = row.get("Mounts") or []
+    if not actual:
+        if legacy:
+            raise RuntimeError("Docker reported HostConfig.Binds but no effective mounts")
+        return []
+
+    resolved: list[str] = []
+    visited: set[str] = set()
+    for mount in actual:
+        if mount.get("Type") != "bind":
+            raise RuntimeError("unsupported effective mount type: " + str(mount.get("Type")))
+        src, dest = mount.get("Source"), mount.get("Destination")
+        rw = mount.get("RW")
+        if not isinstance(src, str) or not isinstance(dest, str):
+            raise RuntimeError("missing effective mount Source/Destination")
+        if not isinstance(rw, bool) or not os.path.isabs(src) or not os.path.isabs(dest):
+            raise RuntimeError("invalid or ambiguous effective bind mount")
+        if dest in visited:
+            raise RuntimeError("duplicate effective mount destination")
+        visited.add(dest)
+        old = legacy.get(dest)
+        if old is not None:
+            old_src, old_dest, old_rw = _parse_bind(old)
+            if (old_src, old_dest, old_rw) != (src, dest, rw):
+                raise RuntimeError("HostConfig.Binds and Mounts disagree")
+            resolved.append(old)
+        else:
+            resolved.append(f"{src}:{dest}:{'rw' if rw else 'ro'}")
+    if set(legacy) - visited:
+        raise RuntimeError("HostConfig.Binds contains a mount absent from .Mounts")
+    return resolved
+
+
+def require_home_layout(spec: dict[str, Any]) -> None:
+    """Fail closed before replacing the shop when the shared layout can be lost."""
+    env = spec.get("config", {}).get("env") or []
+    shared = [item for item in env if item.startswith("HOME_LAYOUT_SHARED_DIR=")]
+    if shared != [HOME_LAYOUT_ENV]:
+        raise RuntimeError("required HOME_LAYOUT_SHARED_DIR is missing or unexpected")
+    binds = spec.get("host_config", {}).get("binds") or []
+    expected = [
+        value for value in binds
+        if _parse_bind(value)[1] == HOME_LAYOUT_TARGET
+    ]
+    if len(expected) != 1 or _parse_bind(expected[0]) != (
+        HOME_LAYOUT_SOURCE, HOME_LAYOUT_TARGET, False
+    ):
+        raise RuntimeError("home layout bind is missing or not readonly")
+    if any(_parse_bind(b)[0] == HOME_LAYOUT_SOURCE and
+           _parse_bind(b)[1] != HOME_LAYOUT_TARGET for b in binds):
+        raise RuntimeError("home layout source mounted elsewhere")
+
+
+def verify_live_layout(spec: dict[str, Any], container: str) -> None:
+    """Assert the newly running container still has the exact effective bind."""
+    require_home_layout(spec)
+    result = subprocess.run(
+        ["docker", "inspect", container], check=True, capture_output=True, text=True,
+    )
+    row = json.loads(result.stdout)[0]
+    mounts = row.get("Mounts") or []
+    target = [m for m in mounts if m.get("Destination") == HOME_LAYOUT_TARGET]
+    if len(target) != 1 or (
+        target[0].get("Type"), target[0].get("Source"), target[0].get("RW")
+    ) != ("bind", HOME_LAYOUT_SOURCE, False):
+        raise RuntimeError("running shop lost required readonly home layout mount")
+    actual_env = row.get("Config", {}).get("Env") or []
+    if [v for v in actual_env if v.startswith("HOME_LAYOUT_SHARED_DIR=")] != [HOME_LAYOUT_ENV]:
+        raise RuntimeError("running shop lost required home layout environment")
+
+
 def capture(container: str, out_spec: Path, out_full: Path | None = None) -> None:
     proc = subprocess.run(
         ["docker", "inspect", container],
@@ -49,7 +155,7 @@ def capture(container: str, out_spec: Path, out_full: Path | None = None) -> Non
         "host_config": {
             "port_bindings": row.get("HostConfig", {}).get("PortBindings") or {},
             "restart_policy": row.get("HostConfig", {}).get("RestartPolicy") or {},
-            "binds": row.get("HostConfig", {}).get("Binds") or [],
+            "binds": _effective_binds(row),
             "network_mode": row.get("HostConfig", {}).get("NetworkMode") or "default",
         },
         "config": {
@@ -186,6 +292,14 @@ def main() -> int:
         return 0
     if cmd == "validate-deploy":
         validate_deploy_spec(Path(sys.argv[2]))
+        return 0
+    if cmd == "require-home-layout":
+        spec = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
+        require_home_layout(spec)
+        return 0
+    if cmd == "verify-live-layout":
+        spec = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
+        verify_live_layout(spec, sys.argv[3])
         return 0
     if cmd == "deploy-new":
         deploy_new(Path(sys.argv[2]), sys.argv[3])
