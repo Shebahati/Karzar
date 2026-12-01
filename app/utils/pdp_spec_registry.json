@@ -1938,6 +1938,51 @@
       "alias": null,
       "policy": "DISPLAY_LABEL",
       "observed": false
+    },
+    {
+      "section": "dimensions",
+      "key": "d1",
+      "label": "بعد d1",
+      "unit": "mm",
+      "alias": null,
+      "policy": "SOURCE_REVIEW",
+      "observed": false
+    },
+    {
+      "section": "dimensions",
+      "key": "d2",
+      "label": "بعد d2",
+      "unit": "mm",
+      "alias": null,
+      "policy": "SOURCE_REVIEW",
+      "observed": false
+    },
+    {
+      "section": "dimensions",
+      "key": "A",
+      "label": "بعد A",
+      "unit": "mm",
+      "alias": null,
+      "policy": "SOURCE_REVIEW",
+      "observed": false
+    },
+    {
+      "section": "dimensions",
+      "key": "B",
+      "label": "بعد B",
+      "unit": "mm",
+      "alias": null,
+      "policy": "SOURCE_REVIEW",
+      "observed": false
+    },
+    {
+      "section": "technical_specs",
+      "key": "منبع تغذیه",
+      "label": "منبع تغذیه",
+      "unit": null,
+      "alias": null,
+      "policy": "SOURCE_REVIEW",
+      "observed": false
     }
   ],
   "flat_labels": {
@@ -2148,6 +2193,11 @@
     "buttons_list": "دکمه‌های کنترلی",
     "thumb_roller": "غلتک حرکت فک",
     "zero_button": "دکمه صفر کردن",
-    "mm_inch": "تغییر واحد میلی‌متر و اینچ"
+    "mm_inch": "تغییر واحد میلی‌متر و اینچ",
+    "d1": "بعد d1",
+    "d2": "بعد d2",
+    "A": "بعد A",
+    "B": "بعد B",
+    "منبع تغذیه": "منبع تغذیه"
   }
 }

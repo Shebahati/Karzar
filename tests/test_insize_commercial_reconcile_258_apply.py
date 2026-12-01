@@ -172,7 +172,43 @@ class FreshnessTests(unittest.TestCase):
         self.assertEqual(cls_stale, "STALE")
 
 
-class GateTests(unittest.TestCase):
+    def test_expired_source_blocks_cli_before_source_or_db(self):
+        class ExpiredClock(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                instant = datetime(2026, 12, 13, 20, 46, 18, tzinfo=UTC)
+                return instant.astimezone(tz) if tz is not None else instant.replace(tzinfo=None)
+
+        with (
+            mock.patch("catalog_target.insize_commercial_reconcile_258.datetime", ExpiredClock),
+            mock.patch("apply_insize_commercial_reconcile_258.validate_production_source_xlsx") as src,
+            mock.patch("apply_insize_commercial_reconcile_258.connect_runtime_db") as db,
+        ):
+            with self.assertRaisesRegex(SystemExit, "BLOCKED_SOURCE_STALE"):
+                apply_main(["--apply"])
+            src.assert_not_called()
+            db.assert_not_called()
+
+
+class _HistoricalFreshnessClock(datetime):
+    @classmethod
+    def now(cls, tz=None):
+        instant = datetime(2026, 10, 13, 20, 46, 18, tzinfo=UTC)
+        return instant.astimezone(tz) if tz is not None else instant.replace(tzinfo=None)
+
+
+class _FreshSourceClockCase(unittest.TestCase):
+    def setUp(self):
+        super().setUp()
+        patcher = mock.patch(
+            "catalog_target.insize_commercial_reconcile_258.datetime",
+            _HistoricalFreshnessClock,
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+
+class GateTests(_FreshSourceClockCase):
     def test_apply_without_owner_token_aborts(self):
         with self.assertRaises(ApplyAbort):
             assert_apply_authorization_gates(
@@ -242,7 +278,7 @@ _PRODUCTION_WRITE_ENV = {
 }
 
 
-class LockedArtifactWritePathTests(unittest.TestCase):
+class LockedArtifactWritePathTests(_FreshSourceClockCase):
     @mock.patch("apply_insize_commercial_reconcile_258.connect_runtime_db")
     @mock.patch("apply_insize_commercial_reconcile_258.resolve_production_database_identity")
     @mock.patch("apply_insize_commercial_reconcile_258.validate_production_source_xlsx")

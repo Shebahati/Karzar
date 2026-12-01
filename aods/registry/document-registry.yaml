@@ -3036,3 +3036,187 @@ documents:
     owner_role: R-DOC-ARCH
     branch: fix/abandoned-carts-v1
     notes: PR587 merge gate; HEAD attested with CI.
+
+  - id: RECOVERY-627-7B37C21415C7B025
+    path: audit/contact-navigation/PR599_ROUTING_REGRESSION_20261115_FA.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    notes: Existing tracked document; registration does not grant new execution authority.
+
+  - id: RECOVERY-627-A6314CF64A88FB6C
+    path: audit/hero-studio-v2-admin-production-diagnosis/HERO_STUDIO_ADMIN_PRODUCTION_DIAGNOSIS.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    notes: Existing tracked document; registration does not grant new execution authority.
+
+  - id: RECOVERY-627-EF79EF32AA8B4265
+    path: audit/taxonomy-legacy9-20261114/COMMERCIAL_IMPACT_BASELINE_FA.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    notes: Existing tracked document; registration does not grant new execution authority.
+
+  - id: RECOVERY-627-D864050A76A9FEB2
+    path: audit/taxonomy-legacy9-20261114/OEM_CHUMPOWER_128_WRENCH_EVIDENCE_FA.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    notes: Existing tracked document; registration does not grant new execution authority.
+
+  - id: RECOVERY-627-412F84A3EEA978BA
+    path: audit/taxonomy-legacy9-20261114/OEM_SOURCE_RESEARCH_20261114.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    notes: Existing tracked document; registration does not grant new execution authority.
+
+  - id: RECOVERY-627-F44188C7FB3AE6D5
+    path: audit/taxonomy-legacy9-20261114/OWNER_DECISIONS_REQUIRED_FA.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    notes: Existing tracked document; registration does not grant new execution authority.
+
+  - id: RECOVERY-627-4A15711353FA901B
+    path: audit/taxonomy-legacy9-20261114/README_FA.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    notes: Existing tracked document; registration does not grant new execution authority.
+
+  - id: RECOVERY-627-FBF0736C81EBC777
+    path: audit/taxonomy-legacy9-20261114/RUNBOOK_FA.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    notes: Existing tracked document; registration does not grant new execution authority.
+
+  - id: RECOVERY-627-F488F59EACDD88F5
+    path: audit/taxonomy-legacy9-20261114/SANOU_54_SUBTYPE_RESEARCH_FA.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    notes: Existing tracked document; registration does not grant new execution authority.
+
+  - id: RECOVERY-627-9DAC08BBE16A2C1F
+    path: audit/taxonomy-legacy9-20261114/SECURITY_REVIEW_20261114_FA.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    notes: Existing tracked document; registration does not grant new execution authority.
+
+  - id: RECOVERY-627-B2C07E4A42519AE6
+    path: audit/taxonomy-legacy9-20261114/final/09_LOCAL_TEST_RESULTS.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    notes: Existing tracked document; registration does not grant new execution authority.
+
+  - id: RECOVERY-627-E84AA3CA1DF147B0
+    path: audit/taxonomy-legacy9-20261114/final/10_ROLLBACK_PLAN.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    notes: Existing tracked document; registration does not grant new execution authority.
+
+  - id: RECOVERY-627-ED247E5DB1FCBDFD
+    path: audit/taxonomy-legacy9-20261114/final/12_EXECUTIVE_REPORT_FA.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    notes: Existing tracked document; registration does not grant new execution authority.
+
+  - id: RECOVERY-627-7E37E3F7F991A72A
+    path: audit/taxonomy-legacy9-20261114/rebases/20261118/OWNER_APPROVAL_20261119_PR598_P2_EXACT95.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    notes: Existing tracked document; registration does not grant new execution authority.
+
+  - id: RECOVERY-627-AFB91CE39A5DD25E
+    path: audit/taxonomy-legacy9-20261114/rebases/20261118/OWNER_APPROVAL_20261120_PR598_P3_EXACT27.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    notes: Existing tracked document; registration does not grant new execution authority.
+
+  - id: RECOVERY-627-CE7FA27C4CD6B0FD
+    path: audit/taxonomy-legacy9-20261114/rebases/20261118/OWNER_APPROVAL_20261120_PR598_P4_EXACT10.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    notes: Existing tracked document; registration does not grant new execution authority.
+
+  - id: RECOVERY-627-07D1A81D52FB34FD
+    path: audit/taxonomy-legacy9-20261114/rebases/20261118/OWNER_APPROVAL_20261120_PR598_P5_EXACT20.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    notes: Existing tracked document; registration does not grant new execution authority.
+
+  - id: RECOVERY-627-1F9FE99B09092BF7
+    path: audit/taxonomy-legacy9-20261114/rebases/20261118/OWNER_APPROVAL_20261120_PR598_P6_EXACT10.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    notes: Existing tracked document; registration does not grant new execution authority.
+
+  - id: RECOVERY-627-8ECDA0208D541D7C
+    path: audit/taxonomy-legacy9-20261114/rebases/20261118/OWNER_DECISION_20261119_TX_OWNER_001_CATALOG_EXIT_262.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    notes: Existing tracked document; registration does not grant new execution authority.
+
+  - id: RECOVERY-627-E33464A7073A5646
+    path: audit/taxonomy-legacy9-20261114/rebases/20261118/PR598_RELEASE_READINESS_20261119_FA.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    notes: Existing tracked document; registration does not grant new execution authority.
+
+  - id: RECOVERY-627-B517A826B20D6C21
+    path: audit/taxonomy-legacy9-20261114/rebases/20261118/STEP9_CODE_GATES_RUNBOOK.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    notes: Existing tracked document; registration does not grant new execution authority.
+
+  - id: RECOVERY-627-C4CB89FE84BE23D1
+    path: audit/taxonomy-legacy9-20261114/rebases/20261118/STEP9_CURRENT_542_PG16_RUNBOOK_FA.md
+    class: EVIDENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    notes: Existing tracked document; registration does not grant new execution authority.
+
+  - id: RECOVERY-627-2D6E3A48CEA7DA2D
+    path: docs/operations/HOME_LAYOUT_SHARED_PUBLISH_RELEASE_FA.md
+    class: REFERENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    notes: Existing tracked document; registration does not grant new execution authority.

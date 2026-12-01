@@ -57,6 +57,7 @@ from catalog_target.sales_wave_apply import ApplyAbort  # noqa: E402
 from tests.test_insize_commercial_reconcile_258_apply import (  # noqa: E402
     ApplyTransactionTests,
     FakeConn,
+    _FreshSourceClockCase,
 )
 
 EVIDENCE = ROOT / "audit" / "insize-commercial-reconcile-258-2026-10-13"
@@ -124,7 +125,7 @@ def _bound_reverify_artifact(journal_path: Path, *, batch_id: str = "batch-1", r
     }
 
 
-class ProductionPreflightTests(unittest.TestCase):
+class ProductionPreflightTests(_FreshSourceClockCase):
     def _ok_guard(self, plan_rows):
         return StaleGuardResult(ok=True, expected_count=len(plan_rows), match_count=len(plan_rows), mismatches=[])
 

@@ -1,19 +1,19 @@
 """PR598 Nov19 release preparation must remain an owner-review artifact."""
 from __future__ import annotations
 
-from pathlib import Path
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "catalog_target"))
 
 import legacy9_migration as legacy
+import legacy9_pg_isolated as isolated
+import legacy9_rollback as rollback
 import legacy9_step9_prepare_release_review as prepare
 import legacy9_step9_release_sql as release_files
-import legacy9_rollback as rollback
-import legacy9_pg_isolated as isolated
 
 
 class ReleaseReviewTests(unittest.TestCase):

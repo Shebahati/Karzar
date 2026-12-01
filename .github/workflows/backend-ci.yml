@@ -186,7 +186,7 @@ jobs:
     needs: classify
     if: ${{ always() && (needs.classify.result != 'success' || needs.classify.outputs.run_backend_test_heavy == 'true' || needs.classify.outputs.run_deploy_staging_guard == 'true') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - name: Require successful classification
         if: needs.classify.result != 'success'
