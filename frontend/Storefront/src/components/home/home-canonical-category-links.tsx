@@ -27,9 +27,10 @@ const CATEGORY_SLUG_ORDER = [
 type CanonicalHub = { id: number; slug: string; name: string };
 
 function hasListedProducts(node: CategoryTreeNode): boolean {
+  // CategoryHubPage rejects hubs whose own product_count is zero.
+  // Descendant-only counts must not make us link to a potential 404.
   const count = node.product_count ?? 0;
-  if (Number.isFinite(count) && count > 0) return true;
-  return (node.subcategories ?? []).some(hasListedProducts);
+  return Number.isFinite(count) && count > 0;
 }
 
 /** Pure selector shared with tests; no API/network access and no guessed paths. */
