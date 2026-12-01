@@ -5,11 +5,12 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Validate without replacing admin, or deploy after validation
+        description: Diagnose live configuration, validate without replacement, or deploy
         required: true
         type: choice
         default: validate-only
         options:
+          - diagnose-only
           - validate-only
           - deploy
       expected_sha:
@@ -46,14 +47,36 @@ jobs:
           set -euo pipefail
           [[ "$REPO" == Shebahati/Karzar && "$REF" == refs/heads/main ]]
           [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ && "$EXPECTED_SHA" == "$GITHUB_SHA" ]]
-          [[ "$MODE" == validate-only || "$MODE" == deploy ]]
+          [[ "$MODE" == diagnose-only || "$MODE" == validate-only || "$MODE" == deploy ]]
           [[ "$MODE" != deploy || "$CONFIRMATION" == deploy-admin-only ]]
           [[ "${DEPLOY_FREEZE:-}" != true ]]
           echo "ADMIN_RELEASE_GATE=PASS sha=$GITHUB_SHA"
 
+  runtime:
+    name: VPS live runtime preflight (before image build)
+    needs: gate
+    runs-on: [self-hosted, karzar-vps]
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          path: workflow-src
+      - name: Check existing runtime without building or downloading an image
+        env:
+          MODE: runtime-only
+          DEPLOY_FREEZE: ${{ vars.KARZAR_DEPLOY_FREEZE }}
+        run: |
+          set -euo pipefail
+          [[ "${DEPLOY_FREEZE:-}" != true ]]
+          [[ "$(git -C workflow-src rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          bash workflow-src/deploy/staging/scripts/deploy-admin-only-workflow.sh
+
   build:
     name: Build and package only the admin image
-    needs: gate
+    needs: runtime
+    if: inputs.mode != 'diagnose-only'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
