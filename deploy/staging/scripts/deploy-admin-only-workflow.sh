@@ -42,8 +42,9 @@ echo "DATABASE_IDENTITY=PASS"
 
 # The established spec adapter only restores simple bind/port/network/env runtime.
 # Refuse unsupported configurations BEFORE the production container can be removed.
-python3 - <<'PY'
+PYTHONPATH="$SCRIPT_DIR" python3 - <<'PY'
 import json, subprocess
+from admin_container_spec import _effective_binds, require_home_layout
 def stop(reason):
     raise SystemExit("VERIFY=FAIL " + reason)
 row = json.loads(subprocess.check_output(["docker", "inspect", "karzar_admin"]))[0]
@@ -57,18 +58,13 @@ networks = row.get("NetworkSettings",{}).get("Networks",{})
 network_mode = hc.get("NetworkMode") or "default"
 if len(networks) != 1 or ("bridge" if network_mode == "default" else network_mode) not in networks:
     stop("network attachment differs from reproducible runtime")
-if hc.get("Mounts") or any(m.get("Type") != "bind" for m in row.get("Mounts",[])):
-    stop("mount type unsupported by existing rollback adapter")
-binds = hc.get("Binds") or []
+try:
+    binds = _effective_binds(row)
+    require_home_layout({"host_config": {"binds": binds}, "config": {"env": cfg.get("Env") or []}})
+except RuntimeError as exc:
+    stop(str(exc))
 mounts = row.get("Mounts") or []
-if len(binds) != len(mounts):
-    stop("bind count mismatch")
-for mount in mounts:
-    matches = [b for b in binds if b.split(":")[:2] == [mount["Source"], mount["Destination"]]]
-    if len(matches) != 1:
-        stop("bind source/destination mismatch")
-    if mount["Destination"] in ("/", "/app", "/app/server.js") or mount["Destination"].startswith(("/app/.next", "/app/node_modules")):
-        stop("bind masks application build")
+print("ADMIN_EFFECTIVE_BINDS=PASS count=" + str(len(binds)))
 if cfg.get("Cmd") != image.get("Cmd") or cfg.get("Entrypoint") != image.get("Entrypoint") or cfg.get("User") != image.get("User") or cfg.get("WorkingDir") != image.get("WorkingDir"):
     stop("custom runtime command/user/workdir")
 if hc.get("Privileged") or hc.get("ReadonlyRootfs") or hc.get("CapAdd") or hc.get("CapDrop") or hc.get("Devices") or hc.get("DeviceRequests") or hc.get("ExtraHosts") or hc.get("SecurityOpt") or hc.get("Tmpfs") or hc.get("Links") or hc.get("VolumesFrom") or hc.get("Init") or hc.get("Memory") or hc.get("NanoCpus") or hc.get("CpuQuota") or hc.get("CpusetCpus") or hc.get("PidsLimit") not in (None,0,-1):
