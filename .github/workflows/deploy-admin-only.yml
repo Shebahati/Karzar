@@ -53,10 +53,10 @@ jobs:
           echo "ADMIN_RELEASE_GATE=PASS sha=$GITHUB_SHA"
 
   runtime:
-    name: VPS live runtime preflight (before image build)
+    name: VPS live runtime and stopped rehearsal (before image build)
     needs: gate
     runs-on: [self-hosted, karzar-vps]
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -124,7 +124,9 @@ jobs:
     name: VPS admin-only preflight (no replacement)
     needs: build
     runs-on: [self-hosted, karzar-vps]
-    timeout-minutes: 30
+    timeout-minutes: 60
+    outputs:
+      image_id: ${{ steps.preflight.outputs.image_id }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -136,6 +138,7 @@ jobs:
           name: admin-only-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/admin-only-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Verify live runtime and load only the admin image
+        id: preflight
         env:
           MODE: validate-only
           DEPLOY_FREEZE: ${{ vars.KARZAR_DEPLOY_FREEZE }}
@@ -159,16 +162,12 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
           path: workflow-src
-      - uses: actions/download-artifact@v4
-        with:
-          name: admin-only-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/admin-only-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Revalidate and switch only the admin container
         env:
           MODE: deploy
           CONFIRMATION: ${{ inputs.confirmation }}
           DEPLOY_FREEZE: ${{ vars.KARZAR_DEPLOY_FREEZE }}
-          ARTIFACT_DIR: ${{ runner.temp }}/admin-only-${{ github.run_id }}-${{ github.run_attempt }}
+          EXPECTED_ADMIN_IMAGE_ID: ${{ needs.validate.outputs.image_id }}
         run: |
           set -euo pipefail
           [[ "${DEPLOY_FREEZE:-}" != true && "$CONFIRMATION" == deploy-admin-only ]]
