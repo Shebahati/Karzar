@@ -42,6 +42,103 @@ def _redact_env_line(line: str) -> str:
     return line
 
 
+# Preserve effective bind mounts, including Docker --mount entries for which
+# HostConfig.Binds is empty. Reject options that this adapter cannot reproduce.
+HOME_LAYOUT_SOURCE = "/opt/karzar/state/home-layout"
+HOME_LAYOUT_TARGET = "/app/runtime/home-layout"
+
+
+def _parse_bind(raw: str) -> tuple[str, str, bool]:
+    parts = raw.split(":")
+    if len(parts) not in (2, 3):
+        raise RuntimeError("unsupported bind syntax")
+    src, dest = parts[:2]
+    opts = set(parts[2].split(",")) if len(parts) == 3 else set()
+    if not os.path.isabs(src) or not os.path.isabs(dest) or "," in src or "," in dest:
+        raise RuntimeError("invalid bind paths")
+    if opts - {"rw", "ro", "rprivate"} or {"rw", "ro"} <= opts:
+        raise RuntimeError("unsupported bind options")
+    return src, dest, "ro" not in opts
+
+
+def _effective_binds(row: dict[str, Any]) -> list[str]:
+    hc = row.get("HostConfig") or {}
+    configured: dict[str, tuple[str, str, bool]] = {}
+    for raw in hc.get("Binds") or []:
+        entry = _parse_bind(raw)
+        if entry[1] in configured:
+            raise RuntimeError("duplicate legacy bind destination")
+        configured[entry[1]] = entry
+    for mount in hc.get("Mounts") or []:
+        if mount.get("Type") != "bind" or set(mount) - {
+            "Type", "Source", "Target", "ReadOnly", "BindOptions", "Consistency"
+        }:
+            raise RuntimeError("unsupported structured mount type or options")
+        opts = mount.get("BindOptions") or {}
+        if set(opts) - {"Propagation"} or opts.get("Propagation", "") not in ("", "rprivate"):
+            raise RuntimeError("unsupported structured bind options")
+        if mount.get("Consistency") not in (None, "", "default"):
+            raise RuntimeError("unsupported bind consistency")
+        src, dest = mount.get("Source"), mount.get("Target")
+        rw = not mount.get("ReadOnly", False)
+        if not isinstance(src, str) or not isinstance(dest, str):
+            raise RuntimeError("missing structured bind path")
+        entry = _parse_bind(f"{src}:{dest}:{'rw' if rw else 'ro'}")
+        if dest in configured:
+            raise RuntimeError("duplicate configured mount destination")
+        configured[dest] = entry
+    actual: dict[str, tuple[str, str, bool]] = {}
+    for mount in row.get("Mounts") or []:
+        if mount.get("Type") != "bind":
+            raise RuntimeError("unsupported effective mount type")
+        src, dest, rw = mount.get("Source"), mount.get("Destination"), mount.get("RW")
+        if not isinstance(src, str) or not isinstance(dest, str) or not isinstance(rw, bool):
+            raise RuntimeError("invalid effective bind")
+        if mount.get("Propagation", "") not in ("", "rprivate"):
+            raise RuntimeError("unsupported bind propagation")
+        if mount.get("Mode", "") not in ("", "rw", "ro", "rw,rprivate", "ro,rprivate", "rprivate"):
+            raise RuntimeError("unsupported effective bind mode")
+        entry = _parse_bind(f"{src}:{dest}:{'rw' if rw else 'ro'}")
+        if dest in actual:
+            raise RuntimeError("duplicate effective mount destination")
+        if dest in ("/", "/app", "/app/server.js") or dest.startswith(("/app/.next", "/app/node_modules")):
+            raise RuntimeError("bind masks application build")
+        if src.startswith("/var/lib/postgresql") or ":postgres" in dest:
+            raise RuntimeError("ambiguous database bind")
+        actual[dest] = entry
+    if configured != actual:
+        raise RuntimeError("configured and effective mounts disagree")
+    return [f"{src}:{dest}:{'rw' if rw else 'ro'}" for src, dest, rw in actual.values()]
+
+
+def require_home_layout(spec: dict[str, Any]) -> None:
+    env = spec.get("config", {}).get("env") or []
+    shared = [v for v in env if v.startswith("HOME_LAYOUT_SHARED_DIR=")]
+    binds = [_parse_bind(b) for b in spec.get("host_config", {}).get("binds") or []]
+    target = [b for b in binds if b[1] == HOME_LAYOUT_TARGET or b[0] == HOME_LAYOUT_SOURCE]
+    if shared or target:
+        if shared != [f"HOME_LAYOUT_SHARED_DIR={HOME_LAYOUT_TARGET}"] or target != [
+            (HOME_LAYOUT_SOURCE, HOME_LAYOUT_TARGET, True)
+        ]:
+            raise RuntimeError("required writable home-layout mount or environment mismatch")
+
+
+def verify_live_mounts(spec_path: Path) -> None:
+    spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    row = json.loads(subprocess.check_output(
+        ["docker", "inspect", spec["container_name"]], text=True
+    ))[0]
+    actual = _effective_binds(row)
+    expected = spec.get("host_config", {}).get("binds") or []
+    if sorted(_parse_bind(b) for b in actual) != sorted(_parse_bind(b) for b in expected):
+        raise RuntimeError("running admin mounts differ from saved spec")
+    require_home_layout({
+        "host_config": {"binds": actual},
+        "config": {"env": row.get("Config", {}).get("Env") or []},
+    })
+    print("LIVE_ADMIN_MOUNTS=PASS")
+
+
 def capture(container: str, out_spec: Path) -> None:
     proc = subprocess.run(
         ["docker", "inspect", container],
@@ -60,7 +157,7 @@ def capture(container: str, out_spec: Path) -> None:
         "host_config": {
             "port_bindings": row.get("HostConfig", {}).get("PortBindings") or {},
             "restart_policy": row.get("HostConfig", {}).get("RestartPolicy") or {},
-            "binds": row.get("HostConfig", {}).get("Binds") or [],
+            "binds": _effective_binds(row),
             "network_mode": row.get("HostConfig", {}).get("NetworkMode") or "default",
         },
         "config": {
@@ -81,7 +178,7 @@ def capture_from_fixture(fixture_path: Path, out_spec: Path) -> None:
         "host_config": {
             "port_bindings": row.get("HostConfig", {}).get("PortBindings") or {},
             "restart_policy": row.get("HostConfig", {}).get("RestartPolicy") or {},
-            "binds": row.get("HostConfig", {}).get("Binds") or [],
+            "binds": _effective_binds(row),
             "network_mode": row.get("HostConfig", {}).get("NetworkMode") or "default",
         },
         "config": {"env": env_lines, "labels": row.get("Config", {}).get("Labels") or {}},
@@ -146,7 +243,9 @@ def build_run_argv(
     if network_mode and network_mode not in ("default", "bridge"):
         argv.extend(["--network", network_mode])
     for bind in hc.get("binds") or []:
-        argv.extend(["-v", bind])
+        src, dest, rw = _parse_bind(bind)
+        arg = f"type=bind,source={src},target={dest}" + ("" if rw else ",readonly")
+        argv.extend(["--mount", arg])
     for env in cfg.get("env") or []:
         argv.extend(["-e", _resolve_env(env)])
     argv.extend(_label_args(cfg.get("labels"), include_oci_image_labels=include_oci_image_labels))
@@ -174,6 +273,7 @@ def validate_deploy_spec(spec_path: Path) -> None:
     for bind in hc.get("binds") or []:
         if bind.startswith("/var/lib/postgresql") or ":postgres" in bind:
             raise RuntimeError("ambiguous bind references database path")
+    require_home_layout(spec)
     restart = (hc.get("restart_policy") or {}).get("Name") or "no"
     if restart not in ("unless-stopped", "always", "on-failure", "no"):
         raise RuntimeError(f"unsupported restart policy: {restart}")
@@ -235,6 +335,9 @@ def main() -> int:
         spec = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
         image = sys.argv[3] if len(sys.argv) > 3 else None
         print(" ".join(build_run_argv(spec, image=image, include_oci_image_labels=False)))
+        return 0
+    if cmd == "verify-live-mounts":
+        verify_live_mounts(Path(sys.argv[2]))
         return 0
     if cmd == "verify":
         verify_prerequisites(Path(sys.argv[2]))
