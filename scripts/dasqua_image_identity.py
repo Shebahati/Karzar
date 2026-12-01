@@ -13,7 +13,7 @@ _EXACT_CODE = re.compile(rf"^{DASQUA_CODE_PATTERN}$", re.IGNORECASE)
 
 def preserve_dasqua_code(value: str) -> str:
     """Whitespace/case normalization ONLY; never remove a model suffix."""
-    text = re.sub(r"\\s+", "", (value or "").strip().upper())
+    text = re.sub(r"\s+", "", (value or "").strip().upper())
     return text
 
 
