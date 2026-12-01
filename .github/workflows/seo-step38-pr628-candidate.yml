@@ -1,0 +1,203 @@
+name: SEO Step38 PR628 Candidate Validation
+
+# Isolated non-deploy contract for PR628. No production mutation or secrets.
+on:
+  pull_request:
+    paths:
+      - "frontend/Storefront/src/app/page.tsx"
+      - "frontend/Storefront/src/components/home/home-canonical-category-links.tsx"
+      - "frontend/Storefront/src/components/home/__tests__/home-canonical-category-links.test.tsx"
+      - ".github/workflows/seo-step38-pr628-candidate.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seo-step38-pr628-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  candidate:
+    if: github.event.pull_request.number == 628
+    name: SSR and browser candidate (isolated API fixture)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: frontend/Storefront
+    env:
+      CI: "true"
+      NEXT_PUBLIC_USE_MOCK: "false"
+      NEXT_PUBLIC_API_BASE_URL: "http://127.0.0.1:8137/api/v1"
+      NEXT_PUBLIC_SITE_URL: "https://www.karzartools.com"
+      NEXT_PUBLIC_MOCK_LATENCY_MS: "0"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/Storefront/package-lock.json
+
+      - name: Record immutable commit
+        run: |
+          set -euo pipefail
+          echo "HEAD=$(git rev-parse HEAD)"
+          echo "PR_HEAD=${{ github.event.pull_request.head.sha }}"
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+
+      - name: Install exact frontend dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Focused code gates
+        run: |
+          set -euo pipefail
+          npm run typecheck
+          npx eslint src/app/page.tsx src/components/home/home-canonical-category-links.tsx src/components/home/__tests__/home-canonical-category-links.test.tsx
+          npx vitest run src/components/home/__tests__/home-canonical-category-links.test.tsx src/components/home/__tests__/home-view-hero-wrapper.test.tsx
+
+      - name: Start isolated read-only API fixture
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/step38_fixture.cjs" <<'NODE'
+          const http = require("node:http");
+          const cats = [
+            {id: 101, name:"انواع کولیس", slug:"انواع-کولیس", parent_id:null, product_count:7, subcategories:[]},
+            {id: 102, name:"ارتفاع‌سنج", slug:"ارتفاع-سنج", parent_id:null, product_count:4, subcategories:[]},
+            {id: 103, name:"خط‌کش", slug:"خط-کش", parent_id:null, product_count:3, subcategories:[]},
+            {id: 104, name:"دسته خالی", slug:"انواع-میکرومتر", parent_id:null, product_count:0, subcategories:[]},
+          ];
+          const flat = cats.map(({subcategories,...c})=>({...c,depth:0,is_leaf:true,is_selectable:true,breadcrumb:[c.name],ancestor_ids:[],meta_title:null,meta_description:null}));
+          http.createServer((req,res)=>{
+            const path = new URL(req.url, "http://localhost").pathname;
+            let body, status=200;
+            if(path==="/api/v1/categories/tree") body=cats;
+            else if(path==="/api/v1/categories/" || path==="/api/v1/categories") body={data:flat};
+            else if(path.startsWith("/api/v1/categories/slug/")) {
+              const slug=decodeURIComponent(path.split("/").pop());
+              body=flat.find(c=>c.slug===slug);
+              if(!body){status=404;body={message:"not found"};}
+            }
+            else if(path==="/api/v1/products/" || path==="/api/v1/products") body={data:[],meta:{total_count:1,limit:12,skip:0}};
+            else if(path==="/api/v1/brands/" || path==="/api/v1/blog/" || path==="/api/v1/nav-groups/" || path==="/api/v1/hero-slides/") body={data:[]};
+            else if(path==="/api/v1/categories/spec-labels") body={labels:{}};
+            else if(path==="/api/v1/home-merchandising/bestsellers") body={product_ids:[],revision:0,published_at:null};
+            else{status=404;body={message:"fixture path not configured"};}
+            res.writeHead(status,{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"});
+            res.end(JSON.stringify(body));
+          }).listen(8137,"127.0.0.1",()=>console.log("STEP38_API_FIXTURE_READY"));
+          NODE
+          node "$RUNNER_TEMP/step38_fixture.cjs" > "$RUNNER_TEMP/step38_fixture.log" 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/step38_fixture.pid"
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8137/api/v1/categories/tree >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8137/api/v1/categories/tree
+          echo
+
+      - name: Build candidate (no production access)
+        run: npm run build
+
+      - name: Start candidate storefront
+        run: |
+          set -euo pipefail
+          npm run start -- -p 3118 -H 127.0.0.1 > "$RUNNER_TEMP/step38_next.log" 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/step38_next.pid"
+          for i in $(seq 1 75); do
+            if curl -fsS --max-time 12 http://127.0.0.1:3118/ > "$RUNNER_TEMP/step38_home.html"; then
+              echo "CANDIDATE_ROOT_HTTP=200"
+              exit 0
+            fi
+            sleep 2
+          done
+          tail -n 100 "$RUNNER_TEMP/step38_next.log"
+          exit 1
+
+      - name: Verify initial HTML anchors and category endpoints
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from urllib.parse import unquote
+          from pathlib import Path
+          import os
+          class P(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.inside=0
+                  self.href=[]
+              def handle_starttag(self, tag, attrs):
+                  a=dict(attrs)
+                  if tag=="nav" and a.get("data-testid")=="home-canonical-category-links":
+                      self.inside=1
+                  elif self.inside:
+                      if tag=="nav": self.inside+=1
+                      if tag=="a": self.href.append(unquote(a.get("href","")))
+              def handle_endtag(self,tag):
+                  if tag=="nav" and self.inside: self.inside-=1
+          p=P();p.feed(Path(os.environ["RUNNER_TEMP"],"step38_home.html").read_text())
+          expected=["/categories/انواع-کولیس","/categories/ارتفاع-سنج","/categories/خط-کش"]
+          print("SSR_CANONICAL_HREFS="+repr(p.href))
+          assert p.href==expected,(p.href,expected)
+          assert "/categories/انواع-میکرومتر" not in p.href
+          print("SSR_INITIAL_HTML_ANCHORS=PASS")
+          PY
+          for SLUG in '%D8%A7%D9%86%D9%88%D8%A7%D8%B9-%DA%A9%D9%88%D9%84%DB%8C%D8%B3' '%D8%A7%D8%B1%D8%AA%D9%81%D8%A7%D8%B9-%D8%B3%D9%86%D8%AC' '%D8%AE%D8%B7-%DA%A9%D8%B4'; do
+            curl -fsS --max-time 60 "http://127.0.0.1:3118/categories/$SLUG" >/dev/null
+          done
+          echo "SSR_CATEGORY_ENDPOINTS=PASS"
+
+      - name: Install headless Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser contract desktop and mobile
+        run: |
+          set -euo pipefail
+          mkdir -p step38-artifacts
+          node <<'NODE'
+          const { chromium } = require("@playwright/test");
+          (async () => {
+            const browser = await chromium.launch({headless:true});
+            const expected = [
+              "/categories/انواع-کولیس",
+              "/categories/ارتفاع-سنج",
+              "/categories/خط-کش",
+            ];
+            try {
+              for(const [name,viewport] of [["desktop",{width:1366,height:768}],["mobile",{width:390,height:844}]]) {
+                const page=await browser.newPage({viewport});
+                const response=await page.goto("http://127.0.0.1:3118/",{waitUntil:"domcontentloaded",timeout:60000});
+                if(response?.status()!==200) throw new Error(name+": homepage HTTP "+response?.status());
+                const anchors=page.locator('[data-testid="home-canonical-category-links"] a');
+                await anchors.first().waitFor({state:"attached",timeout:30000});
+                const hrefs=await anchors.evaluateAll(nodes=>nodes.map(a=>decodeURIComponent(new URL(a.href).pathname)));
+                if(JSON.stringify(hrefs)!==JSON.stringify(expected)) throw new Error(name+": unexpected anchors "+JSON.stringify(hrefs));
+                await page.screenshot({path:"step38-artifacts/step38-"+name+".png",fullPage:true});
+                console.log("BROWSER_"+name.toUpperCase()+"_HREFS=PASS count="+hrefs.length);
+                await page.close();
+              }
+            } finally {await browser.close();}
+          })().catch(e=>{console.error(e);process.exit(1);});
+          NODE
+
+      - name: Upload diagnostics (fixture-only, no user data)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: step38-pr628-candidate-diagnostics
+          path: |
+            frontend/Storefront/step38-artifacts/*.png
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Record non-deployment
+        if: always()
+        run: |
+          echo 'PR628_CANDIDATE_ONLY=YES'
+          echo 'PRODUCTION_MUTATIONS=NONE'
+          echo 'MERGE_OR_DEPLOY=NOT_PERFORMED'
