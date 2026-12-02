@@ -216,6 +216,8 @@ jobs:
 
       - name: Start Postgres and Redis
         if: needs.classify.outputs.run_backend_test_heavy == 'true'
+        env:
+          KARZAR_CI_PG_TMPFS: "1"
         run: bash scripts/ci/start_integration_services.sh
 
       - name: Install dependencies
