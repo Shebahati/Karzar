@@ -170,13 +170,18 @@ class RouteBTargetDesignTests(unittest.TestCase):
             self.assertEqual(len(rows), PHASE0B_ANCHOR["live_products"])
 
     def test_audit_script_regression(self):
-        proc = subprocess.run(
-            [sys.executable, str(SCRIPTS / "audit_taxonomy_phase1b_route_b_target_design.py")],
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-        )
-        self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            proc = subprocess.run(
+                [sys.executable, str(SCRIPTS / "audit_taxonomy_phase1b_route_b_target_design.py"),
+                 "--out-dir", str(out)],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+            report = json.loads((out / "I-RECONCILIATION-REPORT.json").read_text(encoding="utf-8"))
+            self.assertEqual(report["validation"]["status"], "PASS")
 
     def test_preserved_package_when_present(self):
         if not (PACKAGE_DIR / "I-RECONCILIATION-REPORT.json").is_file():

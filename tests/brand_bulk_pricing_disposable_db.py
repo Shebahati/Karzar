@@ -73,7 +73,7 @@ class VerifiedPostgresIdentity:
 def assert_disposable_database_name(name: str) -> None:
     if name in _LIVE_DB_BLOCKLIST:
         raise RuntimeError(f"Refusing brand bulk pricing test on live database '{name}'")
-    if not _DISPOSABLE_NAME.match(name):
+    if not _DISPOSABLE_NAME.fullmatch(name):
         raise RuntimeError(
             f"Refusing brand bulk pricing test on database '{name}'; "
             "name must match karzar_bbp_conc_<12 hex chars>",
@@ -187,13 +187,26 @@ async def _verify_server_identity() -> VerifiedPostgresIdentity:
         await conn.close()
 
 
-async def _create_database(db_name: str) -> VerifiedPostgresIdentity:
+async def _create_database(
+    db_name: str, *, template_db: str | None = None
+) -> VerifiedPostgresIdentity:
     assert_disposable_database_name(db_name)
     assert_disposable_postgres_environment()
     identity = await _verify_server_identity()
     conn = await asyncpg.connect(**_pg_connect_kwargs("postgres"))
     try:
-        await conn.execute(f'CREATE DATABASE "{db_name}"')
+        if template_db is None:
+            await conn.execute(f'CREATE DATABASE "{db_name}"')
+        else:
+            assert_disposable_database_name(template_db)
+            if not _DISPOSABLE_NAME.fullmatch(template_db) or template_db == db_name:
+                raise RuntimeError("Invalid disposable BBP template name")
+            sealed = await conn.fetchval(
+                "SELECT NOT datallowconn FROM pg_database WHERE datname=$1", template_db
+            )
+            if sealed is not True:
+                raise RuntimeError("BBP template must exist and disallow connections")
+            await conn.execute(f'CREATE DATABASE "{db_name}" TEMPLATE "{template_db}"')
     finally:
         await conn.close()
     return identity
@@ -210,11 +223,33 @@ async def _drop_database(db_name: str) -> None:
         await conn.close()
 
 
+async def seal_bbp_template_database(db_name: str) -> None:
+    # Seal a freshly migrated disposable test database before cloning.
+    assert_disposable_database_name(db_name)
+    if not _DISPOSABLE_NAME.fullmatch(db_name):
+        raise RuntimeError("Invalid disposable BBP template name")
+    assert_disposable_postgres_environment()
+    await _verify_server_identity()
+    conn = await asyncpg.connect(**_pg_connect_kwargs("postgres"))
+    try:
+        if await conn.fetchval(
+            "SELECT count(*) FROM pg_stat_activity WHERE datname=$1", db_name
+        ):
+            raise RuntimeError("BBP template still has active connections")
+        await conn.execute(f'ALTER DATABASE "{db_name}" WITH ALLOW_CONNECTIONS false')
+        if await conn.fetchval(
+            "SELECT NOT datallowconn FROM pg_database WHERE datname=$1", db_name
+        ) is not True:
+            raise RuntimeError("BBP template seal failed")
+    finally:
+        await conn.close()
+
+
 @contextmanager
-def disposable_bbp_database() -> Iterator[str]:
+def disposable_bbp_database(*, template_db: str | None = None) -> Iterator[str]:
     """Create an isolated database; drop it on exit (even after failures)."""
     db_name = f"karzar_bbp_conc_{uuid.uuid4().hex[:12]}"
-    identity = asyncio.run(_create_database(db_name))
+    identity = asyncio.run(_create_database(db_name, template_db=template_db))
     os.environ["KARZAR_BBP_LAST_PG_IDENTITY"] = (
         f"{identity.host}:{identity.port} addr={identity.server_addr} "
         f"sentinel={_expected_sentinel()} version={identity.server_version}"
