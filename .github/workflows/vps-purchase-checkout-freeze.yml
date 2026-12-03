@@ -23,6 +23,10 @@ jobs:
   freeze:
     name: Apply purchase checkout kill switch
     runs-on: [self-hosted, karzar-vps]
+    # Serialize shell steps with VPS housekeeping; keep the existing Bash semantics.
+    defaults:
+      run:
+        shell: /usr/bin/flock -x -w 120 -E 75 /run/karzar-maintenance/operation.lock /bin/bash -e {0}
     timeout-minutes: 15
     if: github.event_name == 'push' && github.ref == 'refs/heads/cursor/commerce-freeze-kill-switch-45d9' && github.repository == 'Shebahati/Karzar'
     steps:

@@ -56,6 +56,10 @@ jobs:
     name: VPS live runtime and stopped rehearsal (before image build)
     needs: gate
     runs-on: [self-hosted, karzar-vps]
+    # Serialize shell steps with VPS housekeeping; keep the existing Bash semantics.
+    defaults:
+      run:
+        shell: /usr/bin/flock -x -w 120 -E 75 /run/karzar-maintenance/operation.lock /bin/bash -e {0}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -124,6 +128,10 @@ jobs:
     name: VPS admin-only preflight (no replacement)
     needs: build
     runs-on: [self-hosted, karzar-vps]
+    # Serialize shell steps with VPS housekeeping; keep the existing Bash semantics.
+    defaults:
+      run:
+        shell: /usr/bin/flock -x -w 120 -E 75 /run/karzar-maintenance/operation.lock /bin/bash -e {0}
     timeout-minutes: 60
     outputs:
       image_id: ${{ steps.preflight.outputs.image_id }}
@@ -154,6 +162,10 @@ jobs:
     needs: validate
     if: inputs.mode == 'deploy'
     runs-on: [self-hosted, karzar-vps]
+    # Serialize shell steps with VPS housekeeping; keep the existing Bash semantics.
+    defaults:
+      run:
+        shell: /usr/bin/flock -x -w 120 -E 75 /run/karzar-maintenance/operation.lock /bin/bash -e {0}
     environment: production
     timeout-minutes: 30
     steps:
