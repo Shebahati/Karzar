@@ -1,0 +1,53 @@
+name: DASQUA Image Exact Variant Identity CI
+
+on:
+  pull_request:
+    paths:
+      - "scripts/import_dasqua_images_from_official.py"
+      - "scripts/import_shopmill_brand_images.py"
+      - "scripts/dasqua_image_identity.py"
+      - "tests/test_dasqua_image_variant_guard.py"
+      - ".github/workflows/dasqua-image-exact-identity-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/import_dasqua_images_from_official.py"
+      - "scripts/import_shopmill_brand_images.py"
+      - "scripts/dasqua_image_identity.py"
+      - "tests/test_dasqua_image_variant_guard.py"
+      - ".github/workflows/dasqua-image-exact-identity-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dasqua-exact-identity-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Static syntax checks (no database)
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/dasqua_image_identity.py
+          python3 -m py_compile scripts/import_dasqua_images_from_official.py
+          python3 -m py_compile scripts/import_shopmill_brand_images.py
+          python3 -m py_compile tests/test_dasqua_image_variant_guard.py
+      - name: Install standalone test runner
+        run: python3 -m pip install pytest==8.4.2
+      - name: Test full SKU, -A and bare-A are NEVER interchangeable
+        run: python3 -m pytest --noconftest -q tests/test_dasqua_image_variant_guard.py
+      - name: Assert scope
+        run: |
+          echo "DATABASE_MUTATIONS=NONE"
+          echo "IMAGE_UPLOADS=NONE"
+          echo "PRODUCTION_DEPLOY=NONE"

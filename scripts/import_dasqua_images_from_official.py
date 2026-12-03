@@ -37,6 +37,7 @@ from app.core.logging import get_logger, setup_logging
 from app.crud import product as crud_product
 from app.db.database import async_session_maker
 from app.db.models.product import Brand, Product, ProductImage
+from scripts.dasqua_image_identity import DASQUA_CODE_PATTERN, preserve_dasqua_code
 
 setup_logging()
 logger = get_logger(__name__)
@@ -56,14 +57,14 @@ SITEMAPS = [
 ]
 USER_AGENT = "Mozilla/5.0 (compatible; KarzarCatalogBot/1.0; +https://www.karzartools.com)"
 
-CODE_RE = re.compile(r"\b(\d{3,5}-\d{3,5})(?:-[A-Za-z0-9]+|[A-Za-z])?\b")
+CODE_RE = re.compile(rf"\b({DASQUA_CODE_PATTERN})\b", re.IGNORECASE)
 TITLE_DASQUA_RE = re.compile(
-    r"Dasqua\s+(\d{3,5}-\d{3,5})(?:-[A-Za-z0-9]+|[A-Za-z])?\b",
+    rf"Dasqua\s+({DASQUA_CODE_PATTERN})\b",
     re.IGNORECASE,
 )
 ITEM_NUMBER_RE = re.compile(
     r"(?:Item\s*Number|Item\s*No\.?|Order\s*No\.?|Art\.?\s*No\.?|Product\s*No\.?)\s*[:：]\s*"
-    r"(\d{3,5}-\d{3,5})(?:-[A-Za-z0-9]+|[A-Za-z])?\b",
+    rf"({DASQUA_CODE_PATTERN})\b",
     re.IGNORECASE,
 )
 OG_IMAGE_RE = re.compile(
@@ -87,11 +88,8 @@ class PageExtract:
 
 
 def normalize_code(raw: str) -> str:
-    """Strip trailing letter / -A style suffix → NNNN-NNNN catalog form when possible."""
-    raw = raw.strip().upper()
-    m = re.match(r"^(\d{3,5}-\d{3,5})", raw)
-    return m.group(1) if m else raw
-
+    """Preserve exact product identity; never equate e.g. 4111-8102-A with 4111-8102."""
+    return preserve_dasqua_code(raw)
 
 def refresh_sitemap_urls() -> list[str]:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -135,7 +133,7 @@ def extract_primary_code(title: str, url: str, html: str = "") -> str | None:
         return title_codes[0]
 
     path = unquote(urlparse(url).path).lower()
-    m2 = re.search(r"dasqua-(\d{3,5}-\d{3,5})", path)
+    m2 = re.search(rf"dasqua-({DASQUA_CODE_PATTERN})\b", path, re.IGNORECASE)
     if m2:
         return normalize_code(m2.group(1))
     slug_codes = [normalize_code(c) for c in CODE_RE.findall(path)]
