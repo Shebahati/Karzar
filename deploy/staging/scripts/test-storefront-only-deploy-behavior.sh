@@ -134,4 +134,39 @@ perm="$(stat -c '%a' "${STATE_PERM}/nested")"
 [[ "$perm" == "700" ]] || fail "state dir must be mode 0700"
 pass "secure state directory permissions"
 
+# Content-identical copies must not replace the canonical inode; a corrupt
+# source and symlink destination must not modify existing files.
+COPY_SRC="$(mktemp -d)"
+COPY_DST="$(mktemp -d)"
+echo payload > "${COPY_SRC}/storefront-only-image.tar"
+copy_digest="$(sha256sum "${COPY_SRC}/storefront-only-image.tar" | awk '{print $1}')"
+printf '%s  storefront-only-image.tar\n' "$copy_digest" > "${COPY_SRC}/storefront-only-image.sha256"
+test_sha="$(printf 'a%.0s' {1..40})"
+karzar_write_storefront_only_handoff_marker "$COPY_SRC" "$test_sha" "$copy_digest" "karzar-shop:sha-$test_sha" package
+karzar_storefront_copy_artifact_from_dir "$COPY_SRC" "$COPY_DST" || fail "initial copy"
+copy_inode="$(stat -c '%i' "${COPY_DST}/storefront-only-image.tar")"
+karzar_storefront_copy_artifact_from_dir "$COPY_SRC" "$COPY_DST" || fail "repeated copy"
+[[ "$(stat -c '%i' "${COPY_DST}/storefront-only-image.tar")" == "$copy_inode" ]] || fail "identical bundle replaced"
+echo corrupt >> "${COPY_SRC}/storefront-only-image.tar"
+if karzar_storefront_copy_artifact_from_dir "$COPY_SRC" "$COPY_DST"; then fail "corrupt source accepted"; fi
+[[ "$(karzar_verify_storefront_only_bundle_digest "$COPY_DST")" == "$copy_digest" ]] || fail "destination changed on corrupt source"
+cp -- "${COPY_DST}/storefront-only-image.tar" "${COPY_SRC}/storefront-only-image.tar"
+mv -- "${COPY_DST}/storefront-only-image.tar" "${COPY_DST}/saved.tar"
+ln -s saved.tar "${COPY_DST}/storefront-only-image.tar"
+if karzar_storefront_copy_artifact_from_dir "$COPY_SRC" "$COPY_DST"; then fail "symlink destination accepted"; fi
+[[ -L "${COPY_DST}/storefront-only-image.tar" ]] || fail "symlink destination changed"
+pass "artifact reuse, corruption and symlink guard"
+
+LIFECYCLE="$(mktemp -d)"
+test_id="$(printf 'b%.0s' {1..64})"
+karzar_storefront_record_artifact_status "$LIFECYCLE" attempt_started "$test_sha" deploy || fail "attempt record"
+karzar_storefront_record_artifact_status "$LIFECYCLE" deploy_success "$test_sha" deploy "$copy_digest" "sha256:$test_id" "$test_id" || fail "success record"
+grep -qx 'status=deploy_success' "$LIFECYCLE/artifact-lifecycle.env" || fail "success absent"
+[[ "$(stat -c '%a' "$LIFECYCLE/artifact-lifecycle.env")" == 600 ]] || fail "record permissions"
+karzar_storefront_record_artifact_status "$LIFECYCLE" attempt_started "$test_sha" validate-only || fail "attempt invalidation"
+grep -qx 'status=attempt_started' "$LIFECYCLE/artifact-lifecycle.env" || fail "old success not invalidated"
+if karzar_storefront_record_artifact_status "$LIFECYCLE" deploy_success "$test_sha" validate-only "$copy_digest" "sha256:$test_id" "$test_id"; then fail "validation marked deployed"; fi
+rm -rf -- "$COPY_SRC" "$COPY_DST" "$LIFECYCLE"
+pass "artifact lifecycle record and invalidation"
+
 pass "all storefront-only behavior tests"
