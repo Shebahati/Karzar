@@ -35,6 +35,8 @@ HANDOFF_DIR="$(karzar_storefront_only_incoming_dir "$GITHUB_SHA")"
 mkdir -p "$HANDOFF_DIR"
 STATE_DIR="${HANDOFF_DIR}/state"
 karzar_storefront_secure_state_dir "$STATE_DIR"
+# Invalidate earlier success evidence before touching any handoff or rollback state.
+karzar_storefront_record_artifact_status "$STATE_DIR" attempt_started "$GITHUB_SHA" "$MODE" || exit 1
 
 if [[ -n "${ARTIFACT_DIR:-}" ]]; then
   karzar_storefront_copy_artifact_from_dir "$ARTIFACT_DIR" "$HANDOFF_DIR" || exit 1
@@ -191,6 +193,19 @@ karzar_assert_unrelated_containers_unchanged "${STATE_DIR}/unrelated-containers.
 if ! karzar_assert_running_shop_revision "$GITHUB_SHA"; then
   echo "VERIFY=FAIL post-deploy shop revision mismatch" >&2
   exit 1
+fi
+
+# Record success only after every live gate and the unrelated-container check.
+# A metadata failure is a retention HOLD, not a reason to report a live swap failed.
+if lifecycle_container_id="$(docker inspect --type container --format '{{.Id}}' "$KARZAR_SHOP_CONTAINER")" &&
+   lifecycle_image_id="$(docker inspect --type container --format '{{.Image}}' "$KARZAR_SHOP_CONTAINER")" &&
+   lifecycle_requested_id="$(docker image inspect --format '{{.Id}}' "$SHOP_TAG")" &&
+   [[ "$lifecycle_image_id" == "$lifecycle_requested_id" ]] &&
+   karzar_storefront_record_artifact_status "$STATE_DIR" deploy_success "$GITHUB_SHA" "$MODE" \
+      "$bundle_digest" "$lifecycle_image_id" "$lifecycle_container_id"; then
+  echo "ARTIFACT_LIFECYCLE=DEPLOY_SUCCESS"
+else
+  echo "::warning::artifact lifecycle success record unavailable; retain bundle"
 fi
 
 echo "STOREFRONT_ONLY_DEPLOY_OK sha=${GITHUB_SHA} image=${SHOP_TAG} previous=${prev_image}"
