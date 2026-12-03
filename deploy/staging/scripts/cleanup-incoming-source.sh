@@ -60,19 +60,35 @@ karzar_cleanup_incoming_local() {
   local base="$KARZAR_CLEANUP_BASE"
   local target="$KARZAR_CLEANUP_TARGET"
 
-  karzar_remove_incoming_path "$target"
+  # Preserve mixed handoffs and rollback state; only the full-package layout is eligible.
+  if [[ -L "$base" || -L "$target" ]]; then
+    echo "CLEANUP=FAIL symlink base or target" >&2
+    return 1
+  fi
+  local child
+  if [[ -d "$target" ]]; then
+    for child in "$target"/* "$target"/.[!.]* "$target"/..?*; do
+      [[ -e "$child" || -L "$child" ]] || continue
+      if [[ -L "$child" ]]; then
+        echo "CLEANUP_HOLD sha=${sha} reason=symlink-child"
+        return 0
+      fi
+      case "${child##*/}" in
+        tree|frontend-images|HANDOFF_COMPLETE|deploy-manifest.sha256) ;;
+        *) echo "CLEANUP_HOLD sha=${sha} reason=mixed-or-unknown-handoff"; return 0 ;;
+      esac
+    done
+  fi
+
+  karzar_remove_incoming_path "$target" || return 1
   if [[ -e "$target" ]]; then
     echo "CLEANUP=FAIL target still exists" >&2
     return 1
   fi
   echo "CLEANUP_OK sha=${sha}"
 
-  find "$base" \
-    -mindepth 1 \
-    -maxdepth 1 \
-    -type d \
-    -mtime +1 \
-    -exec rm -rf -- {} + || echo "::warning::stale incoming cleanup failed"
+  # Never sweep sibling handoffs based on mtime. Their lifecycle is independent.
+  echo "STALE_SIBLING_SWEEP=DISABLED"
 }
 
 karzar_install_keyfile_exit_trap() {
@@ -237,13 +253,32 @@ EOF
   touch -d '2 days ago' "$BASE/$SHA_STALE"
   GITHUB_SHA="$SHA_E" karzar_cleanup_incoming_local
   if [[ -e "$BASE/$SHA_E" ]]; then
-    fail "STALE_CLEANUP_BOUNDED current target remains"
-  elif [[ -e "$BASE/$SHA_STALE" ]]; then
-    fail "STALE_CLEANUP_BOUNDED stale child not removed"
+    fail "SIBLING_RETENTION current target remains"
+  elif [[ ! -f "$BASE/$SHA_STALE/nested/x" ]]; then
+    fail "SIBLING_RETENTION stale sibling removed"
   elif [[ ! -f "$BASE/$SHA_FRESH/x" ]]; then
-    fail "STALE_CLEANUP_BOUNDED fresh sibling removed"
+    fail "SIBLING_RETENTION fresh sibling removed"
   else
-    pass "STALE_CLEANUP_BOUNDED"
+    pass "SIBLING_RETENTION"
+  fi
+
+  SHA_MIXED="$(hex40 8)"
+  mkdir -p "$BASE/$SHA_MIXED/tree" "$BASE/$SHA_MIXED/storefront-only/state"
+  echo keep > "$BASE/$SHA_MIXED/storefront-only/state/rollback.env"
+  GITHUB_SHA="$SHA_MIXED" karzar_cleanup_incoming_local
+  if [[ -f "$BASE/$SHA_MIXED/storefront-only/state/rollback.env" ]]; then
+    pass "MIXED_HANDOFF_PRESERVED"
+  else
+    fail "MIXED_HANDOFF_PRESERVED rollback state removed"
+  fi
+  SHA_LINK="$(hex40 9)"
+  ln -s "$OUT" "$BASE/$SHA_LINK"
+  if GITHUB_SHA="$SHA_LINK" karzar_cleanup_incoming_local 2>/dev/null; then
+    fail "SYMLINK_TARGET_REJECTED accepted symlink"
+  elif [[ -L "$BASE/$SHA_LINK" && -f "$OUT/Karzar/app.py" ]]; then
+    pass "SYMLINK_TARGET_REJECTED"
+  else
+    fail "SYMLINK_TARGET_REJECTED mutated target"
   fi
 
   WF="$(cd "${SCRIPT_DIR}/../../.." && pwd)/.github/workflows/deploy-staging.yml"
