@@ -18,6 +18,10 @@ on:
 jobs:
   promote:
     runs-on: [self-hosted, karzar-vps]
+    # Serialize shell steps with VPS housekeeping; keep the existing Bash semantics.
+    defaults:
+      run:
+        shell: /usr/bin/flock -x -w 120 -E 75 /run/karzar-maintenance/operation.lock /bin/bash -e {0}
     steps:
       - name: Enforce Phase 0 freeze for apply mode
         if: inputs.mode == 'apply'

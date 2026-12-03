@@ -157,6 +157,10 @@ jobs:
     name: VPS validate (no production swap)
     needs: build
     runs-on: [self-hosted, karzar-vps]
+    # Serialize shell steps with VPS housekeeping; keep the existing Bash semantics.
+    defaults:
+      run:
+        shell: /usr/bin/flock -x -w 120 -E 75 /run/karzar-maintenance/operation.lock /bin/bash -e {0}
     timeout-minutes: 45
     steps:
       - name: Checkout workflow scripts at release SHA
@@ -206,6 +210,10 @@ jobs:
     needs: vps-validate
     if: github.event.inputs.mode == 'deploy'
     runs-on: [self-hosted, karzar-vps]
+    # Serialize shell steps with VPS housekeeping; keep the existing Bash semantics.
+    defaults:
+      run:
+        shell: /usr/bin/flock -x -w 120 -E 75 /run/karzar-maintenance/operation.lock /bin/bash -e {0}
     environment: production
     timeout-minutes: 30
     steps:
