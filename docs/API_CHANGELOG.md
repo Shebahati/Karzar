@@ -22,6 +22,16 @@ Non-breaking additions (new optional fields, new endpoints, new error codes) are
 **Status:** Active  
 **Contract references:** [API_CONTRACT.md](API_CONTRACT.md), [`../openapi/v1.json`](../openapi/v1.json)
 
+### 2026-12-05 — Product image roles (minor)
+
+- Product images expose optional `image_role`: `legacy_unknown`, `exact_model`, or `family_representative`.
+- Product summaries and details expose optional `thumbnail_image_role`.
+- Image creation accepts optional `image_role` in JSON and multipart requests.
+- Omitted roles preserve legacy behavior; invalid roles are rejected.
+- Representative family images are disclosed in the storefront and excluded from Emalls image exports and Product JSON-LD.
+- Alembic revision `f03dec26img1` preserves existing image records and prevents unsafe downgrade after reviewed roles exist.
+- Regenerated `openapi/v1.json`.
+
 ### 2026-11-08 — Admin abandoned carts V1 (minor)
 
 - `GET /api/v1/abandoned-carts`: guest carts included; removed lifetime paid-order exclusion; ordering `updated_at` DESC.

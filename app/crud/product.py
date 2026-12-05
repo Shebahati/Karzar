@@ -509,7 +509,10 @@ async def add_product_image(
     image_url: str,
     *,
     is_primary: bool = False,
+    image_role: str = "legacy_unknown",
 ) -> ProductImage:
+    if image_role not in {"legacy_unknown", "exact_model", "family_representative"}:
+        raise ValueError("Invalid product image role")
     if is_primary:
         await db.execute(
             update(ProductImage)
@@ -525,6 +528,7 @@ async def add_product_image(
     image = ProductImage(
         product_id=product_id,
         image_url=image_url,
+        image_role=image_role,
         is_primary=is_primary,
         display_order=next_order,
     )

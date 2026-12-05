@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { SafeImage } from "@/components/ui/safe-image";
+import { FAMILY_IMAGE_CAPTION, productImageAlt } from "@/lib/product-image";
 import { ProductPlaceholder } from "@/components/ui/product-placeholder";
 import { ProductNameText } from "@/components/product/product-name-text";
 import { CONTENT_IMAGE_QUALITY } from "@/lib/cwv";
@@ -115,7 +116,9 @@ function RankedProductRow({
           {thumb ? (
             <SafeImage
               src={thumb}
-              alt=""
+              alt={product.thumbnail_image_role === "family_representative"
+                ? productImageAlt(product.name, product.thumbnail_image_role)
+                : ""}
               width={64}
               height={64}
               quality={CONTENT_IMAGE_QUALITY}
@@ -148,6 +151,12 @@ function RankedProductRow({
           >
             <ProductNameText name={product.name} code={product.sku} />
           </span>
+          {thumb && product.thumbnail_image_role === "family_representative" && (
+            <span data-testid="secondary-family-caption" className="mt-1 block text-[11px] leading-4 text-steel"
+              title={FAMILY_IMAGE_CAPTION}>
+              تصویر نمونه خانواده محصول
+            </span>
+          )}
           {product.brand?.name ? (
             <span className="mt-0.5 block truncate text-[11px] font-medium text-steel/70">
               {product.brand.name}

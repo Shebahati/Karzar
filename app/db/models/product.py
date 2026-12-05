@@ -274,6 +274,10 @@ class StockMovement(Base):
 class ProductImage(Base):
     __tablename__ = "product_images"
     __table_args__ = (
+        CheckConstraint(
+            "image_role IN ('legacy_unknown', 'exact_model', 'family_representative')",
+            name="ck_product_images_image_role",
+        ),
         Index(
             "uq_product_images_one_primary",
             "product_id",
@@ -285,6 +289,9 @@ class ProductImage(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"))
     image_url: Mapped[str] = mapped_column(String(500), nullable=False)
+    image_role: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="legacy_unknown", server_default="legacy_unknown"
+    )
     is_primary: Mapped[bool] = mapped_column(Boolean, default=False)
     display_order: Mapped[int] = mapped_column(
         Integer, default=0, server_default="0", nullable=False
