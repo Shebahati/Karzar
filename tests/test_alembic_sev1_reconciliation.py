@@ -21,6 +21,7 @@ requires_postgres = pytest.mark.skipif(not USE_POSTGRES_TESTS, reason="requires 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 D2E3_BLOB_SHA256 = "6b3ec8350c6e5868d55293905a4325e32c21b42d"
 MERGE_HEAD = "j0k1l2m3n4o5"
+CURRENT_HEAD = "f03dec26img1"
 SEV1_MERGE = "g9h0i1j2k3l4"
 ADMIN_V2_MERGE = "h8i9j0k1l2m3"
 BACKEND_SEED = REPO_ROOT / "app" / "data" / "seeds" / "hero_design_r0.json"
@@ -63,7 +64,8 @@ def test_d2e3_migration_file_matches_pr552_blob():
 
 def test_additive_merge_graph_preserves_f2a3_and_d2e3_bodies():
     script = get_alembic_script_directory()
-    assert script.get_heads() == [MERGE_HEAD]
+    assert script.get_heads() == [CURRENT_HEAD]
+    assert script.get_revision(CURRENT_HEAD).down_revision == MERGE_HEAD
     hero = script.get_revision("f2a3b4c5d6e7")
     assert set(hero.down_revision) == {"a2b3c4d5e6f7", "a3f410b5c6d7"}
     ast = script.get_revision("d2e3f4a5b6c7")
@@ -283,7 +285,7 @@ def test_live_revision_equivalent_upgrade_path_to_merge_head():
                     assert hero is None
                     assert bbp is None
                     assert attr == 0
-                elif expected_rev == MERGE_HEAD:
+                elif expected_rev == CURRENT_HEAD:
                     assert ast is not None
                     assert hero is not None
                     assert bbp is not None
@@ -295,7 +297,7 @@ def test_live_revision_equivalent_upgrade_path_to_merge_head():
         _run_alembic(db_name, "upgrade", "d2e3f4a5b6c7")
         asyncio.run(assert_state("d2e3f4a5b6c7"))
         _run_alembic(db_name, "upgrade", "head")
-        asyncio.run(assert_state(MERGE_HEAD))
+        asyncio.run(assert_state(CURRENT_HEAD))
 
 
 @requires_postgres
@@ -312,7 +314,7 @@ def test_f2a3_only_environment_applies_d2e3_then_merge():
             finally:
                 await conn.close()
 
-        assert asyncio.run(read_rev()) == MERGE_HEAD
+        assert asyncio.run(read_rev()) == CURRENT_HEAD
 
 
 @requires_postgres
@@ -330,7 +332,7 @@ def test_h8i9_stub_upgrade_to_final_head():
 
         assert asyncio.run(read_rev()) == ADMIN_V2_MERGE
         _run_alembic(db_name, "upgrade", "head")
-        assert asyncio.run(read_rev()) == MERGE_HEAD
+        assert asyncio.run(read_rev()) == CURRENT_HEAD
 
 
 @requires_postgres
@@ -350,8 +352,8 @@ def test_fresh_database_upgrade_to_final_is_idempotent():
                 await conn.close()
 
         rev1, products1 = asyncio.run(snapshot())
-        assert rev1 == MERGE_HEAD
+        assert rev1 == CURRENT_HEAD
         _run_alembic(db_name, "upgrade", "head")
         rev2, products2 = asyncio.run(snapshot())
-        assert rev2 == MERGE_HEAD
+        assert rev2 == CURRENT_HEAD
         assert products2 == products1

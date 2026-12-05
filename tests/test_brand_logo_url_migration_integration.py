@@ -17,7 +17,7 @@ from tests.migration_disposable_db import connect_disposable, disposable_migrati
 requires_postgres = pytest.mark.skipif(not USE_POSTGRES_TESTS, reason="requires PostgreSQL")
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-FINAL_ALEMBIC_HEAD = "j0k1l2m3n4o5"
+FINAL_ALEMBIC_HEAD = "f03dec26img1"
 
 
 def _alembic_env(db_name: str) -> dict[str, str]:

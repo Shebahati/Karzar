@@ -45,6 +45,7 @@ from app.db.models import Base  # noqa: F401 — registers all ORM tables
 from app.db.models.product import Brand, Category, StockUnitEnum
 from app.db.models.user import User, UserRole
 from app.main import app
+from app.services.payment_service import reset_payment_provider_for_tests
 from app.services.sms_service import reset_sms_provider_for_tests
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy import select, text
@@ -218,6 +219,16 @@ async def _create_sqlite_schema() -> None:
 async def _drop_sqlite_schema() -> None:
     async with test_engine.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)
+
+
+@pytest.fixture(autouse=True)
+def _reset_payment_provider():
+    """Isolate the cached payment provider between tests."""
+    reset_payment_provider_for_tests()
+    try:
+        yield
+    finally:
+        reset_payment_provider_for_tests()
 
 
 @pytest.fixture(autouse=True)
