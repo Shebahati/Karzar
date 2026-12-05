@@ -636,3 +636,86 @@ class TestEmallsPdfFeedLoadPath:
         assert "exists" not in compiled
         assert "placeholder" not in compiled
         assert "product_images" not in compiled
+
+
+@pytest.mark.parametrize("materialized", [False, True])
+def test_image_role_marketplace_protection(monkeypatch, materialized):
+    monkeypatch.setattr(
+        settings,
+        "STOREFRONT_REQUIRE_MATERIALIZED_IMAGES",
+        materialized,
+    )
+
+    def role_image(role, filename, primary=True):
+        return ProductImage(
+            product_id=0,
+            image_url=f"https://cdn.example.com/{filename}.webp",
+            image_role=role,
+            is_primary=primary,
+            display_order=0 if primary else 1,
+        )
+
+    async def seed():
+        async with TestingSessionLocal() as session:
+            family = await _seed(
+                session,
+                _product(sku="ROLE-FAMILY"),
+                role_image("family_representative", "family"),
+            )
+            mixed = await _seed(
+                session,
+                _product(sku="ROLE-MIXED"),
+                role_image("family_representative", "family"),
+                role_image("exact_model", "exact", False),
+            )
+            legacy = await _seed(
+                session,
+                _product(sku="ROLE-LEGACY"),
+                role_image("legacy_unknown", "legacy"),
+            )
+            await session.commit()
+            return family.id, mixed.id, legacy.id
+
+    family, mixed, legacy = asyncio.run(seed())
+
+    response = client.get(
+        FEED,
+        params={"page": 1, "item_per_page": 50},
+    )
+    assert response.status_code == 200
+
+    pdf = response.json()
+    assert pdf["total_items"] == 2
+
+    rows = {str(row["id"]): row for row in pdf["products"]}
+
+    assert str(family) not in rows
+    assert rows[str(mixed)]["image"].endswith("/exact.webp")
+    assert rows[str(legacy)]["image"].endswith("/legacy.webp")
+
+    mock = EmallsClient()
+    mock.validate_token = AsyncMock(return_value=None)
+
+    with patch(
+        "app.services.emalls.service.get_emalls_client",
+        return_value=mock,
+    ):
+        response = client.post(
+            WP_PRODUCTS,
+            json={"token": "test-role", "page": 1, "limit": 50},
+        )
+
+    assert response.status_code == 200
+
+    wp = response.json()
+    assert wp["count"] == 2
+
+    rows = {
+        int(row["page_unique"]): row
+        for row in wp["products"]
+    }
+
+    assert family not in rows
+    assert rows[mixed]["image_link"].endswith("/exact.webp")
+    assert len(rows[mixed]["image_links"]) == 1
+    assert rows[legacy]["image_link"].endswith("/legacy.webp")

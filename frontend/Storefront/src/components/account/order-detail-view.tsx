@@ -6,6 +6,8 @@ import { ArrowRight, Download } from "react-iconly";
 import { Container } from "@/components/ui/container";
 import { Button } from "@/components/ui/button";
 import { SafeImage } from "@/components/ui/safe-image";
+import { FAMILY_IMAGE_CAPTION, productImageAlt } from "@/lib/product-image";
+import type { ProductImageRole } from "@/types/product";
 import { Skeleton } from "@/components/ui/skeleton";
 import { OrderTimeline } from "@/components/orders/order-timeline";
 import { useOrderTracking, useMyOrders } from "@/features/orders/queries";
@@ -30,6 +32,7 @@ export function OrderDetailView({ trackingCode }: { trackingCode: string }) {
       {
         name: string;
         thumbnail: string | null;
+        thumbnail_image_role?: ProductImageRole;
         base_price: string | null;
         sku: string;
         original_price: string | null;
@@ -40,6 +43,7 @@ export function OrderDetailView({ trackingCode }: { trackingCode: string }) {
       map.set(p.id, {
         name: p.name,
         thumbnail: p.thumbnail,
+        thumbnail_image_role: p.thumbnail_image_role,
         base_price: p.base_price,
         sku: p.sku,
         original_price: p.original_price ?? null,
@@ -177,7 +181,7 @@ export function OrderDetailView({ trackingCode }: { trackingCode: string }) {
                       >
                         <SafeImage
                           src={thumb ?? ""}
-                          alt={name}
+                          alt={productImageAlt(name, product?.thumbnail_image_role)}
                           fill
                           sizes="56px"
                           className="object-contain p-1"
@@ -195,6 +199,11 @@ export function OrderDetailView({ trackingCode }: { trackingCode: string }) {
                         >
                           {name}
                         </Link>
+                        {product?.thumbnail_image_role === "family_representative" && (
+                          <p data-testid="secondary-family-caption" className="mt-1 text-[11px] leading-5 text-steel">
+                            {FAMILY_IMAGE_CAPTION}
+                          </p>
+                        )}
                         {item.unit_price && (
                           <p className="mt-0.5 text-xs text-muted-foreground tnum">
                             {formatToman(item.unit_price)}

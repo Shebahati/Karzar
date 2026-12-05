@@ -5,7 +5,7 @@ import { ProductDetailView } from "@/components/product/product-detail-view";
 import { catalogKeys } from "@/features/catalog/keys";
 import { getQueryClient } from "@/lib/get-query-client";
 import { rejectUnlessEntityNotFound } from "@/lib/entity-lookup";
-import { buildProductPageJsonLd } from "@/lib/json-ld";
+import { buildProductPageJsonLd, resolveProductImages } from "@/lib/json-ld";
 import {
   resolveMetaDescription,
   resolveMetaTitle,
@@ -59,7 +59,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description: product.description,
     name: product.name,
   });
-  const images = product.thumbnail ? [{ url: product.thumbnail }] : undefined;
+  const familyThumbnail = product.thumbnail_image_role === "family_representative"
+    || product.images.some((image) =>
+      image.url === product.thumbnail && image.image_role === "family_representative"
+    );
+  const imageUrl = familyThumbnail
+    ? resolveProductImages(product)?.[0]
+    : product.thumbnail;
+  const images = imageUrl ? [{ url: imageUrl }] : undefined;
   return {
     title,
     description,

@@ -30,10 +30,14 @@ class BrandBrief(BaseModel):
     country: str | None = None
 
 
+ProductImageRole = Literal["legacy_unknown", "exact_model", "family_representative"]
+
+
 class ProductImageResponse(BaseModel):
     id: int
     url: str
     is_primary: bool
+    image_role: ProductImageRole = "legacy_unknown"
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -216,6 +220,7 @@ class ProductSummaryResponse(BaseModel):
     name: str
     short_description: str | None = None
     thumbnail: str | None = None
+    thumbnail_image_role: ProductImageRole = "legacy_unknown"
     base_price: str | None = None
     original_price: str | None = None
     discount_percent: int | None = None
@@ -282,6 +287,7 @@ class ProductDetailResponse(BaseModel):
     meta_description: str | None = None
     hesabfa_category_override_code: str | None = None
     thumbnail: str | None = None
+    thumbnail_image_role: ProductImageRole = "legacy_unknown"
     images: list[ProductImageResponse] = Field(default_factory=list)
     specifications: dict[str, Any] = Field(default_factory=dict)
     created_at: datetime
@@ -293,6 +299,7 @@ class ProductDetailResponse(BaseModel):
 class ProductImageCreate(BaseModel):
     image_url: str = Field(..., min_length=1, max_length=500)
     is_primary: bool = False
+    image_role: ProductImageRole = "legacy_unknown"
 
 
 class ProductImageReorderRequest(BaseModel):
@@ -309,6 +316,7 @@ class ProductImageUploadResponse(BaseModel):
     id: int
     url: str
     is_primary: bool
+    image_role: ProductImageRole = "legacy_unknown"
 
 
 class ProductStatisticsResponse(BaseModel):

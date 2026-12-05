@@ -24,10 +24,13 @@ export type BrandBrief = Pick<Brand, "id" | "name"> & {
   country?: string | null;
 };
 
+export type ProductImageRole = "legacy_unknown" | "exact_model" | "family_representative";
+
 export interface ProductImage {
   id: number;
   url: string;
   is_primary: boolean;
+  image_role?: ProductImageRole;
 }
 
 /**
@@ -64,6 +67,7 @@ export interface ProductSummary {
   name: string;
   short_description?: string | null;
   thumbnail: string | null;
+  thumbnail_image_role?: ProductImageRole;
   /**
    * PLP hover swap: list API returns at most primary + one extra image.
    * Mock data may include a fuller gallery; ProductCard only needs two URLs.
@@ -105,6 +109,7 @@ export interface ProductDetail {
   is_active: boolean;
   pdf_catalog_url: string | null;
   thumbnail: string | null;
+  thumbnail_image_role?: ProductImageRole;
   images: ProductImage[];
   short_description?: string | null;
   description: string | null;

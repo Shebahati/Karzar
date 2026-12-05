@@ -59,6 +59,15 @@ async def add_product_image(
 
     if "multipart/form-data" in content_type:
         form = await request.form()
+        image_role = form.get("image_role", "legacy_unknown")
+        if not isinstance(image_role, str) or image_role not in {
+            "legacy_unknown", "exact_model", "family_representative"
+        }:
+            raise api_error(
+                status.HTTP_400_BAD_REQUEST,
+                error_code=ErrorCode.VALIDATION_FAILED,
+                message="Invalid product image role",
+            )
         upload = form.get("file")
         if upload is None:
             raise api_error(
@@ -79,15 +88,26 @@ async def add_product_image(
             product_id,
             image_url,
             is_primary=not product.images,
+            image_role=image_role,
         )
         await db.commit()
         return ProductImageUploadResponse(
             id=image.id,
             url=image.image_url,
             is_primary=image.is_primary,
+            image_role=image.image_role,
         )
 
-    payload = ProductImageCreate(**(await request.json()))
+    body = await request.json()
+    if not isinstance(body, dict) or body.get("image_role", "legacy_unknown") not in (
+        "legacy_unknown", "exact_model", "family_representative"
+    ):
+        raise api_error(
+            status.HTTP_400_BAD_REQUEST,
+            error_code=ErrorCode.VALIDATION_FAILED,
+            message="Invalid product image role",
+        )
+    payload = ProductImageCreate(**body)
     try:
         validated_url = validate_product_image_url(payload.image_url)
     except ValueError as exc:
@@ -103,6 +123,7 @@ async def add_product_image(
         product_id,
         validated_url,
         is_primary=payload.is_primary or not product.images,
+        image_role=payload.image_role,
     )
     await db.commit()
     return await _product_detail_after_write(db, product_id)

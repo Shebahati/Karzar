@@ -67,6 +67,8 @@ def _public_image_urls(product: Product) -> list[str]:
     urls: list[str] = []
     seen: set[str] = set()
     for image in rows:
+        if getattr(image, "image_role", None) == "family_representative":
+            continue
         raw = (image.image_url or "").strip()
         if not raw or is_placeholder_image_url(raw):
             continue
