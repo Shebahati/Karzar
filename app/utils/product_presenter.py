@@ -54,6 +54,16 @@ def get_thumbnail_url(product: Product) -> str | None:
     return absolutize_asset_url(url) if url else None
 
 
+def get_thumbnail_image_role(product: Product):
+    """Role of the same image selected by the existing thumbnail policy."""
+    url = get_first_valid_public_image_url(product)
+    if url is not None:
+        for image in sorted(product.images, key=lambda x: (not x.is_primary, x.display_order, x.id)):
+            if (image.image_url or "").strip() == url:
+                return getattr(image, "image_role", None) or "legacy_unknown"
+    return "legacy_unknown"
+
+
 def _category_brief(
     product: Product,
     category_metadata: dict[int, CategoryMeta] | None = None,
@@ -112,6 +122,7 @@ def _images(product: Product, *, audience: Audience = "storefront") -> list[Prod
             id=image.id,
             url=absolutize_asset_url(image.image_url) or image.image_url,
             is_primary=image.is_primary,
+            image_role=getattr(image, "image_role", None) or "legacy_unknown",
         )
         for image in rows
     ]
@@ -131,6 +142,7 @@ def to_product_summary(
         name=product.name,
         short_description=product.short_description,
         thumbnail=get_thumbnail_url(product),
+        thumbnail_image_role=get_thumbnail_image_role(product),
         base_price=decimal_to_api_string(product.base_price),
         original_price=decimal_to_api_string(product.original_price),
         discount_percent=compute_discount_percent(product.base_price, product.original_price),
@@ -200,6 +212,7 @@ def to_product_detail(
             else None
         ),
         thumbnail=get_thumbnail_url(product),
+        thumbnail_image_role=get_thumbnail_image_role(product),
         images=_images(product, audience=audience),
         specifications=normalize_specifications_for_api(
             dict(product.specifications or {}),

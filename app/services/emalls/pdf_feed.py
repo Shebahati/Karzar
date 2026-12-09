@@ -56,6 +56,7 @@ _IMAGE_FEED_COLUMNS = (
     ProductImage.id,
     ProductImage.product_id,
     ProductImage.image_url,
+    ProductImage.image_role,
     ProductImage.is_primary,
     ProductImage.display_order,
 )
@@ -160,6 +161,8 @@ def _primary_image_url(product: Product) -> str:
     An invalid earlier non-placeholder does not hide a later valid image.
     """
     for image in _ordered_images(product):
+        if getattr(image, "image_role", None) == "family_representative":
+            continue
         raw = (image.image_url or "").strip()
         if not raw or is_placeholder_image_url(raw):
             continue

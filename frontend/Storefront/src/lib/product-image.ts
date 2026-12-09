@@ -46,3 +46,18 @@ export function resolveProductCardImages(product: ProductSummary): string[] {
 export function hasPublicProductImage(product: ProductSummary): boolean {
   return resolveProductCardImages(product).length > 0;
 }
+
+/** Fixed disclosure for reviewed representative photographs; legacy unchanged. */
+export const FAMILY_IMAGE_CAPTION = "تصویر نمونه از خانواده محصول؛ اندازه یا جزئیات ممکن است متفاوت باشد. تصویر نشان‌دهنده تعداد اقلام خرید نیست.";
+
+export function productImageAlt(name: string, role?: ProductImage["image_role"]): string {
+  return role === "family_representative" ? `تصویر نمونه خانواده — ${name}` : name;
+}
+
+export function cardImageRole(product: ProductSummary, safeUrl: string | undefined): ProductImage["image_role"] {
+  if (!safeUrl) return undefined;
+  if (toSafeNextImageSrc(product.thumbnail) === safeUrl && product.thumbnail_image_role) {
+    return product.thumbnail_image_role;
+  }
+  return product.images?.find((image) => toSafeNextImageSrc(image.url) === safeUrl)?.image_role;
+}

@@ -53,7 +53,9 @@ def product_has_valid_public_image(product: Product) -> bool:
     return get_first_valid_public_image_url(product) is not None
 
 
-def get_first_valid_public_image_url(product: Product) -> str | None:
+def get_first_valid_public_image_url(
+    product: Product, *, exclude_family_representative: bool = False
+) -> str | None:
     """Return the best non-placeholder image URL for storefront display."""
     if not product.images:
         return None
@@ -62,6 +64,8 @@ def get_first_valid_public_image_url(product: Product) -> str | None:
         key=lambda image: (not image.is_primary, image.display_order, image.id),
     )
     for image in ordered:
+        if exclude_family_representative and getattr(image, "image_role", None) == "family_representative":
+            continue
         url = (image.image_url or "").strip()
         if url and not is_placeholder_image_url(url):
             return url
@@ -146,7 +150,9 @@ def legacy_public_image_gate_sql_conditions(alias: str = "pi") -> str:
     return " AND ".join(parts)
 
 
-def public_image_exists_clause() -> ColumnElement[bool]:
+def public_image_exists_clause(
+    *, exclude_family_representative: bool = False
+) -> ColumnElement[bool]:
     """SQL EXISTS for products with a real (non-placeholder) image row.
 
     Used for marketplace/feed export eligibility — not storefront publication.
@@ -155,6 +161,10 @@ def public_image_exists_clause() -> ColumnElement[bool]:
         select(ProductImage.id).where(
             ProductImage.product_id == Product.id,
             VALID_IMAGE_URL_EXPR,
+            *(
+                [ProductImage.image_role != "family_representative"]
+                if exclude_family_representative else []
+            ),
             *[
                 ~ProductImage.image_url.ilike(f"%{token}%", escape="\\")
                 for token in PLACEHOLDER_ILIKE_TOKENS

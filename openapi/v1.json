@@ -23953,6 +23953,16 @@
             ],
             "title": "Thumbnail"
           },
+          "thumbnail_image_role": {
+            "type": "string",
+            "enum": [
+              "legacy_unknown",
+              "exact_model",
+              "family_representative"
+            ],
+            "title": "Thumbnail Image Role",
+            "default": "legacy_unknown"
+          },
           "images": {
             "items": {
               "$ref": "#/components/schemas/ProductImageResponse"
@@ -24026,6 +24036,16 @@
           "is_primary": {
             "type": "boolean",
             "title": "Is Primary"
+          },
+          "image_role": {
+            "type": "string",
+            "enum": [
+              "legacy_unknown",
+              "exact_model",
+              "family_representative"
+            ],
+            "title": "Image Role",
+            "default": "legacy_unknown"
           }
         },
         "type": "object",
@@ -24395,6 +24415,16 @@
               }
             ],
             "title": "Thumbnail"
+          },
+          "thumbnail_image_role": {
+            "type": "string",
+            "enum": [
+              "legacy_unknown",
+              "exact_model",
+              "family_representative"
+            ],
+            "title": "Thumbnail Image Role",
+            "default": "legacy_unknown"
           },
           "base_price": {
             "anyOf": [

@@ -43,6 +43,10 @@ jobs:
     name: Self-hosted package + FE images
     needs: deploy-freeze
     runs-on: [self-hosted, karzar-vps]
+    # Serialize shell steps with VPS housekeeping; keep the existing Bash semantics.
+    defaults:
+      run:
+        shell: /usr/bin/flock -x -w 120 -E 75 /run/karzar-maintenance/operation.lock /bin/bash -e {0}
     timeout-minutes: 120
     if: github.event_name == 'workflow_dispatch' && github.repository == 'Shebahati/Karzar'
     # No cross-job outputs. Deploy verify reads HANDOFF_COMPLETE and
@@ -90,6 +94,10 @@ jobs:
     name: Sync + rebuild staging
     needs: package
     runs-on: [self-hosted, karzar-vps]
+    # Serialize shell steps with VPS housekeeping; keep the existing Bash semantics.
+    defaults:
+      run:
+        shell: /usr/bin/flock -x -w 120 -E 75 /run/karzar-maintenance/operation.lock /bin/bash -e {0}
     environment: staging
     if: github.event_name == 'workflow_dispatch' && github.repository == 'Shebahati/Karzar'
     steps:
@@ -242,6 +250,10 @@ jobs:
     name: Cleanup incoming package
     needs: deploy
     runs-on: [self-hosted, karzar-vps]
+    # Serialize shell steps with VPS housekeeping; keep the existing Bash semantics.
+    defaults:
+      run:
+        shell: /usr/bin/flock -x -w 120 -E 75 /run/karzar-maintenance/operation.lock /bin/bash -e {0}
     timeout-minutes: 5
     if: >
       github.event_name == 'workflow_dispatch' &&

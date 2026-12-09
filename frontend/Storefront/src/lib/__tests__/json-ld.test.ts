@@ -363,3 +363,62 @@ describe("buildBrandHubJsonLd", () => {
     expect(collection.url).toBe(`${SITE_URL}/brands/insize`);
   });
 });
+
+
+describe("Image role structured-data protection", () => {
+  it("excludes a family-only product image", () => {
+    expect(resolveProductImages({
+      thumbnail: "https://cdn.example/family.webp",
+      thumbnail_image_role: "family_representative",
+      images: [{
+        url: "https://cdn.example/family.webp",
+        is_primary: true,
+        image_role: "family_representative",
+      }],
+    })).toBeUndefined();
+  });
+
+  it("preserves exact and legacy images", () => {
+    expect(resolveProductImages({
+      thumbnail: "https://cdn.example/family.webp",
+      thumbnail_image_role: "family_representative",
+      images: [
+        {
+          url: "https://cdn.example/family.webp",
+          is_primary: true,
+          image_role: "family_representative",
+        },
+        {
+          url: "https://cdn.example/exact.webp",
+          is_primary: false,
+          image_role: "exact_model",
+        },
+        {
+          url: "https://cdn.example/legacy.webp",
+          is_primary: false,
+        },
+      ],
+    })).toEqual([
+      "https://cdn.example/exact.webp",
+      "https://cdn.example/legacy.webp",
+    ]);
+  });
+
+  it("blocks a representative thumbnail without a gallery", () => {
+    expect(resolveProductImages({
+      thumbnail: "https://cdn.example/family.webp",
+      thumbnail_image_role: "family_representative",
+    })).toBeUndefined();
+  });
+
+  it("cannot fall back to a known family image", () => {
+    expect(resolveProductImages({
+      thumbnail: "https://cdn.example/family.webp",
+      images: [{
+        url: "https://cdn.example/family.webp",
+        is_primary: true,
+        image_role: "family_representative",
+      }],
+    })).toBeUndefined();
+  });
+});

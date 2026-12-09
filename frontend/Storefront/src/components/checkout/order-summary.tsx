@@ -1,6 +1,7 @@
 "use client";
 
 import { SafeImage } from "@/components/ui/safe-image";
+import { FAMILY_IMAGE_CAPTION, productImageAlt } from "@/lib/product-image";
 import { ProductNameText } from "@/components/product/product-name-text";
 import { formatToman, toPersianDigits } from "@/lib/utils";
 import type { CartLine } from "@/store/cart-store";
@@ -36,7 +37,7 @@ export function OrderSummary({
             <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-accent">
               <SafeImage
                 src={line.product.thumbnail ?? ""}
-                alt={line.product.name}
+                alt={productImageAlt(line.product.name, line.product.thumbnail_image_role)}
                 fill
                 sizes="56px"
                 className="object-contain p-1"
@@ -60,6 +61,11 @@ export function OrderSummary({
                   {toPersianDigits(line.quantity)}
                 </span>
               </div>
+              {line.product.thumbnail_image_role === "family_representative" && (
+                <p data-testid="secondary-family-caption" className="mt-1 text-[11px] leading-5 text-steel">
+                  {FAMILY_IMAGE_CAPTION}
+                </p>
+              )}
               <p className="mt-1 text-xs text-[#5E5F5E] tnum">
                 {line.product.base_price
                   ? formatToman(Number(line.product.base_price) * line.quantity)

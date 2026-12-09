@@ -41,6 +41,7 @@ from tests.bbp_apply_race_harness import (
 from tests.brand_bulk_pricing_disposable_db import (
     assert_disposable_database_name,
     disposable_bbp_database,
+    seal_bbp_template_database,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -298,11 +299,18 @@ def bbp_apply_enabled(monkeypatch):
     monkeypatch.setattr(settings, "BRAND_BULK_PRICE_APPLY_ENABLED", True)
 
 
+@pytest.fixture(scope="module")
+def migrated_bbp_template():
+    with disposable_bbp_database() as template_db:
+        _run_alembic(template_db, "upgrade", "head")
+        asyncio.run(seal_bbp_template_database(template_db))
+        yield template_db
+
+
 @pytest.fixture
-def disposable_bbp_db(bbp_apply_enabled):
-    with disposable_bbp_database() as db_name:
+def disposable_bbp_db(bbp_apply_enabled, migrated_bbp_template):
+    with disposable_bbp_database(template_db=migrated_bbp_template) as db_name:
         assert_disposable_database_name(db_name)
-        _run_alembic(db_name, "upgrade", "head")
         yield db_name
 
 

@@ -20,19 +20,65 @@
         "Name": "unless-stopped",
         "MaximumRetryCount": 0
       },
-      "Binds": [],
-      "NetworkMode": "bridge"
+      "Binds": null,
+      "NetworkMode": "bridge",
+      "Mounts": [
+        {
+          "Type": "bind",
+          "Source": "/opt/karzar/state/home-layout",
+          "Target": "/app/runtime/home-layout",
+          "ReadOnly": false,
+          "BindOptions": {
+            "Propagation": "rprivate"
+          }
+        }
+      ],
+      "Init": true,
+      "Memory": 536870912,
+      "NanoCpus": 1500000000,
+      "PidsLimit": 256,
+      "SecurityOpt": [
+        "no-new-privileges:true"
+      ],
+      "CapDrop": [
+        "ALL"
+      ],
+      "ShmSize": 67108864,
+      "LogConfig": {
+        "Type": "json-file",
+        "Config": {
+          "max-size": "10m",
+          "max-file": "3"
+        }
+      },
+      "MaskedPaths": [
+        "/proc/kcore"
+      ],
+      "ReadonlyPaths": [
+        "/proc/sys"
+      ]
     },
     "Config": {
       "Image": "karzar-admin:sha-old",
       "Env": [
         "PORT=3001",
         "ADMIN_SESSION_SECRET=must-not-appear-in-spec",
-        "NODE_ENV=production"
+        "NODE_ENV=production",
+        "HOME_LAYOUT_SHARED_DIR=/app/runtime/home-layout"
       ],
       "Labels": {
         "org.opencontainers.image.revision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
       }
-    }
+    },
+    "Mounts": [
+      {
+        "Type": "bind",
+        "Source": "/opt/karzar/state/home-layout",
+        "Destination": "/app/runtime/home-layout",
+        "RW": true,
+        "Mode": "",
+        "Propagation": "rprivate"
+      }
+    ]
   }
 ]

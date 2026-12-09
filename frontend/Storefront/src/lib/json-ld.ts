@@ -78,14 +78,21 @@ export function catalogTomanToJsonLdIrr(basePrice: string): string | null {
 /** Gallery first (primary sorted ahead), else thumbnail. */
 export function resolveProductImages(product: {
   thumbnail?: string | null;
-  images?: Pick<ProductImage, "url" | "is_primary">[];
+  thumbnail_image_role?: ProductImage["image_role"];
+  images?: Pick<ProductImage, "url" | "is_primary" | "image_role">[];
 }): string[] | undefined {
   const gallery = [...(product.images ?? [])]
-    .filter((img) => Boolean(img.url))
+    .filter((img) => Boolean(img.url) && img.image_role !== "family_representative")
     .sort((a, b) => Number(b.is_primary) - Number(a.is_primary))
     .map((img) => img.url);
   if (gallery.length) return gallery;
-  if (product.thumbnail) return [product.thumbnail];
+  if (
+    product.thumbnail &&
+    product.thumbnail_image_role !== "family_representative" &&
+    !(product.images ?? []).some(
+      (img) => img.url === product.thumbnail && img.image_role === "family_representative"
+    )
+  ) return [product.thumbnail];
   return undefined;
 }
 

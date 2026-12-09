@@ -6,6 +6,7 @@ import { Buy, Call, Danger, Delete, Document, Plus, Send, ShieldDone } from "rea
 import { Container } from "@/components/ui/container";
 import { Button } from "@/components/ui/button";
 import { SafeImage } from "@/components/ui/safe-image";
+import { FAMILY_IMAGE_CAPTION, productImageAlt } from "@/lib/product-image";
 import { cn, formatToman, toPersianDigits } from "@/lib/utils";
 import { productPath } from "@/lib/product-url";
 import { isLoggedIn } from "@/lib/api-client";
@@ -465,7 +466,7 @@ function CartRow({
         >
           <SafeImage
             src={product.thumbnail ?? ""}
-            alt={product.name}
+            alt={productImageAlt(product.name, product.thumbnail_image_role)}
             fill
             sizes="(max-width: 640px) 72px, 96px"
             className="object-contain p-1.5"
@@ -486,6 +487,11 @@ function CartRow({
               >
                 <ProductNameText name={product.name} code={product.sku} />
               </Link>
+              {product.thumbnail_image_role === "family_representative" && (
+                <p data-testid="secondary-family-caption" className="mt-1 text-[11px] leading-5 text-steel">
+                  {FAMILY_IMAGE_CAPTION}
+                </p>
+              )}
               {metaBits.length > 0 && (
                 <p className="mt-1 truncate text-[11px] text-[#5E5F5E] sm:text-xs">
                   {metaBits.join(" · ")}

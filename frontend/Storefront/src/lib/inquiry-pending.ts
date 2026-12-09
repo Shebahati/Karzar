@@ -4,6 +4,7 @@
  */
 
 import type { CartLine } from "@/store/cart-store";
+import type { ProductImageRole } from "@/types/product";
 
 const STORAGE_KEY = "karzar.inquiry.pending";
 
@@ -60,7 +61,7 @@ export function clearPendingInquiry(phone: string): void {
 
 export function pendingInquiryToCartLines(
   pending: PendingInquiry,
-  products: Array<{ id: number; sku: string; name: string; thumbnail: string | null; base_price: string | null }>,
+  products: Array<{ id: number; sku: string; name: string; thumbnail: string | null; thumbnail_image_role?: ProductImageRole; base_price: string | null }>,
 ): CartLine[] {
   const byId = new Map(products.map((p) => [p.id, p]));
   const lines: CartLine[] = [];
@@ -73,6 +74,9 @@ export function pendingInquiryToCartLines(
         sku: product.sku,
         name: product.name,
         thumbnail: product.thumbnail,
+        ...(product.thumbnail_image_role !== undefined
+          ? { thumbnail_image_role: product.thumbnail_image_role }
+          : {}),
         base_price: product.base_price,
         stock_status: "موجود",
         availability: true,

@@ -181,97 +181,165 @@ jobs:
         if: needs.classify.outputs.run_backend_lint == 'true'
         run: mypy app
 
-  test:
-    name: test
+  backend_shard:
+    name: backend-shard-${{ matrix.index }}
     needs: classify
-    if: ${{ always() && (needs.classify.result != 'success' || needs.classify.outputs.run_backend_test_heavy == 'true' || needs.classify.outputs.run_deploy_staging_guard == 'true') }}
+    if: needs.classify.result == 'success' && needs.classify.outputs.run_backend_test_heavy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        index: [0, 1]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            requirements-dev.txt
+            requirements.txt
+      - name: Check shard plan and snapshot
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python scripts/ci/backend_shards.py selftest
+      - name: Start isolated Postgres and Redis
+        env:
+          KARZAR_CI_PG_TMPFS: '1'
+        run: bash scripts/ci/start_integration_services.sh
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+          pip install -r services/gsc_mcp/requirements.txt
+      - name: Run database migrations
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_SERVER: 127.0.0.1
+          POSTGRES_PORT: 5432
+          POSTGRES_DB: karzar_ci
+          REDIS_HOST: 127.0.0.1
+          REDIS_PORT: 6379
+          SECRET_KEY: ci-secret-key-with-at-least-32-characters
+          ADMIN_STEP_UP_PIN: 93827461
+          DEBUG: 'true'
+          ENABLE_API_DOCS: 'false'
+          USE_POSTGRES_TESTS: '1'
+          ALLOW_PUBLIC_REGISTER: 'true'
+          OTP_DEV_ECHO: 'true'
+        run: alembic upgrade head
+      - name: Collect full suite and run assigned modules
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_SERVER: 127.0.0.1
+          POSTGRES_PORT: 5432
+          POSTGRES_DB: karzar_ci
+          REDIS_HOST: 127.0.0.1
+          REDIS_PORT: 6379
+          SECRET_KEY: ci-secret-key-with-at-least-32-characters
+          ADMIN_STEP_UP_PIN: 93827461
+          DEBUG: 'true'
+          ENABLE_API_DOCS: 'false'
+          USE_POSTGRES_TESTS: '1'
+          KARZAR_RUN_BBP_PG_CONCURRENCY: '1'
+          KARZAR_BBP_DISPOSABLE_PG_ALLOWED: '1'
+          KARZAR_BBP_DISPOSABLE_PG_SENTINEL: karzar-ci-disposable-pg-v1
+          KARZAR_DATA_PLANE: development
+          APP_ENV: development
+          LOG_TO_FILE: 'false'
+          ALLOW_PUBLIC_REGISTER: 'true'
+          OTP_DEV_ECHO: 'true'
+          PYTHONPATH: ${{ github.workspace }}
+          KARZAR_SHARD_INDEX: ${{ matrix.index }}
+          KARZAR_SHARD_REPORT: ${{ runner.temp }}/karzar-backend-shard/report.json
+          COVERAGE_FILE: ${{ runner.temp }}/karzar-backend-shard/coverage.data
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/karzar-backend-shard"
+          # Partial coverage cannot be judged against the full-suite threshold.
+          # The mandatory test gate combines raw data and enforces 68%.
+          pytest -p scripts.ci.backend_shards --maxfail=1 --disable-warnings \
+            --cov=app --cov-report= --cov-fail-under=0
+          test -s "$KARZAR_SHARD_REPORT"
+          test -s "$COVERAGE_FILE"
+          git diff --exit-code
+          git diff --cached --exit-code
+      - name: Upload shard evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: karzar-backend-shard-${{ github.run_attempt }}-${{ matrix.index }}
+          path: ${{ runner.temp }}/karzar-backend-shard/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Stop isolated services
+        if: always()
+        run: docker rm -f ci-postgres ci-redis >/dev/null 2>&1 || true
+
+
+  test:
+    name: test
+    needs: [classify, backend_shard]
+    if: ${{ always() && (needs.classify.result != 'success' || needs.classify.outputs.run_backend_test_heavy == 'true' || needs.classify.outputs.run_deploy_staging_guard == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Require successful classification
         if: needs.classify.result != 'success'
         working-directory: .
         run: exit 1
 
-      - uses: actions/checkout@v4
-
-      - name: Skip backend tests (classifier R0/R1)
-        if: needs.classify.outputs.run_backend_test_heavy != 'true' && needs.classify.outputs.run_deploy_staging_guard != 'true'
+      - name: Require expected shard status (fail closed)
+        env:
+          RUN_HEAVY: ${{ needs.classify.outputs.run_backend_test_heavy }}
+          SHARD_RESULT: ${{ needs.backend_shard.result }}
         run: |
-          echo "No Postgres/Redis pytest (tier=${{ needs.classify.outputs.risk_tier }}, scenario=${{ needs.classify.outputs.scenario }})."
+          set -euo pipefail
+          case "$RUN_HEAVY:$SHARD_RESULT" in
+            true:success|false:skipped) ;;
+            *) echo "Unexpected shard result: $RUN_HEAVY:$SHARD_RESULT" >&2; exit 1 ;;
+          esac
+
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Deploy staging Dockerfile guard
         if: needs.classify.outputs.run_deploy_staging_guard == 'true'
         run: bash deploy/staging/scripts/test-dockerfile-pypi-fallback.sh
 
-      - name: Setup Python
+      - uses: actions/setup-python@v5
         if: needs.classify.outputs.run_backend_test_heavy == 'true'
-        uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: |
-            requirements-dev.txt
-            requirements.txt
-
-      - name: Start Postgres and Redis
+          python-version: '3.12'
+      - name: Download both reports and raw coverage
         if: needs.classify.outputs.run_backend_test_heavy == 'true'
-        run: bash scripts/ci/start_integration_services.sh
-
-      - name: Install dependencies
+        uses: actions/download-artifact@v4
+        with:
+          pattern: karzar-backend-shard-${{ github.run_attempt }}-*
+          path: ${{ runner.temp }}/backend-shard-artifacts
+      - name: Install coverage tooling
+        if: needs.classify.outputs.run_backend_test_heavy == 'true'
+        run: python -m pip install pytest==8.3.4 pytest-cov==5.0.0
+      - name: Verify exact partition and combined coverage
         if: needs.classify.outputs.run_backend_test_heavy == 'true'
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements-dev.txt
-          pip install -r services/gsc_mcp/requirements.txt
-
-      - name: Run database migrations
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python scripts/ci/backend_shards.py verify --artifacts "$RUNNER_TEMP/backend-shard-artifacts"
+      - name: Upload combined result
         if: needs.classify.outputs.run_backend_test_heavy == 'true'
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_SERVER: 127.0.0.1
-          POSTGRES_PORT: 5432
-          POSTGRES_DB: karzar_ci
-          REDIS_HOST: 127.0.0.1
-          REDIS_PORT: 6379
-          SECRET_KEY: ci-secret-key-with-at-least-32-characters
-          ADMIN_STEP_UP_PIN: 93827461
-          DEBUG: "true"
-          ENABLE_API_DOCS: "false"
-          USE_POSTGRES_TESTS: "1"
-          ALLOW_PUBLIC_REGISTER: "true"
-          OTP_DEV_ECHO: "true"
-        run: alembic upgrade head
-
-      - name: Run tests with coverage gate
-        if: needs.classify.outputs.run_backend_test_heavy == 'true'
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_SERVER: 127.0.0.1
-          POSTGRES_PORT: 5432
-          POSTGRES_DB: karzar_ci
-          REDIS_HOST: 127.0.0.1
-          REDIS_PORT: 6379
-          SECRET_KEY: ci-secret-key-with-at-least-32-characters
-          ADMIN_STEP_UP_PIN: 93827461
-          DEBUG: "true"
-          ENABLE_API_DOCS: "false"
-          USE_POSTGRES_TESTS: "1"
-          KARZAR_RUN_BBP_PG_CONCURRENCY: "1"
-          KARZAR_BBP_DISPOSABLE_PG_ALLOWED: "1"
-          KARZAR_BBP_DISPOSABLE_PG_SENTINEL: "karzar-ci-disposable-pg-v1"
-          KARZAR_DATA_PLANE: "development"
-          APP_ENV: "development"
-          LOG_TO_FILE: "false"
-          ALLOW_PUBLIC_REGISTER: "true"
-          OTP_DEV_ECHO: "true"
-          PYTHONPATH: ${{ github.workspace }}
-        run: |
-          pytest --maxfail=1 --disable-warnings \
-            --cov=app --cov-report=term-missing --cov-fail-under=68
-
-      - name: Stop integration services
-        if: always() && needs.classify.outputs.run_backend_test_heavy == 'true'
-        run: docker rm -f ci-postgres ci-redis >/dev/null 2>&1 || true
+        uses: actions/upload-artifact@v4
+        with:
+          name: karzar-backend-combined-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/combined-coverage/coverage.json
+            ${{ runner.temp }}/combined-coverage/summary.json
+            ${{ runner.temp }}/combined-coverage/outcomes.json
+          if-no-files-found: error
+          retention-days: 3

@@ -23,6 +23,7 @@ import {
   productPhotoMediaSurfaceClassName,
   productPhotoThumbContainClassName,
 } from "@/lib/product-image-presentation";
+import { FAMILY_IMAGE_CAPTION, productImageAlt } from "@/lib/product-image";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { cn } from "@/lib/utils";
 import type { ProductImage } from "@/types/product";
@@ -289,7 +290,7 @@ export function ProductGallery({
             >
               <SafeImage
                 src={current.url}
-                alt={alt}
+                alt={productImageAlt(alt, current.image_role)}
                 fill
                 sizes="(max-width: 1023px) 100vw, (max-width: 1024px) 50vw, 34vw"
                 className={cn(productPhotoContainClassName, "select-none")}
@@ -299,6 +300,11 @@ export function ProductGallery({
               />
             </motion.div>
           </AnimatePresence>
+          {current.image_role === "family_representative" && (
+            <p data-testid="representative-image-caption" className="pointer-events-none absolute inset-x-2 top-2 z-10 rounded-md bg-white/95 px-2 py-1 text-center text-xs leading-5 text-steel">
+              {FAMILY_IMAGE_CAPTION}
+            </p>
+          )}
 
           {multi && (
             <>
@@ -997,7 +1003,7 @@ function GalleryLightbox({
                     <div className="absolute inset-0" style={imageTransform}>
                       <SafeImage
                         src={current.url}
-                        alt={alt}
+                        alt={productImageAlt(alt, current.image_role)}
                         fill
                         sizes="100vw"
                         className={cn(
@@ -1014,6 +1020,11 @@ function GalleryLightbox({
               </div>
             </div>
 
+            {current.image_role === "family_representative" && (
+              <p data-testid="representative-image-caption-zoom" className="shrink-0 rounded-md bg-white px-3 py-2 text-center text-xs leading-5 text-steel">
+                {FAMILY_IMAGE_CAPTION}
+              </p>
+            )}
             {multi ? (
               <div className="flex shrink-0 justify-center gap-2 h-scroll no-scrollbar px-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-0.5">
                 {list.map((img, i) => {

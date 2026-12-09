@@ -215,17 +215,60 @@ karzar_storefront_secure_state_dir() {
 karzar_storefront_copy_artifact_from_dir() {
   local src="${1:?artifact dir required}"
   local dest="${2:?handoff dir required}"
-  local f
+  local f tmp
+  [[ -d "$src" && ! -L "$src" && -d "$dest" && ! -L "$dest" ]] || return 1
+  # Validate all inputs before changing any destination.
   for f in "$KARZAR_STOREFRONT_ONLY_BUNDLE" "$KARZAR_STOREFRONT_ONLY_CHECKSUM" "$KARZAR_STOREFRONT_ONLY_MARKER"; do
-    [[ -f "${src}/${f}" ]] || {
-      echo "VERIFY=FAIL missing artifact file ${f} under ${src}" >&2
+    [[ -f "${src}/${f}" && ! -L "${src}/${f}" && ! -L "${dest}/${f}" ]] || {
+      echo "VERIFY=FAIL missing or symlink artifact file ${f}" >&2
       return 1
     }
-    cp -f "${src}/${f}" "${dest}/${f}" || {
+    if [[ -e "${dest}/${f}" && ! -f "${dest}/${f}" ]]; then
+      echo "VERIFY=FAIL invalid artifact destination ${f}" >&2
+      return 1
+    fi
+  done
+  karzar_verify_storefront_only_bundle_digest "$src" >/dev/null || return 1
+  for f in "$KARZAR_STOREFRONT_ONLY_BUNDLE" "$KARZAR_STOREFRONT_ONLY_CHECKSUM" "$KARZAR_STOREFRONT_ONLY_MARKER"; do
+    if [[ -f "${dest}/${f}" ]] && cmp -s -- "${src}/${f}" "${dest}/${f}"; then
+      echo "ARTIFACT_REUSED file=${f}"
+      continue
+    fi
+    tmp="$(mktemp "${dest}/.artifact-copy.XXXXXXXX")" || return 1
+    if ! cp -- "${src}/${f}" "$tmp" || ! mv -fT -- "$tmp" "${dest}/${f}"; then
+      rm -f -- "$tmp"
       echo "VERIFY=FAIL artifact copy failed for ${f}" >&2
       return 1
-    }
+    fi
   done
+}
+
+# A successful deploy record is separate from the pre-swap handoff marker.
+# It is advisory evidence only, not deletion authorization.
+karzar_storefront_record_artifact_status() {
+  local dir="$1" status="$2" sha="$3" mode="$4"
+  local digest="${5:--}" image_id="${6:--}" container_id="${7:--}"
+  local tmp timestamp
+  [[ -d "$dir" && ! -L "$dir" && "$sha" =~ ^[0-9a-f]{40}$ ]] || return 1
+  [[ "$mode" == validate-only || "$mode" == deploy ]] || return 1
+  case "$status" in
+    attempt_started)
+      [[ "$digest" == - && "$image_id" == - && "$container_id" == - ]] || return 1
+      ;;
+    deploy_success)
+      [[ "$mode" == deploy && "$digest" =~ ^[0-9a-f]{64}$ && "$image_id" =~ ^sha256:[0-9a-f]{64}$ && "$container_id" =~ ^[0-9a-f]{64}$ ]] || return 1
+      ;;
+    *) return 1 ;;
+  esac
+  [[ ! -L "${dir}/artifact-lifecycle.env" ]] || return 1
+  timestamp="$(date -u +%Y-%m-%dT%H:%M:%SZ)" || return 1
+  tmp="$(mktemp "${dir}/.artifact-lifecycle.XXXXXXXX")" || return 1
+  if ! printf 'status=%s\nsha=%s\nmode=%s\nrecorded_utc=%s\nbundle_sha256=%s\nimage_id=%s\ncontainer_id=%s\n' \
+      "$status" "$sha" "$mode" "$timestamp" "$digest" "$image_id" "$container_id" > "$tmp" ||
+      ! chmod 0600 "$tmp" || ! mv -fT -- "$tmp" "${dir}/artifact-lifecycle.env"; then
+    rm -f -- "$tmp"
+    return 1
+  fi
 }
 
 karzar_assert_storefront_only_handoff_marker() {

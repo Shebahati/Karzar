@@ -17,7 +17,13 @@ import { AbandonedCartCard } from "@/features/abandoned-carts/abandoned-cart-car
 import { useAbandonedCarts } from "@/features/abandoned-carts/queries";
 import { toPersianDigits } from "@/lib/utils";
 
+const DEFAULT_INACTIVE_HOURS = 1;
+
 const INACTIVITY_OPTIONS = [
+  { hours: DEFAULT_INACTIVE_HOURS, label: "۱ ساعت" },
+  { hours: 3, label: "۳ ساعت" },
+  { hours: 6, label: "۶ ساعت" },
+  { hours: 12, label: "۱۲ ساعت" },
   { hours: 24, label: "۲۴ ساعت" },
   { hours: 48, label: "۴۸ ساعت" },
   { hours: 72, label: "۷۲ ساعت" },
@@ -27,7 +33,7 @@ const INACTIVITY_OPTIONS = [
 const PAGE_SIZE = 20;
 
 export default function AbandonedCartsPage() {
-  const [inactiveHours, setInactiveHours] = useState(24);
+  const [inactiveHours, setInactiveHours] = useState(DEFAULT_INACTIVE_HOURS);
   const [page, setPage] = useState(1);
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
 
@@ -53,7 +59,7 @@ export default function AbandonedCartsPage() {
         <div>
           <h2 className="admin-page-title">سبدهای رهاشده</h2>
           <p className="admin-page-subtitle">
-            سبدهای خرید غیرخالی با فعالیت قدیمی‌تر از آستانهٔ انتخاب‌شده
+            سبدهای خرید غیرخالی با حداقل مدت عدم فعالیت انتخاب‌شده؛ شامل همهٔ سبدهای قدیمی‌تر
             {data ? ` — ${toPersianDigits(total)} مورد در کل` : ""}
           </p>
         </div>
@@ -70,7 +76,7 @@ export default function AbandonedCartsPage() {
           <SelectContent>
             {INACTIVITY_OPTIONS.map((opt) => (
               <SelectItem key={opt.hours} value={String(opt.hours)}>
-                بیش از {opt.label}
+                حداقل {opt.label}
               </SelectItem>
             ))}
           </SelectContent>

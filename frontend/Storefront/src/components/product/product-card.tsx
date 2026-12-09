@@ -9,7 +9,7 @@ import { ProductPlaceholder } from "@/components/ui/product-placeholder";
 import { SafeImage } from "@/components/ui/safe-image";
 import { CONTENT_IMAGE_QUALITY, lcpImageProps } from "@/lib/cwv";
 import { productPhotoContainClassName, productPhotoMediaSurfaceClassName } from "@/lib/product-image-presentation";
-import { resolveProductCardImages } from "@/lib/product-image";
+import { cardImageRole, productImageAlt, resolveProductCardImages } from "@/lib/product-image";
 import { useCanHover } from "@/lib/use-motion-safe";
 import { cn, formatNumber, formatToman } from "@/lib/utils";
 import { productPath } from "@/lib/product-url";
@@ -54,7 +54,10 @@ export function ProductCard({
   const canHover = useCanHover();
   const images = resolveProductCardImages(product);
   // Hover-swap second image only on fine pointers — halves decode work on phones.
-  const hasMultiImage = canHover && images.length > 1;
+  const firstImageRole = cardImageRole(product, images[0]);
+  const secondImageRole = cardImageRole(product, images[1]);
+  const representative = firstImageRole === "family_representative";
+  const hasMultiImage = canHover && images.length > 1 && !representative && secondImageRole !== "family_representative";
   const cue = stockCue(product);
   const discount = product.discount_percent && product.discount_percent > 0
     ? product.discount_percent
@@ -102,7 +105,7 @@ export function ProductCard({
           <>
             <SafeImage
               src={images[0]!}
-              alt={product.name}
+              alt={productImageAlt(product.name, firstImageRole)}
               fill
               sizes="(max-width: 768px) 50vw, 25vw"
               className={cn(
@@ -130,13 +133,19 @@ export function ProductCard({
         ) : (
           <SafeImage
             src={images[0]!}
-            alt={product.name}
+            alt={productImageAlt(product.name, firstImageRole)}
             fill
             sizes="(max-width: 768px) 50vw, 25vw"
             className={productPhotoContainClassName}
             fallback={<ProductPlaceholder name={product.name} sku={product.sku} />}
             {...imageProps}
           />
+        )}
+
+        {representative && (
+          <span data-testid="representative-card-caption" className="absolute inset-x-2 bottom-2 rounded-md bg-white/95 px-2 py-1 text-center text-[11px] text-steel">
+            تصویر نمونه خانواده
+          </span>
         )}
 
         {/* Deal: discount chip on media; default keeps image-corner badge too */}

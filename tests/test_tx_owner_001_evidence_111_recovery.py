@@ -6,6 +6,7 @@ import csv
 import json
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -26,7 +27,6 @@ from catalog_target.tx_owner_001_evidence_111_recovery import (  # noqa: E402
     verify_action_register_identity,
 )
 
-PKG = ROOT / "audit" / "taxonomy-phase1b-tx-owner-001-evidence-111-recovery-2026-10-18"
 REGISTER = (
     ROOT
     / "audit"
@@ -40,8 +40,15 @@ P1A_GROZ_IDS = tuple(str(pid) for pid in range(3221, 3235))
 class TxOwner001Evidence111RecoveryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        cls.pkg = Path(tmp.name)
         script = ROOT / "scripts" / "audit_tx_owner_001_evidence_111_recovery.py"
-        subprocess.run([sys.executable, str(script)], cwd=ROOT, check=True, timeout=120)
+        subprocess.run(
+            [sys.executable, str(script), "--out-dir", str(cls.pkg)],
+            cwd=ROOT,
+            check=True, timeout=120,
+        )
 
     def test_git_blob_sha1_differs_from_sha256(self):
         blob = git_blob_sha1(REGISTER)
@@ -54,7 +61,7 @@ class TxOwner001Evidence111RecoveryTests(unittest.TestCase):
     def test_register_identity_not_target_moved(self):
         identity = verify_action_register_identity()
         self.assertEqual(identity["register_identity_attestation"], "MATCH_CANONICAL_GIT_BLOB")
-        pkg_identity = json.loads((PKG / "00-PACKAGE-IDENTITY.json").read_text(encoding="utf-8"))
+        pkg_identity = json.loads((self.pkg / "00-PACKAGE-IDENTITY.json").read_text(encoding="utf-8"))
         self.assertEqual(
             pkg_identity["canonical_action_register_git_blob_sha1"],
             CANONICAL_ACTION_REGISTER_GIT_BLOB_SHA1,
@@ -68,7 +75,7 @@ class TxOwner001Evidence111RecoveryTests(unittest.TestCase):
         )
 
     def test_matrix_exactly_111_unique_ids(self):
-        with (PKG / "01-EVIDENCE-RECOVERY-MATRIX-111.csv").open(encoding="utf-8", newline="") as handle:
+        with (self.pkg / "01-EVIDENCE-RECOVERY-MATRIX-111.csv").open(encoding="utf-8", newline="") as handle:
             rows = list(csv.DictReader(handle))
         self.assertEqual(len(rows), 111)
         with REGISTER.open(encoding="utf-8", newline="") as handle:
@@ -76,20 +83,20 @@ class TxOwner001Evidence111RecoveryTests(unittest.TestCase):
         self.assertEqual({r["product_id"] for r in rows}, reg_ids)
 
     def test_bladekat_grooving_never_exact_oem(self):
-        with (PKG / "01-EVIDENCE-RECOVERY-MATRIX-111.csv").open(encoding="utf-8", newline="") as handle:
+        with (self.pkg / "01-EVIDENCE-RECOVERY-MATRIX-111.csv").open(encoding="utf-8", newline="") as handle:
             by_id = {r["product_id"]: r for r in csv.DictReader(handle)}
         for pid in BLADEKAT_GROOVING_IDS:
             self.assertEqual(by_id[pid]["exact_oem_documentary_recovered"], "NO")
             self.assertEqual(by_id[pid]["evidence_tier_semantics"], "NEGATIVE_UNRESOLVED")
 
     def test_owner_decision_unchanged_and_no_apply(self):
-        with (PKG / "01-EVIDENCE-RECOVERY-MATRIX-111.csv").open(encoding="utf-8", newline="") as handle:
+        with (self.pkg / "01-EVIDENCE-RECOVERY-MATRIX-111.csv").open(encoding="utf-8", newline="") as handle:
             for row in csv.DictReader(handle):
                 self.assertEqual(row["owner_decision_unchanged"], "REQUEST_MORE_EVIDENCE")
                 self.assertEqual(row["apply_authorization"], "NO")
 
     def test_wave_and_workstream_reconciliation(self):
-        recon = json.loads((PKG / "06-RECONCILIATION.json").read_text(encoding="utf-8"))
+        recon = json.loads((self.pkg / "06-RECONCILIATION.json").read_text(encoding="utf-8"))
         self.assertEqual(recon["status"], "PASS")
         self.assertEqual(recon["open_evidence_request_count"], 111)
         self.assertEqual(recon["documentary_exit_count_in_journals"], 151)
@@ -100,14 +107,14 @@ class TxOwner001Evidence111RecoveryTests(unittest.TestCase):
         self.assertTrue(recon["all_owner_decisions_unchanged_REQUEST_MORE_EVIDENCE"])
 
     def test_physical_manifest_matches_matrix(self):
-        with (PKG / "01-EVIDENCE-RECOVERY-MATRIX-111.csv").open(encoding="utf-8", newline="") as handle:
+        with (self.pkg / "01-EVIDENCE-RECOVERY-MATRIX-111.csv").open(encoding="utf-8", newline="") as handle:
             need = {r["product_id"] for r in csv.DictReader(handle) if r["physical_stock_evidence_required"] == "YES"}
-        with (PKG / "03-PHYSICAL-EVIDENCE-COLLECTION-MANIFEST.csv").open(encoding="utf-8", newline="") as handle:
+        with (self.pkg / "03-PHYSICAL-EVIDENCE-COLLECTION-MANIFEST.csv").open(encoding="utf-8", newline="") as handle:
             manifest = {r["product_id"] for r in csv.DictReader(handle)}
         self.assertEqual(need, manifest)
 
     def test_source_register_provenance_and_empty_urls(self):
-        with (PKG / "02-SOURCE-REGISTER.csv").open(encoding="utf-8", newline="") as handle:
+        with (self.pkg / "02-SOURCE-REGISTER.csv").open(encoding="utf-8", newline="") as handle:
             rows = list(csv.DictReader(handle))
         self.assertGreater(len(rows), 10)
         for row in rows:
@@ -122,9 +129,9 @@ class TxOwner001Evidence111RecoveryTests(unittest.TestCase):
                 )
 
     def test_p1a_groz_chagan_source_ids_linked(self):
-        with (PKG / "01-EVIDENCE-RECOVERY-MATRIX-111.csv").open(encoding="utf-8", newline="") as handle:
+        with (self.pkg / "01-EVIDENCE-RECOVERY-MATRIX-111.csv").open(encoding="utf-8", newline="") as handle:
             by_id = {r["product_id"]: r for r in csv.DictReader(handle)}
-        with (PKG / "02-SOURCE-REGISTER.csv").open(encoding="utf-8", newline="") as handle:
+        with (self.pkg / "02-SOURCE-REGISTER.csv").open(encoding="utf-8", newline="") as handle:
             sources = {r["source_id"]: r for r in csv.DictReader(handle)}
         for pid in P1A_GROZ_IDS:
             row = by_id[pid]
@@ -136,9 +143,9 @@ class TxOwner001Evidence111RecoveryTests(unittest.TestCase):
                 self.assertEqual(sources[sid]["supports_exact_karzar_sku"], "NO")
 
     def test_matrix_source_traceability(self):
-        with (PKG / "01-EVIDENCE-RECOVERY-MATRIX-111.csv").open(encoding="utf-8", newline="") as handle:
+        with (self.pkg / "01-EVIDENCE-RECOVERY-MATRIX-111.csv").open(encoding="utf-8", newline="") as handle:
             matrix = list(csv.DictReader(handle))
-        with (PKG / "02-SOURCE-REGISTER.csv").open(encoding="utf-8", newline="") as handle:
+        with (self.pkg / "02-SOURCE-REGISTER.csv").open(encoding="utf-8", newline="") as handle:
             source_ids = {r["source_id"] for r in csv.DictReader(handle)}
         for row in matrix:
             if row["traceable_source_ids"]:
@@ -146,13 +153,13 @@ class TxOwner001Evidence111RecoveryTests(unittest.TestCase):
                     self.assertIn(sid, source_ids)
 
     def test_semantic_safety_5146_near_model_not_exact(self):
-        with (PKG / "01-EVIDENCE-RECOVERY-MATRIX-111.csv").open(encoding="utf-8", newline="") as handle:
+        with (self.pkg / "01-EVIDENCE-RECOVERY-MATRIX-111.csv").open(encoding="utf-8", newline="") as handle:
             row = next(r for r in csv.DictReader(handle) if r["product_id"] == "5146")
         self.assertEqual(row["exact_oem_documentary_recovered"], "NO")
         self.assertEqual(row["conflicting_evidence_flag"], "YES")
 
     def test_bounded_boundary_not_all_placeholder(self):
-        with (PKG / "05-SEVEN-DOMAIN-TECHNICAL-BOUNDARY-ASSESSMENT.csv").open(encoding="utf-8", newline="") as handle:
+        with (self.pkg / "05-SEVEN-DOMAIN-TECHNICAL-BOUNDARY-ASSESSMENT.csv").open(encoding="utf-8", newline="") as handle:
             kinds = {r["technical_assessment_kind"] for r in csv.DictReader(handle)}
         self.assertIn("BOUNDED_WOOD_VS_METAL_CUTTING_OPEN", kinds)
         self.assertTrue(any(k.startswith("BOUNDED_") for k in kinds))

@@ -115,6 +115,10 @@ rollback_admin() {
     echo "ROLLBACK_FAILED restore failed" >&2
     return 2
   fi
+  if ! python3 "$SCRIPT_DIR/admin_container_spec.py" verify-live-mounts "$STATE_DIR/run-spec.json"; then
+    echo "ROLLBACK_FAILED restored admin mounts mismatch" >&2
+    return 2
+  fi
   if ! karzar_admin_wait_http_readiness "$ADMIN_BASE"; then
     echo "ROLLBACK_FAILED restored admin not ready" >&2
     return 2
@@ -158,6 +162,15 @@ if ! karzar_admin_wait_http_readiness "$ADMIN_BASE"; then
 fi
 
 trap - ERR
+
+if ! python3 "$SCRIPT_DIR/admin_container_spec.py" verify-live-mounts "$STATE_DIR/run-spec.json"; then
+  if rollback_admin "mount_verification_failed"; then
+    echo "DEPLOY_RECOVERED_AFTER_ROLLBACK"
+    exit 3
+  fi
+  echo "MANUAL_RECOVERY_REQUIRED"
+  exit 4
+fi
 
 karzar_admin_assert_unrelated_unchanged "$CENSUS_BEFORE" || {
   echo "DEPLOY_FAILED isolation check after deploy" >&2

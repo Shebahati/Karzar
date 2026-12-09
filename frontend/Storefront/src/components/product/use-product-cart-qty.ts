@@ -14,6 +14,9 @@ export function toCartProductSummary(
     sku: product.sku,
     name: product.name,
     thumbnail: product.thumbnail,
+    ...(product.thumbnail_image_role !== undefined
+      ? { thumbnail_image_role: product.thumbnail_image_role }
+      : {}),
     base_price: product.base_price,
     original_price: product.original_price,
     discount_percent: product.discount_percent,
