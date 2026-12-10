@@ -181,3 +181,45 @@ def test_sql_python_storefront_eligibility_agree():
             assert len(listed) == 1
 
     asyncio.run(run())
+
+
+@pytest.mark.usefixtures("override_database")
+def test_related_products_rank_type_brand_category_and_purchase_readiness():
+    from app.db.models.product_type import ProductType
+
+    async def run():
+        async with TestingSessionLocal() as session:
+            parent = Category(name="Related family", slug="related-family")
+            remote = Category(name="Unrelated family", slug="unrelated-family")
+            brand = Brand(name="Related brand", country="IR", slug="related-brand")
+            kind = ProductType(code="related-test", slug="related-test", name_fa="Test")
+            session.add_all([parent, remote, brand, kind])
+            await session.flush()
+            cat = Category(name="Related leaf", slug="related-leaf", parent_id=parent.id)
+            sibling = Category(name="Sibling leaf", slug="sibling-leaf", parent_id=parent.id)
+            session.add_all([cat, sibling])
+            await session.flush()
+
+            def peer(sku, **kwargs):
+                defaults = dict(category_id=cat.id, slug=sku.lower())
+                defaults.update(kwargs)
+                return _product(sku=sku, **defaults)
+
+            anchor = peer("REL-ANCHOR", brand_id=brand.id, product_type_id=kind.id)
+            best = peer("REL-BEST", brand_id=brand.id, product_type_id=kind.id)
+            unpriced = peer("REL-UNPRICED", brand_id=brand.id, product_type_id=kind.id, base_price=None)
+            other_brand = peer("REL-TYPE", category_id=remote.id, product_type_id=kind.id)
+            exact = peer("REL-EXACT")
+            nearby = peer("REL-NEAR", category_id=sibling.id)
+            unrelated = peer("REL-REMOTE", category_id=remote.id)
+            inactive = peer("REL-INACTIVE", product_type_id=kind.id, is_active=False)
+            deleted = peer("REL-DELETED", product_type_id=kind.id, deleted_at=datetime.now(UTC))
+            session.add_all([anchor, best, unpriced, other_brand, exact, nearby, unrelated, inactive, deleted])
+            await session.commit()
+
+            related = await crud_product.get_related_products(session, anchor.id, limit=20)
+            assert [p.id for p in related] == [best.id, unpriced.id, other_brand.id, exact.id, nearby.id]
+            limited = await crud_product.get_related_products(session, anchor.id, limit=2)
+            assert [p.id for p in limited] == [best.id, unpriced.id]
+
+    asyncio.run(run())
