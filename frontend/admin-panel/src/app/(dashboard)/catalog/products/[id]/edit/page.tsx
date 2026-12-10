@@ -20,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { ProductBrandSelect } from "@/features/catalog/components/product-brand-select";
 import { CategoryLeafCombobox } from "@/features/catalog/components/category-leaf-combobox";
 import { LogisticsReadinessHint } from "@/features/catalog/components/logistics-readiness-hint";
 import { ProductDescriptionEditor } from "@/features/catalog/components/product-description-editor";
@@ -312,18 +313,13 @@ export default function EditProductPage() {
                   control={control}
                   name="brand_id"
                   render={({ field }) => (
-                    <Select value={field.value || ""} onValueChange={field.onChange}>
-                      <SelectTrigger>
-                        <SelectValue placeholder="انتخاب برند" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {(brands ?? []).map((brand) => (
-                          <SelectItem key={brand.id} value={String(brand.id)}>
-                            {brand.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <ProductBrandSelect
+                      value={field.value}
+                      onChange={field.onChange}
+                      brands={brands ?? []}
+                      currentBrand={product.brand}
+                      loading={brandsLoading}
+                    />
                   )}
                 />
               </Field>
