@@ -172,8 +172,10 @@ export function ProductCarousel({
   intervalMs = 3400,
   lead,
   headingId,
+  repeatProducts = true,
 }: {
   products: ProductSummary[];
+  repeatProducts?: boolean;
   isLoading?: boolean;
   variant?: "default" | "featured" | "deal";
   autoPlay?: boolean;
@@ -190,7 +192,9 @@ export function ProductCarousel({
         ? "w-[167px] md:w-[196px]"
         : "w-[210px] sm:w-[250px]";
   const leadWidth = "w-[148px]";
-  const visibleProducts = products.filter(hasPublicProductImage);
+  const visibleProducts = repeatProducts
+    ? products.filter(hasPublicProductImage)
+    : products.filter((p, i) => products.findIndex((other) => other.id === p.id) === i);
 
   if (isLoading) {
     if (isDeal && lead) {
@@ -230,7 +234,9 @@ export function ProductCarousel({
 
   // Duplicate for seamless infinite feel when short lists — lead stays pinned once.
   const loop =
-    visibleProducts.length > 0 && visibleProducts.length < 8
+    !repeatProducts
+      ? visibleProducts
+      : visibleProducts.length > 0 && visibleProducts.length < 8
       ? [...visibleProducts, ...visibleProducts, ...visibleProducts]
       : visibleProducts.length >= 8
         ? [...visibleProducts, ...visibleProducts]
