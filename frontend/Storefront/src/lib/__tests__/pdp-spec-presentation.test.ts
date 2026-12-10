@@ -96,3 +96,35 @@ describe("exact reviewed scalar assertions", () => {
     expect(buildPdpSpecPresentation(spec).rows).toHaveLength(0);
   });
 });
+
+describe("Persian measurement units (#621)", () => {
+  it.each([
+    ["0–6 in", "0–6 اینچ"],
+    ["1/4 inch", "1/4 اینچ"],
+    ['0.01mm/0.0005"', "0.01 میلی‌متر/0.0005 اینچ"],
+    ["۰٫۰۱ μm", "۰٫۰۱ میکرومتر"],
+    ["1 µm", "1 میکرومتر"],
+    ["90°", "90 درجه"],
+    ["2 deg", "2 درجه"],
+    ["25 mm/s", "25 میلی‌متر بر ثانیه"],
+    ["10 N·m", "10 نیوتن‌متر"],
+    ["5 mW", "5 میلی‌وات"],
+    ["5 MW", "5 مگاوات"],
+    ["50 kHz", "50 کیلوهرتز"],
+    ["50 MHz", "50 مگاهرتز"],
+    ["20 °C", "20 درجه سلسیوس"],
+    ["2 mm/rev", "2 mm/rev"],
+  ])("localizes %s without modifying provenance", (raw, expected) => {
+    const input=make([{key:"range",value:raw}]);
+    const before=JSON.stringify(input);
+    const result=buildPdpSpecPresentation(input);
+    expect(result.rows[0]?.value).toBe(expected);
+    expect(result.rows[0]?.sourcePairs).toEqual([{key:"range",value:raw}]);
+    expect(JSON.stringify(input)).toBe(before);
+  });
+  it("preserves industrial identifiers", () => {
+    const input=make([{key:"standard",value:"DIN 862"},{key:"thread",value:"1/4-20 UNC"},{key:"battery_type",value:"CR2032"}]);
+    const result=buildPdpSpecPresentation(input);
+    expect(result.rows.map(r=>r.value)).toEqual(expect.arrayContaining(["DIN 862","1/4-20 UNC","CR2032"]));
+  });
+});
