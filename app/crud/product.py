@@ -456,42 +456,49 @@ async def get_related_products(
     limit: int = 6,
 ) -> list[Product]:
     product = await get_product_by_id(db, product_id)
-    if not product or not product.category_id:
+    if not product or limit <= 0:
         return []
 
-    from app.crud import category as crud_category
-    from app.utils.storefront_catalog import product_sort_clause
+    # Engineering type outranks commerce category; unknown types/brands never
+    # count as matches. Category fallback stays within the immediate family.
+    tiers = []
+    if product.product_type_id is not None:
+        same_type = Product.product_type_id == product.product_type_id
+        if product.brand_id is not None:
+            tiers.append(and_(same_type, Product.brand_id == product.brand_id))
+        tiers.append(same_type)
 
-    categories = await crud_category.get_all_categories(db)
-    by_id = {category.id: category for category in categories}
-    current = by_id.get(product.category_id)
-    if not current:
+    if product.category_id is not None:
+        tiers.append(Product.category_id == product.category_id)
+        categories = await crud_category.get_all_categories(db)
+        current = next((c for c in categories if c.id == product.category_id), None)
+        if current is not None:
+            family_id = current.parent_id if current.parent_id is not None else current.id
+            subtree_ids = await crud_category.get_category_subtree_ids(db, family_id)
+            if subtree_ids:
+                tiers.append(Product.category_id.in_(subtree_ids))
+
+    if not tiers:
         return []
 
-    root_id = current.id
-    while current.parent_id is not None:
-        parent = by_id.get(current.parent_id)
-        if parent is None:
-            break
-        root_id = parent.id
-        current = parent
-
-    subtree_ids = await crud_category.get_category_subtree_ids(db, root_id)
-    if not subtree_ids:
-        return []
-
+    relevance = case(*[(condition, rank) for rank, condition in enumerate(tiers)], else_=len(tiers))
+    purchase_ready = case(
+        (and_(Product.is_available.is_(True), Product.base_price > 0), 0),
+        else_=1,
+    )
     stmt = (
         select(Product)
         .where(
-            and_(
-                Product.deleted_at.is_(None),
-                Product.is_active.is_(True),
-                Product.id != product_id,
-                Product.category_id.in_(subtree_ids),
-            )
+            *storefront_public_product_filters(),
+            Product.id != product_id,
+            or_(*tiers),
         )
         .options(*_product_load_options())
-        .order_by(*product_sort_clause("newest", dialect_name=db.get_bind().dialect.name))
+        .order_by(
+            relevance,
+            purchase_ready,
+            *product_sort_clause("newest", dialect_name=db.get_bind().dialect.name),
+        )
         .limit(limit)
     )
     result = await db.execute(stmt)
