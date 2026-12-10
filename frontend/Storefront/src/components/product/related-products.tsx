@@ -8,5 +8,5 @@ export function RelatedProducts({ productId }: { productId: number }) {
 
   if (!isLoading && !data?.length) return null;
 
-  return <ProductCarousel products={data ?? []} isLoading={isLoading} />;
+  return <ProductCarousel products={data ?? []} isLoading={isLoading} repeatProducts={false} />;
 }
