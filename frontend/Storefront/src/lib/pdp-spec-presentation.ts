@@ -77,7 +77,8 @@ function norm(s: string): string {
 function isLegacyZero(text: string): boolean {
   return /^[-+]?0+(?:\.0+)?(?:\s*(?:mm|میلی[\s‌-]*متر))?$/i.test(normalizeDigits(text));
 }
-function formatScalar(text: string, unit: string | null, key: string): string {
+// Keep the legacy formatter exclusively for matching frozen audit keys.
+function legacyFormatScalar(text: string, unit: string | null, key: string): string {
   const translated = Object.prototype.hasOwnProperty.call(VALUES,text.toLowerCase()) ? VALUES[text.toLowerCase()] : undefined;
   if (translated) return translated;
   if (["standard","model","series","grade","coating","insert_shape","battery","battery_type"].includes(key)) return text;
@@ -86,6 +87,42 @@ function formatScalar(text: string, unit: string | null, key: string): string {
     (_match, digit: string, token: string) => digit + " " + (UNIT_LABELS[token.toLowerCase()] ?? token));
   if (unit && /^[-+±]?\d+(?:\.\d+)?(?:\s*[-~]\s*\d+(?:\.\d+)?)?$/.test(normalizeDigits(value))) {
     value += " " + (UNIT_LABELS[unit.toLowerCase()] ?? unit);
+  }
+  return value;
+}
+
+const DISPLAY_UNITS: Record<string, string> = {
+  mm: "میلی‌متر", cm: "سانتی‌متر", m: "متر", nm: "نانومتر",
+  "µm": "میکرومتر", "μm": "میکرومتر", um: "میکرومتر",
+  in: "اینچ", inch: "اینچ", inches: "اینچ", '"': "اینچ", "″": "اینچ",
+  "°": "درجه", deg: "درجه", degree: "درجه", degrees: "درجه",
+  kg: "کیلوگرم", kgf: "کیلوگرم‌نیرو", g: "گرم", mg: "میلی‌گرم",
+  N: "نیوتن", kN: "کیلونیوتن", "N·m": "نیوتن‌متر", "N⋅m": "نیوتن‌متر",
+  Pa: "پاسکال", kPa: "کیلوپاسکال", MPa: "مگاپاسکال", bar: "بار",
+  V: "ولت", v: "ولت", mV: "میلی‌ولت", A: "آمپر", mA: "میلی‌آمپر",
+  W: "وات", mW: "میلی‌وات", kW: "کیلووات", MW: "مگاوات",
+  Hz: "هرتز", kHz: "کیلوهرتز", MHz: "مگاهرتز", GHz: "گیگاهرتز",
+  hz: "هرتز", khz: "کیلوهرتز",
+  rpm: "دور بر دقیقه", mph: "مایل بر ساعت", "km/h": "کیلومتر بر ساعت",
+  "m/s": "متر بر ثانیه", "mm/s": "میلی‌متر بر ثانیه",
+  "ft/min": "فوت بر دقیقه", "m/min": "متر بر دقیقه",
+  "°C": "درجه سلسیوس", "°F": "درجه فارنهایت", "°c": "درجه سلسیوس", "°f": "درجه فارنهایت",
+};
+const unitPattern = Object.keys(DISPLAY_UNITS).sort((a,b)=>b.length-a.length)
+  .map(token=>token.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|");
+// Unicode digit support; never match inside an identifier or a partial compound unit.
+const measuredUnit = new RegExp(
+  "(?<![\\p{L}\\p{N}_])([0-9۰-۹٠-٩]+(?:[.٫/][0-9۰-۹٠-٩]+)*)\\s*(" + unitPattern +
+  ")(?=$|[\\s×,،؛;()\\]~+-]|/(?:[0-9۰-۹٠-٩]))", "gu",
+);
+function formatScalar(text: string, unit: string | null, key: string): string {
+  const translated = Object.prototype.hasOwnProperty.call(VALUES,text.toLowerCase()) ? VALUES[text.toLowerCase()] : undefined;
+  if (translated) return translated;
+  if (["standard","model","series","grade","coating","insert_shape","battery","battery_type","thread"].includes(key)) return text;
+  const value = text.replace(measuredUnit, (_match, number: string, token: string) =>
+    token === "A" && !/\s/.test(_match) && /\d-\d/.test(text) ? _match : number + " " + DISPLAY_UNITS[token]);
+  if (unit && /^[-+±]?\d+(?:\.\d+)?(?:\s*[-~]\s*\d+(?:\.\d+)?)?$/.test(normalizeDigits(value))) {
+    return value + " " + (DISPLAY_UNITS[unit] ?? unit);
   }
   return value;
 }
@@ -133,16 +170,19 @@ export function buildPdpSpecPresentation(specs: ProductSpecifications | null | u
     if (entry.policy === "SOURCE_REVIEW" && !hasVerifiedScalar(section,key,raw)) { if (plain(raw) !== null || Array.isArray(raw)) issue(section,key,"source_review"); return; }
     let value: string;
     let rawText: string;
+    let legacyValue: string;
     if (typeof raw === "boolean") {
       if (section !== "features") return;
       if (!raw && !verified.has(key)) { issue(section,key,"unverified_negative"); return; }
       rawText = raw ? "true" : "false";
       value = raw ? "دارد" : "ندارد";
+      legacyValue = value;
     } else if (Array.isArray(raw)) {
       const items = raw.map(plain).filter((v): v is string => v !== null);
       if (!items.length) return;
       rawText = items.join("، ");
       value = items.map((v) => formatScalar(v,entry?.unit ?? null,key)).join("، ");
+      legacyValue = items.map((v) => legacyFormatScalar(v,entry?.unit ?? null,key)).join("، ");
     } else {
       const scalar = plain(raw);
       if (scalar === null) return;
@@ -153,10 +193,11 @@ export function buildPdpSpecPresentation(specs: ProductSpecifications | null | u
       }
       rawText = scalar;
       value = formatScalar(scalar,entry.unit,key);
+      legacyValue = legacyFormatScalar(scalar,entry.unit,key);
     }
     const canonical = entry.alias ?? key;
     const label = entryFor(section,canonical)?.label ?? entry.label;
-    const reviewedKey = auditValueKey(label,value);
+    const reviewedKey = auditValueKey(label,legacyValue);
     if (auditedReview.has(reviewedKey)) {
       issue(section,key,"source_review");
       return;
