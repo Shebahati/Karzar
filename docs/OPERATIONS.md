@@ -178,14 +178,15 @@ docker compose exec app alembic downgrade -1   # non-prod first
 
 Never downgrade production past a column-drop without a backup. Prefer forward-fix migrations.
 
-**Live deploy ↔ migration coupling (current architecture):** the API container
-entrypoint (`docker-entrypoint.sh`) always runs `alembic upgrade head` before
-starting the server. On the CR-011 live VPS compose stack this means a normal
-**live deploy currently cannot be authorized independently of pending schema
-migrations**: shipping a new image/tree that includes new Alembic revisions will
-apply those revisions on container start. Do not assume “code-only” live deploy
-is available without changing that entrypoint (out of scope unless Owner orders
-a deliberate split). Review pending revisions before authorizing Deploy Staging.
+**Migration separation:** `docker-entrypoint.sh` calls the migration gate in
+`scripts/ops/karzar_alembic_revision_inspect.py`. In `normal` mode it verifies
+the schema head and forbids `RUN_MIGRATIONS=1`; `recovery` skips migrations
+and is not proof of schema compatibility. Only explicitly authorized
+`authorized-upgrade` mode may apply revisions. Before any API-only release,
+verify the effective runtime settings and live schema head; never assume
+a recovery-mode boot is a migration check. Treat a schema upgrade as a
+separate reviewed change, with backup and restore evidence.
+
 
 ## VPS bootstrap (unique host facts)
 
@@ -204,17 +205,43 @@ DNS A records historically used `api` / `shop` / `admin`. Public shop today is `
 1. CI green on `main` (required checks **`aods`**, **`lint`**, **`test`**; full pytest **coverage ≥ 68%** when the classifier runs backend heavy tier — `pyproject.toml`).
 2. Update [`API_CHANGELOG.md`](API_CHANGELOG.md) if the contract changed.
 3. Owner: set Actions variable `KARZAR_DEPLOY_FREEZE=false` only for the window needed.
-4. Run **Deploy Staging** via GitHub Actions `workflow_dispatch` on `main` — **not** push-auto-deploy (`.github/workflows/deploy-staging.yml`).
-5. Compose on the VPS: `docker compose -f docker-compose.yml -f docker-compose.staging.yml`. Entrypoint runs `alembic upgrade head` (see **Live deploy ↔ migration coupling** above — live deploy applies pending migrations).
+4. For a live host with persistent Home Layout mounts, **do not run Deploy Staging or Deploy Production**. Both legacy full-deploy workflows now reject that topology before live sync or API restart. Never remove the mount to bypass the gate.
+5. Use the reviewed service-specific release procedure, pinned to the intended main SHA; no push-auto-deploy. For the API, verify schema compatibility and effective compose settings before activation (see below).
 6. Smoke: `deploy/staging/scripts/smoke-staging.sh` (`GET /ready`, admin session, checkout against the **configured** provider). Do **not** switch production/staging-live to mock to smoke.
 7. Restore `KARZAR_DEPLOY_FREEZE=true` immediately.
 8. Watch error rate and `/metrics` for 15 minutes.
 
-### Staging source handoff
+### Service-specific release and rollback
+
+- Storefront: [Deploy Storefront Only](operations/DEPLOY_STOREFRONT_ONLY_FA.md),
+  validate-only first, then deploy the identical approved main SHA; verify
+  the live revision, shared layout source, and smoke success.
+- Admin: use the existing mount-preserving Admin-only workflow after checking
+  its current inputs and the live revision; do not rebuild Admin for a Shop-only change.
+- API: there is not yet a generally approved automated API-only workflow.
+  The reviewed [API image release evidence](../audit/merged-backend-image-release-20261103/BACKEND_MERGED_IMAGE_RELEASE_VALIDATION.md)
+  demonstrates isolated image construction and pinning the API service alone.
+  Its historical image IDs and schema revisions are not current instructions.
+  Before activation, capture the current API image ID, effective Compose project,
+  runtime settings and schema head read-only; verify the new image and old-image
+  rollback compatibility on a disposable stack. With separate owner approval,
+  pin the reviewed image and recreate only app (`--no-deps --force-recreate`);
+  never run a database migration as an incidental deploy operation. On failure,
+  pin the previous verified-compatible image and smoke again; do not automatically
+  downgrade the database. Record the per-service SHA/image ID and readiness.
+- For changes spanning multiple services, validate all candidates first and
+  review backward compatibility and ordering. A successful API smoke is not
+  proof of successful Storefront release. Do not retry a blocked full deploy.
+
+Issue #248 phase 1 closes the observed late mount rejection and sync preflight
+gap; it is not acceptance of an automated API rollback or an isolated staging
+promotion. Those require separate rehearsal evidence.
+
+### Staging source handoff (legacy topology only)
 
 **Current (self-hosted local package — Prompt 85 cutover):** GitHub-hosted job enforces `main` + `KARZAR_DEPLOY_FREEZE` only. The `[self-hosted, karzar-vps]` package job fetches `/opt/karzar/mirror/Karzar.git`, checks out `github.sha` into workspace, copies tracked files into `/opt/karzar/incoming/<sha>/tree`, builds Storefront/Admin images on the VPS (`KARZAR_PACKAGE_DRY_RUN=0`), writes `deploy-manifest.sha256` + `HANDOFF_COMPLETE` (`transport=local-package`) and `FRONTEND_IMAGES_HANDOFF_COMPLETE` (`transport=local-package`). No GitHub→VPS SSH is used for source or image handoff.
 
-The deploy job (also `karzar-vps`, `environment: staging`) verifies markers on disk, runs a **fail-closed ownership preflight** (`deploy/staging/scripts/deploy_ownership_preflight.py`) against `/opt/karzar/Karzar` + `/opt/karzar/frontend` using the incoming source tree, then live-rsyncs backend/frontend, loads the prebuilt image bundle, rebuilds/restarts via compose scripts, and smokes. Preflight failure aborts before rsync and does **not** chown/chmod. Job outputs are NOT used to carry manifest SHAs. Cleanup runs on `karzar-vps` after successful deploy only (local `cleanup-incoming-source.sh` with `SSH_HOST` unset). Failed deploys retain `/opt/karzar/incoming/<sha>` for diagnosis.
+The deploy job (also `karzar-vps`, `environment: staging`) verifies markers on disk, runs a **fail-closed ownership preflight** (`deploy/staging/scripts/deploy_ownership_preflight.py`) against `/opt/karzar/Karzar` + `/opt/karzar/frontend` using the incoming source tree, then live-rsyncs backend/frontend, loads the prebuilt image bundle, rebuilds/restarts via compose scripts, and smokes. Preflight checks both destinations and fails before rsync, including on an incomplete rsync dry run; it does **not** chown/chmod. Frontend-generated `test-results/` and `playwright-report/` are excluded from both the dry-run plan and live transfer. Keep operator artifacts outside the managed checkout. Job outputs are NOT used to carry manifest SHAs. Cleanup runs on `karzar-vps` after successful deploy only (local `cleanup-incoming-source.sh` with `SSH_HOST` unset). Failed deploys retain `/opt/karzar/incoming/<sha>` for diagnosis.
 
 Host prep: `/opt/karzar/{incoming,workspace,mirror,logs/deploy}` and deploy-managed content under `/opt/karzar/Karzar` + `/opt/karzar/frontend` owned by `github-runner` (`prepare-self-hosted-dirs.sh`). Secrets/host config (`.env`, `/opt/karzar/.deploy-secrets`, `/etc/nginx`, certs) remain root/host-controlled and are rsync-excluded. Scripts: [`package-incoming-local.sh`](../deploy/staging/scripts/package-incoming-local.sh), [`ensure-git-mirror.sh`](../deploy/staging/scripts/ensure-git-mirror.sh), [`verify-incoming-source.sh`](../deploy/staging/scripts/verify-incoming-source.sh), [`cleanup-incoming-source.sh`](../deploy/staging/scripts/cleanup-incoming-source.sh), [`build-staging-frontend-images.sh`](../deploy/staging/scripts/build-staging-frontend-images.sh), [`load-incoming-frontend-images.sh`](../deploy/staging/scripts/load-incoming-frontend-images.sh), [`deploy_ownership_preflight.py`](../deploy/staging/scripts/deploy_ownership_preflight.py). Dry-run workflow (no live mutate): **Deploy Staging Self-Hosted Package Dry-Run**. Local selftests: `test-package-incoming-local.sh`, `test-delta-rsync-handoff.sh`, `cleanup-incoming-source.sh --selftest`, `test-prebuilt-frontend-handoff.sh`.
 
