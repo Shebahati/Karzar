@@ -45,6 +45,8 @@ karzar_frontend_rsync_excludes() {
     --exclude=node_modules/ \
     --exclude=.next/ \
     --exclude=out/ \
+    --exclude=test-results/ \
+    --exclude=playwright-report/ \
     --exclude=.git/ \
     --exclude=.env \
     --exclude='.env*.local' \
@@ -69,7 +71,7 @@ karzar_tracked_path_allowed() {
     .coverage|*/.coverage) return 1 ;;
     data/uploads|data/uploads/*) return 1 ;;
   esac
-  if [[ "$p" =~ (^|/)(node_modules|\.next|out|\.venv|venv|__pycache__|\.pytest_cache|\.mypy_cache|\.ruff_cache|backups|logs|actions-runner)(/|$) ]]; then
+  if [[ "$p" =~ (^|/)(node_modules|\.next|out|test-results|playwright-report|\.venv|venv|__pycache__|\.pytest_cache|\.mypy_cache|\.ruff_cache|backups|logs|actions-runner)(/|$) ]]; then
     return 1
   fi
   return 0
