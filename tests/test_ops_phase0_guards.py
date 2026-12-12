@@ -164,3 +164,48 @@ def test_offsite_sync_defaults_to_repository_backup_directory():
 
     assert 'ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"' in script
     assert 'LOCAL_DIR="${BACKUP_LOCAL_DIR:-$ROOT_DIR/backups}"' in script
+
+
+def test_legacy_full_deploy_mount_guard_precedes_any_live_mutation():
+    for workflow in ("deploy-staging.yml", "deploy-production.yml"):
+        text = _read(f".github/workflows/{workflow}")
+        assert text.index("check-legacy-deploy-mounts.sh") < text.index("Sync backend →")
+        assert text.index("Ownership preflight (fail-closed before rsync)") < text.index("Sync backend →")
+        frontend = text.split("Sync frontend →")[1].split("Rebuild backend + frontend")[0]
+        assert "--exclude 'test-results/'" in frontend
+        assert "--exclude 'playwright-report/'" in frontend
+
+
+def test_legacy_mount_guard_blocks_shop_and_admin_and_inspection_failure(tmp_path):
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    docker = fake_bin / "docker"
+    docker.write_text(
+        """#!/usr/bin/env bash
+if [[ "$1" == container ]]; then
+  printf 'karzar_shop\\nkarzar_admin\\n'
+elif [[ "$1" == inspect ]]; then
+  [[ "${FAIL_INSPECT:-0}" == 0 ]] || exit 1
+  if [[ "${@: -1}" == "$MOUNTED" ]]; then
+    printf '/app/runtime/home-layout\\n'
+  fi
+else
+  exit 99
+fi
+""",
+        encoding="utf-8",
+    )
+    docker.chmod(0o755)
+    script = ROOT / "deploy/staging/scripts/check-legacy-deploy-mounts.sh"
+    env = dict(os.environ, PATH=f"{fake_bin}{os.pathsep}{os.environ['PATH']}")
+    for mounted in ("karzar_shop", "karzar_admin", ""):
+        result = subprocess.run(
+            ["bash", str(script)], env=dict(env, MOUNTED=mounted),
+            capture_output=True, text=True, check=False,
+        )
+        assert result.returncode == (5 if mounted else 0)
+    result = subprocess.run(
+        ["bash", str(script)], env=dict(env, MOUNTED="", FAIL_INSPECT="1"),
+        capture_output=True, text=True, check=False,
+    )
+    assert result.returncode == 5

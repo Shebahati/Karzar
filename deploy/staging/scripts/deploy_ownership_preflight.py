@@ -8,6 +8,7 @@ Exit 0 = PASS, nonzero = FAIL.
 from __future__ import annotations
 
 import argparse
+from fnmatch import fnmatchcase
 import os
 import pwd
 import grp
@@ -78,6 +79,27 @@ RSYNC_EXCLUDES = (
     ".coverage",
     "actions-runner/",
 )
+
+
+# Keep this exact list aligned with both workflows' frontend rsync.
+FRONTEND_RSYNC_EXCLUDES = (
+    "node_modules/",
+    ".next/",
+    "out/",
+    ".git/",
+    ".env",
+    ".env*.local",
+    "test-results/",
+    "playwright-report/",
+)
+
+
+def is_frontend_excluded(rel: str) -> bool:
+    return any(
+        fnmatchcase(component, pattern.rstrip("/"))
+        for component in Path(rel).parts
+        for pattern in FRONTEND_RSYNC_EXCLUDES
+    )
 
 
 @dataclass
@@ -292,6 +314,7 @@ def scan_unexpected_root_ownership(
     stat_fn: StatFn,
     access_fn: AccessFn | None = None,
     walk_fn: Callable[[Path], Iterable[Path]] | None = None,
+    excluded: Callable[[str], bool] = is_excluded,
 ) -> tuple[list[Finding], int]:
     findings: list[Finding] = []
     checked = 0
@@ -303,14 +326,14 @@ def scan_unexpected_root_ownership(
         for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
             # Prune excluded directories early
             rel_dir = _rel_under(root, Path(dirpath))
-            if is_excluded(rel_dir + "/") or is_excluded(rel_dir):
+            if excluded(rel_dir + "/") or excluded(rel_dir):
                 dirnames[:] = []
                 continue
             # Mutate dirnames to skip excluded children
             keep = []
             for d in dirnames:
-                child_rel = f"{rel_dir}/{d}".lstrip("./") if rel_dir not in ("", ".") else d
-                if is_excluded(child_rel) or is_excluded(child_rel + "/"):
+                child_rel = f"{rel_dir}/{d}" if rel_dir not in ("", ".") else d
+                if excluded(child_rel) or excluded(child_rel + "/"):
                     continue
                 keep.append(d)
             dirnames[:] = keep
@@ -321,12 +344,8 @@ def scan_unexpected_root_ownership(
     walker = walk_fn or default_walk
     for path in walker(live_root):
         rel = _rel_under(live_root, path)
-        if is_excluded(rel):
+        if excluded(rel):
             continue
-        if not is_managed_rel(rel) and rel not in ("", "."):
-            # Still check top-level managed files; skip deep unmanaged
-            if "/" in rel:
-                continue
         meta = stat_fn(path)
         if not meta.exists:
             continue
@@ -427,7 +446,10 @@ def rsync_dry_run_plan(
     proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
     # dry-run can return 23 when dest has permission issues — still parse stdout
     deleting, transferring = parse_rsync_itemize(proc.stdout)
-    return deleting, transferring, proc.stderr
+    error = proc.stderr
+    if proc.returncode != 0:
+        error = f"rsync exited {proc.returncode}: {error}"
+    return deleting, transferring, error
 
 
 def assess_rsync_hazards(
@@ -438,6 +460,8 @@ def assess_rsync_hazards(
     access_fn: AccessFn,
     use_rsync: bool = True,
     dry_run_fn: Callable[[Path, Path], tuple[list[str], list[str], str]] | None = None,
+    excludes: Iterable[str] = RSYNC_EXCLUDES,
+    excluded: Callable[[str], bool] = is_excluded,
 ) -> tuple[list[Finding], int, int, int]:
     findings: list[Finding] = []
     undeletable = 0
@@ -446,14 +470,16 @@ def assess_rsync_hazards(
 
     if use_rsync:
         if dry_run_fn is None:
-            deleting, transferring, _err = rsync_dry_run_plan(source_tree, live_root)
+            deleting, transferring, _err = rsync_dry_run_plan(source_tree, live_root, excludes=excludes)
         else:
             deleting, transferring, _err = dry_run_fn(source_tree, live_root)
+        if _err.strip():
+            findings.append(Finding(str(live_root), "-", "-", "-", "inspect", f"rsync dry-run failed: {_err.strip()}"))
     else:
         deleting, transferring = [], []
 
     for rel in deleting:
-        if is_excluded(rel):
+        if excluded(rel):
             continue
         dest = live_root / rel
         checked += 1
@@ -474,7 +500,7 @@ def assess_rsync_hazards(
             )
 
     for rel in transferring:
-        if is_excluded(rel):
+        if excluded(rel):
             continue
         dest = live_root / rel
         checked += 1
@@ -519,7 +545,7 @@ def suggest_remediation(findings: list[Finding]) -> list[str]:
     ]
     seen: set[str] = set()
     for f in findings:
-        if f.path == "(process)":
+        if f.path == "(process)" or f.required_operation == "inspect":
             continue
         if f.path in seen:
             continue
@@ -589,10 +615,47 @@ def run_preflight(
         result.objects_checked += n_hz
         result.undeletable = undeletable
         result.unreplaceable = unreplaceable
+    elif cfg.use_rsync_dry_run and source is not None:
+        result.findings.append(Finding(str(source), "-", "-", "-", "inspect", "source tree missing"))
     elif cfg.use_rsync_dry_run and source is None:
         result.summary_lines.append(
             "NOTE: source_tree/GITHUB_SHA not set — skipped rsync dry-run delete/replace plan"
         )
+
+    # Frontend is an independent rsync destination, with its own excludes.
+    # A missing source must stop before any sync, not after backend mutation.
+    fe_findings, n_fe = scan_unexpected_root_ownership(
+        cfg.frontend_root,
+        runner_uid=uid,
+        stat_fn=stat_fn,
+        access_fn=access_fn,
+        excluded=is_frontend_excluded,
+    )
+    result.findings.extend(fe_findings)
+    result.objects_checked += n_fe
+    result.unexpected_ownership += sum(
+        1 for f in fe_findings if "ownership" in f.failure_reason or f.required_operation == "own"
+    )
+    if source is not None and cfg.use_rsync_dry_run:
+        frontend_source = source / "frontend"
+        if not frontend_source.is_dir():
+            result.findings.append(
+                Finding(str(frontend_source), "-", "-", "-", "inspect", "frontend source missing")
+            )
+        elif cfg.frontend_root.is_dir():
+            hz, n, ud, ur = assess_rsync_hazards(
+                cfg.frontend_root,
+                frontend_source,
+                stat_fn=stat_fn,
+                access_fn=access_fn,
+                dry_run_fn=dry_run_fn,
+                excludes=FRONTEND_RSYNC_EXCLUDES,
+                excluded=is_frontend_excluded,
+            )
+            result.findings.extend(hz)
+            result.objects_checked += n
+            result.undeletable += ud
+            result.unreplaceable += ur
 
     # Deduplicate by path+operation
     uniq: dict[tuple[str, str], Finding] = {}

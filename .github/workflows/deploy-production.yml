@@ -85,6 +85,17 @@ jobs:
           name: production-src-${{ github.sha }}
           path: ${{ runner.temp }}/production-src
 
+      - name: Reject legacy deploy with persistent Home Layout
+        run: bash "${{ runner.temp }}/production-src/deploy/staging/scripts/check-legacy-deploy-mounts.sh"
+
+      - name: Ownership preflight (fail-closed before rsync)
+        run: |
+          set -euo pipefail
+          SRC="${{ runner.temp }}/production-src"
+          python3 "$SRC/deploy/staging/scripts/deploy_ownership_preflight.py" \
+            --expected-user github-runner \
+            --source-tree "$SRC"
+
       - name: Sync backend → /opt/karzar/Karzar
         run: |
           set -euo pipefail
@@ -92,7 +103,7 @@ jobs:
           rsync -a --delete \
             --exclude '.git/' \
             --exclude '.github/' \
-            --exclude 'frontend/' \
+            --exclude '/frontend/' \
             --exclude '.venv/' \
             --exclude 'venv/' \
             --exclude '__pycache__/' \
@@ -119,6 +130,8 @@ jobs:
             --exclude 'node_modules/' \
             --exclude '.next/' \
             --exclude 'out/' \
+            --exclude 'test-results/' \
+            --exclude 'playwright-report/' \
             --exclude '.git/' \
             --exclude '.env' \
             --exclude '.env*.local' \

@@ -58,6 +58,9 @@ jobs:
           ref: ${{ github.sha }}
           path: workflow-src
 
+      - name: Reject legacy deploy with persistent Home Layout
+        run: bash workflow-src/deploy/staging/scripts/check-legacy-deploy-mounts.sh
+
       - name: Ensure mirror + local package into incoming
         env:
           GITHUB_SHA: ${{ github.sha }}
@@ -146,6 +149,9 @@ jobs:
           test -f "$IN/frontend-images/frontend-images.sha256"
           bash "$IN/tree/deploy/staging/scripts/load-incoming-frontend-images.sh"
 
+      - name: Recheck legacy deploy mounts before live sync
+        run: bash "/opt/karzar/incoming/${{ github.sha }}/tree/deploy/staging/scripts/check-legacy-deploy-mounts.sh"
+
       # Fail-closed ownership/writability gate. Must run after incoming verify and
       # before any live rsync or container rebuild. Does NOT chown/chmod.
       - name: Ownership preflight (fail-closed before rsync)
@@ -202,6 +208,8 @@ jobs:
             --exclude 'node_modules/' \
             --exclude '.next/' \
             --exclude 'out/' \
+            --exclude 'test-results/' \
+            --exclude 'playwright-report/' \
             --exclude '.git/' \
             --exclude '.env' \
             --exclude '.env*.local' \
