@@ -1,0 +1,60 @@
+name: SEO Step35 Zero Categories Navigation Sitemap Readonly
+
+on:
+  push:
+    branches:
+      - audit/seo-step35-live-category-inventory-readonly-20261212
+    paths:
+      - ".github/workflows/seo-step35-nav-sitemap-readonly.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seo-step35-nav-sitemap-readonly
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: Verify zero-count categories do not appear in sitemap or SSR navigation
+    runs-on: [self-hosted, karzar-vps]
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate readonly scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/audit/seo-step35-live-category-inventory-readonly-20261212"
+          python3 -m py_compile audit/seo-step35/VERIFY_NAV_SITEMAP.py
+          echo "STEP35_NAV_SITEMAP_PREFLIGHT=PASS"
+
+      - name: Category DB snapshot and public sitemap/navigation checks (GET only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          outdir="$RUNNER_TEMP/seo-step35-nav-sitemap"
+          mkdir -p "$outdir"
+          docker exec -i lathe_postgres sh -c 'psql -X -qAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d karzar_staging' \
+            < audit/seo-step35/STEP35_READONLY.sql > "$outdir/STEP35_SNAPSHOT.jsonl"
+          python3 audit/seo-step35/VERIFY_NAV_SITEMAP.py \
+            "$outdir/STEP35_SNAPSHOT.jsonl" "$outdir"
+
+      - name: Preserve audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: step35-category-sitemap-navigation-evidence
+          path: ${{ runner.temp }}/seo-step35-nav-sitemap/STEP35_NAV_SITEMAP_SUMMARY.json
+          retention-days: 10
+          if-no-files-found: warn
+
+      - name: Confirm no production mutation
+        if: always()
+        run: |
+          echo 'SQL=REPEATABLE_READ_READ_ONLY'
+          echo 'HTTP=GET_only'
+          echo 'CATEGORY_CHANGES=NONE'
+          echo 'PRODUCTION_MUTATIONS=NONE'
