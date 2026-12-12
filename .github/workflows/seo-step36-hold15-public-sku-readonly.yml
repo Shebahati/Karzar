@@ -1,0 +1,78 @@
+name: SEO Step36 P1 HOLD-15 Live Catalog Readonly
+
+on:
+  push:
+    branches:
+      - audit/seo-step36-hold15-catalog-readonly-20261212
+    paths:
+      - ".github/workflows/seo-step36-hold15-public-sku-readonly.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seo-step36-hold15-readonly
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: 15 P1 HOLD category SKU census | no writes
+    runs-on: [self-hosted, karzar-vps]
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Validate scope and safe SQL transaction
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/audit/seo-step36-hold15-catalog-readonly-20261212"
+          grep -q '^BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;' audit/seo-step36-hold15/LIVE_PUBLIC_SKUS_READONLY.sql
+          echo "STEP36_HOLD15_PREFLIGHT=PASS"
+
+      - name: Capture current public SKU corpus using READ ONLY SQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          outdir="$RUNNER_TEMP/seo-step36-hold15"
+          mkdir -p "$outdir"
+          chmod 700 "$outdir"
+          docker exec -i lathe_postgres sh -c 'psql -X -qAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d karzar_staging' \
+            < audit/seo-step36-hold15/LIVE_PUBLIC_SKUS_READONLY.sql \
+            > "$outdir/STEP36_HOLD15_PUBLIC_SKUS.jsonl"
+          python3 - "$outdir/STEP36_HOLD15_PUBLIC_SKUS.jsonl" <<'PY'
+          import json,sys,collections
+          rows=[json.loads(line) for line in open(sys.argv[1],encoding="utf-8") if line.strip()]
+          assert rows[0]["type"]=="audit_metadata"
+          assert rows[0]["read_only"]=="on" and rows[0]["database"]=="karzar_staging"
+          assert len(rows[0]["target_ids"])==15
+          products=[x for x in rows if x["type"]=="sku"]
+          assert len(products)>1000 and len(products)<5000,(len(products),"unexpected SKU census size")
+          assert len({p["id"] for p in products})==len(products)
+          counts=collections.Counter(p["category_id"] for p in products)
+          print("STEP36_HOLD15_LIVE_SCOPE "+json.dumps({
+            "products":len(products),"direct_category_count":len(counts),
+            "positive_price_and_available":sum(p["positive_price"] and p["available"] for p in products),
+            "database_readonly":True,
+            "released_shop_rev":"not_asserted_no_code_deploy"
+          },ensure_ascii=False),flush=True)
+          PY
+
+      - name: Preserve exact row evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: step36-hold15-current-public-skus
+          path: ${{ runner.temp }}/seo-step36-hold15/STEP36_HOLD15_PUBLIC_SKUS.jsonl
+          retention-days: 10
+          if-no-files-found: warn
+
+      - name: Confirm write boundary
+        if: always()
+        run: |
+          echo 'SQL_TRANSACTION=REPEATABLE_READ_READ_ONLY'
+          echo 'PRODUCTION_MUTATIONS=NONE'
+          echo 'CATEGORY_MOVES=NONE'
+          echo 'URL_CHANGES=NONE'
