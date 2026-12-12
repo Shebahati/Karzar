@@ -18,7 +18,7 @@ import re
 import sys
 import time
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote
+from urllib.parse import quote, unquote, urlsplit
 from urllib.request import Request, urlopen
 
 INPUT = Path(sys.argv[1])
@@ -60,9 +60,12 @@ def html_check(row):
     p = HeadInfo()
     try: p.feed(body)
     except Exception: pass
-    canonical = len(p.canonicals)==1 and (
-        p.canonicals[0].rstrip("/") == target.rstrip("/")
-        or p.canonicals[0].rstrip("/") == (PUBLIC_URL+slug).rstrip("/")
+    can_url = urlsplit(p.canonicals[0]) if len(p.canonicals)==1 else None
+    canonical = bool(
+        can_url and can_url.scheme == "https"
+        and can_url.netloc.lower() == "www.karzartools.com"
+        and unquote(can_url.path).rstrip("/") == ("/categories/" + slug).rstrip("/")
+        and not can_url.query and not can_url.fragment
     )
     xrobots = headers.get("X-Robots-Tag", "")
     noindex = any("noindex" in x.lower() for x in p.robots+[xrobots])
@@ -81,8 +84,7 @@ def write_csv(name, rows):
         writer.writeheader()
         for row in rows:
             # Guard Excel CSV formula injection for editable fields.
-            writer.writerow({key:("'",value) if False else
-                             ("'"+value if isinstance(value,str) and value.startswith(("=","+","-","@")) else value)
+            writer.writerow({key:("'"+value if isinstance(value,str) and value.startswith(("=","+","-","@")) else value)
                              for key,value in row.items()})
 
 def main():
