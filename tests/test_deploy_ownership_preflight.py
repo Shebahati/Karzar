@@ -22,6 +22,7 @@ from deploy_ownership_preflight import (  # noqa: E402
     check_runner_identity,
     format_report,
     is_excluded,
+    is_frontend_excluded,
     is_managed_rel,
     parse_rsync_itemize,
     run_preflight,
@@ -269,7 +270,7 @@ def test_pass_all_runner_owned(tmp_path: Path, monkeypatch):
     fe = tmp_path / "frontend"
     incoming = tmp_path / "incoming"
     src = incoming / "abc" / "tree"
-    for d in (live / "app", live / "deploy", fe, src / "app"):
+    for d in (live / "app", live / "deploy", fe, src / "app", src / "frontend"):
         d.mkdir(parents=True)
     (src / "app" / "x.py").write_text("ok", encoding="utf-8")
     (live / "app" / "x.py").write_text("ok", encoding="utf-8")
@@ -354,6 +355,7 @@ def test_historical_failure_model_preflight_before_rsync(tmp_path: Path, monkeyp
         live / "services" / "gsc_mcp",
         live / "audit" / "insize-price-20-x",
         src / "services" / "gsc_mcp",
+        src / "frontend",
         fe,
         incoming,
     ):
@@ -435,5 +437,39 @@ def test_historical_failure_model_preflight_before_rsync(tmp_path: Path, monkeyp
         or result.unreplaceable >= 1
         or result.unexpected_ownership >= 1
     )
-    # Preflight may call dry-run plan once; never mutates (no real rsync).
-    assert rsync_invoked["n"] == 1
+    # Both destinations are checked; never mutates (no real rsync).
+    assert rsync_invoked["n"] == 2
+
+
+def test_frontend_generated_artifacts_excluded_but_source_is_not():
+    assert is_frontend_excluded("Storefront/test-results/.last-run.json")
+    assert is_frontend_excluded("admin-panel/playwright-report/index.html")
+    assert is_frontend_excluded("Storefront/.env.production.local")
+    assert not is_frontend_excluded("Storefront/src/test-results.ts")
+    assert not is_frontend_excluded("Storefront/src/app/page.tsx")
+
+
+def test_frontend_root_owned_source_is_detected(tmp_path):
+    fe = tmp_path / "frontend"
+    bad = fe / "Storefront" / "src" / "page.tsx"
+    artifact = fe / "Storefront" / "test-results" / ".last-run.json"
+    for path in (bad, artifact):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x")
+    findings, _ = scan_unexpected_root_ownership(
+        fe,
+        runner_uid=1000,
+        stat_fn=lambda p: _meta(p, uid=0 if p in (bad, artifact) else 1000, is_dir=p.is_dir()),
+        excluded=is_frontend_excluded,
+    )
+    assert {f.path for f in findings} == {str(bad)}
+
+
+def test_incomplete_rsync_dry_run_fails_closed(tmp_path):
+    findings, *_ = assess_rsync_hazards(
+        tmp_path, tmp_path,
+        stat_fn=lambda p: _meta(p, uid=1000),
+        access_fn=lambda p, mode: True,
+        dry_run_fn=lambda s, d: ([], [], "rsync exited 23: Permission denied"),
+    )
+    assert any("rsync dry-run failed" in f.failure_reason for f in findings)
