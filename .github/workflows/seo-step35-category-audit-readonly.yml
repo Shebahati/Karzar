@@ -1,0 +1,71 @@
+name: SEO Step35 Live Category Inventory Readonly
+
+# Ephemeral audit branch only. No PR merge, deploy, SQL writes or category mutations.
+on:
+  push:
+    branches:
+      - audit/seo-step35-live-category-inventory-readonly-20261212
+    paths:
+      - ".github/workflows/seo-step35-category-audit-readonly.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seo-step35-live-inventory-readonly
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: 77-step SEO 35 | all category subtree + HTTP evidence
+    runs-on: [self-hosted, karzar-vps]
+    timeout-minutes: 12
+    steps:
+      - name: Checkout only audit-branch source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Validate scope and live service identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/audit/seo-step35-live-category-inventory-readonly-20261212"
+          python3 -m py_compile audit/seo-step35/ANALYZE_READONLY.py
+          echo "STEP35_RELEASED_SHOP_REVISION=$(docker inspect karzar_shop --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}')"
+          echo "STEP35_AUDIT_BRANCH_SHA=$GITHUB_SHA"
+          test "$(docker inspect karzar_shop --format '{{.State.Running}}')" = "true"
+          echo "STEP35_PREFLIGHT=PASS"
+
+      - name: Read category subtree with transaction-level SQL read-only protection
+        shell: bash
+        run: |
+          set -euo pipefail
+          outdir="$RUNNER_TEMP/seo-step35-categories"
+          mkdir -p "$outdir"
+          chmod 700 "$outdir"
+          docker exec -i lathe_postgres sh -c 'psql -X -qAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d karzar_staging' \
+            < audit/seo-step35/STEP35_READONLY.sql > "$outdir/STEP35_LIVE_DB_JSONL.jsonl"
+          chmod 600 "$outdir/STEP35_LIVE_DB_JSONL.jsonl"
+          python3 audit/seo-step35/ANALYZE_READONLY.py \
+            "$outdir/STEP35_LIVE_DB_JSONL.jsonl" "$outdir"
+
+      - name: Upload all category decisions and summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: step35-category-census-and-decisions
+          path: ${{ runner.temp }}/seo-step35-categories/
+          if-no-files-found: warn
+          retention-days: 10
+
+      - name: Confirm read-only operational boundary
+        if: always()
+        shell: bash
+        run: |
+          echo 'SQL_TRANSACTION=REPEATABLE_READ_READ_ONLY'
+          echo 'HTTP_METHODS=GET_only'
+          echo 'DOCKER_COMMANDS=inspect_and_readonly_psql'
+          echo 'PRODUCTION_MUTATIONS=NONE'
+          echo 'CATEGORY_DELETIONS=NONE'
+          echo 'REDIRECT_CHANGES=NONE'
