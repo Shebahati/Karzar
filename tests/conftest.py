@@ -14,6 +14,7 @@ os.environ.setdefault("ADMIN_STEP_UP_PIN", "93827461")
 os.environ["ENABLE_API_DOCS"] = "false"
 os.environ["ALLOW_PUBLIC_REGISTER"] = "true"
 os.environ["OTP_DEV_ECHO"] = "true"
+os.environ["CATALOG_MANAGER_ENABLED"] = "false"
 os.environ["SMS_PROVIDER"] = "console"
 os.environ["PAYMENT_PROVIDER"] = "mock"
 # Suite exercises the purchase path; production default remains false.

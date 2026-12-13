@@ -40,7 +40,7 @@ class PermissionPolicyTests(unittest.TestCase):
             self.assertFalse(has_permission("catalog_manager", permission))
 
     def test_prospective_enabled_catalog_role_denies_category_and_knowledge(self):
-        with patch("app.core.permissions._ENABLED_ROLES", frozenset({"catalog_manager", "super_admin"})):
+        with patch("app.core.permissions.settings.CATALOG_MANAGER_ENABLED", True):
             for permission in (
                 Permission.CATEGORY_READ,
                 Permission.CATEGORY_METADATA_UPDATE,
@@ -54,6 +54,18 @@ class PermissionPolicyTests(unittest.TestCase):
                 self.assertTrue(has_permission("super_admin", permission))
             for permission in CATALOG_MANAGER_PERMISSIONS:
                 self.assertTrue(has_permission("catalog_manager", permission))
+
+    def test_rollout_does_not_change_other_roles_and_checks_every_grant(self):
+        for enabled in (False, True):
+            with patch("app.core.permissions.settings.CATALOG_MANAGER_ENABLED", enabled):
+                self.assertEqual(is_role_enabled("catalog_manager"), enabled)
+                for role in ("super_admin", "b2b_customer", "b2c_customer"):
+                    self.assertTrue(is_role_enabled(role))
+                for permission in Permission:
+                    self.assertEqual(
+                        has_permission("catalog_manager", permission),
+                        enabled and permission in CATALOG_MANAGER_PERMISSIONS,
+                    )
 
     def test_unknown_roles_permissions_and_wildcards_are_denied(self):
         for role in ("", "unknown", "SUPER_ADMIN", "super_admin ", None, []):

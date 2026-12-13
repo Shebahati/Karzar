@@ -1,7 +1,9 @@
-"""Explicit staff permissions; the catalog role is provisioned in later RBAC phases."""
+"""Explicit staff permissions and restricted-role rollout gate."""
 
 from enum import StrEnum
 from types import MappingProxyType
+
+from app.core.config import settings
 
 
 class Permission(StrEnum):
@@ -60,14 +62,16 @@ ROLE_PERMISSIONS = MappingProxyType(
     }
 )
 
-# RBAC-02: reserve the new role and its intended grants, but explicitly keep it
-# dormant until backend isolation, provisioning and frontend checks are complete.
-_ENABLED_ROLES = frozenset({"super_admin", "b2b_customer", "b2c_customer"})
+# Existing roles stay enabled. Catalog staff need explicit deployment opt-in.
+_BASE_ENABLED_ROLES = frozenset({"super_admin", "b2b_customer", "b2c_customer"})
 
 
 def is_role_enabled(role: str) -> bool:
     """Return whether this known role may authenticate in the current phase."""
-    return isinstance(role, str) and role in _ENABLED_ROLES
+    return isinstance(role, str) and (
+        role in _BASE_ENABLED_ROLES
+        or (role == "catalog_manager" and settings.CATALOG_MANAGER_ENABLED)
+    )
 
 
 def has_permission(role: str, permission: Permission | str) -> bool:

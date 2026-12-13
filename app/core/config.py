@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     STEP_UP_ATTEMPT_WINDOW_SECONDS: int = Field(default=300, ge=30, le=3600)
     AUTH_MAX_ATTEMPTS: int = Field(default=10, ge=1, le=100)
     AUTH_ATTEMPT_WINDOW_SECONDS: int = Field(default=300, ge=30, le=3600)
+    # Rollout/kill switch for the restricted admin role. Account activation is separate.
+    CATALOG_MANAGER_ENABLED: bool = False
     OTP_EXPIRE_SECONDS: int = Field(default=120, ge=60, le=600)
     OTP_DEV_ECHO: bool = False
     OTP_MESSAGE_TEMPLATE: str = "کد ورود شما به کارزار: {code}"

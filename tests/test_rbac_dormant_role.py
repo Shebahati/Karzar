@@ -117,6 +117,27 @@ class DormantRoleTests(IsolatedAsyncioTestCase):
             delete.assert_not_awaited()
         db.commit.assert_not_awaited()
 
+    async def test_password_reset_does_not_mutate_dormant_account(self):
+        user = _user()
+        db = _db(user)
+        with patch.object(otp_service.crud_otp, "create_otp_code", new_callable=AsyncMock) as create, patch.object(
+            otp_service.crud_otp, "get_valid_otp", new_callable=AsyncMock, return_value=object()
+        ), patch.object(
+            otp_service.crud_otp, "delete_otp", new_callable=AsyncMock
+        ) as delete, patch.object(
+            otp_service, "get_password_hash_async", new_callable=AsyncMock
+        ) as hash_password:
+            with self.assertRaises(ValueError):
+                await otp_service.request_password_reset(db, user.phone_number)
+            with self.assertRaises(ValueError):
+                await otp_service.confirm_password_reset(
+                    db, phone=user.phone_number, code="123456", new_password="unused-new-password"
+                )
+            create.assert_not_awaited()
+            delete.assert_not_awaited()
+            hash_password.assert_not_awaited()
+            db.commit.assert_not_awaited()
+
     async def test_refresh_endpoint_rejects_dormant_subject(self):
         from app.schemas.auth import RefreshTokenRequest
 

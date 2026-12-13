@@ -73,7 +73,7 @@ def test_catalog_statistics(valid_product_data, super_admin_headers, monkeypatch
     assert response.status_code == 200
     assert response.json() == expected
 
-    monkeypatch.setattr(permissions, "_ENABLED_ROLES", permissions._ENABLED_ROLES | {"catalog_manager"})
+    monkeypatch.setattr(permissions.settings, "CATALOG_MANAGER_ENABLED", True)
     original_admin = app.dependency_overrides.pop(get_current_super_admin)
 
     async def catalog_actor():

@@ -91,7 +91,7 @@ async def request_password_reset(db: AsyncSession, phone: str) -> OtpRequestResp
         select(User).where(User.phone_number == phone, User.deleted_at.is_(None))
     )
     user = result.scalars().first()
-    if user is None:
+    if user is None or not is_role_enabled(user.role):
         raise ValueError("No account found for this phone number")
 
     code = _generate_otp_code()
@@ -132,7 +132,7 @@ async def confirm_password_reset(
     otp = await crud_otp.get_valid_otp(db, phone, code, purpose=OtpPurpose.PASSWORD_RESET)
     if not otp:
         raise ValueError("Invalid or expired reset code")
-    if user is None or not user.is_active:
+    if user is None or not user.is_active or not is_role_enabled(user.role):
         raise ValueError("No active account found for this phone number")
 
     user.hashed_password = await get_password_hash_async(new_password)
