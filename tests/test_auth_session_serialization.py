@@ -11,9 +11,10 @@ from app.crud import platform as crud_platform
 from app.db.models.user import User, UserRole
 from app.schemas.auth import RefreshTokenRequest
 from app.services.auth_token_service import issue_auth_tokens, lock_auth_user, logout_user
-from conftest import USE_POSTGRES_TESTS, TestingSessionLocal
 from fastapi import HTTPException, Response
 from sqlalchemy.dialects import postgresql
+
+from tests.conftest import USE_POSTGRES_TESTS, TestingSessionLocal
 
 
 def test_user_lock_query_reloads_identity():
