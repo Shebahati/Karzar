@@ -44,12 +44,8 @@ CATALOG_MANAGER_PERMISSIONS = frozenset(
         Permission.CATALOG_IMAGES_MANAGE,
         Permission.CATALOG_STATS_READ,
         Permission.CATALOG_PUBLIC_PRICE_READ,
-        Permission.CATEGORY_READ,
-        Permission.CATEGORY_METADATA_UPDATE,
         Permission.CMS_READ,
         Permission.CMS_DRAFT_UPDATE,
-        Permission.KNOWLEDGE_READ,
-        Permission.KNOWLEDGE_DRAFT_UPDATE,
     }
 )
 
