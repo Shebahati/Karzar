@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.permissions import is_role_enabled
 from app.core.security import get_password_hash_async
 from app.crud import otp as crud_otp
 from app.db.models.content import OtpPurpose
@@ -70,6 +71,8 @@ async def verify_otp(db: AsyncSession, phone: str, code: str) -> OtpVerifyRespon
         await db.refresh(user)
     elif not user.is_active:
         raise ValueError("Inactive user account")
+    elif not is_role_enabled(user.role):
+        raise ValueError("Role is not enabled")
 
     await crud_otp.delete_otp(db, otp)
     tokens = await issue_auth_tokens(db, user)

@@ -10,6 +10,7 @@ from app.core.auth_cookies import REFRESH_COOKIE_NAME, clear_auth_cookies, set_a
 from app.core.config import settings
 from app.core.errors import ErrorCode, api_error
 from app.core.logging import get_logger
+from app.core.permissions import is_role_enabled
 from app.core.rate_limit import get_rate_limiter, reset_in_memory_limiter
 from app.core.security import (
     create_step_up_token,
@@ -192,6 +193,13 @@ async def login(
             message="Inactive user account",
         )
 
+    if not is_role_enabled(user.role):
+        raise api_error(
+            status.HTTP_403_FORBIDDEN,
+            error_code=ErrorCode.FORBIDDEN,
+            message="Role is not enabled",
+        )
+
     await _clear_auth_failures(throttle_key)
     tokens = await issue_auth_tokens(db, user)
     await db.commit()
@@ -266,7 +274,7 @@ async def refresh_token(
             select(User).where(User.id == row.user_id, User.deleted_at.is_(None))
         )
     ).scalars().first()
-    if user is None or not user.is_active:
+    if user is None or not user.is_active or not is_role_enabled(user.role):
         raise api_error(
             status.HTTP_401_UNAUTHORIZED,
             error_code=ErrorCode.UNAUTHORIZED,

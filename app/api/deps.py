@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth_cookies import ACCESS_COOKIE_NAME
 from app.core.errors import ErrorCode, api_error
+from app.core.permissions import Permission, has_permission, is_role_enabled
 from app.core.security import decode_token, verify_step_up_token
 from app.crud import platform as crud_platform
 from app.db.database import get_db
@@ -89,6 +90,8 @@ async def get_current_user(
             message="Token has been revoked",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    if not is_role_enabled(user.role):
+        raise api_error(403, error_code=ErrorCode.FORBIDDEN, message="Role is not enabled")
     # Stash for logout / auditing without re-parsing.
     request.state.access_token = resolved
     return user
@@ -102,7 +105,21 @@ async def get_current_active_user(current_user: User = Depends(get_current_user)
             error_code=ErrorCode.FORBIDDEN,
             message="Inactive user",
         )
+    if not is_role_enabled(current_user.role):
+        raise api_error(403, error_code=ErrorCode.FORBIDDEN, message="Role is not enabled")
     return current_user
+
+
+def require_permission(permission: Permission):
+    """Factory for a staff capability guard; role is resolved by existing authentication."""
+    requested = Permission(permission)
+
+    async def check(current_user: User = Depends(get_current_active_user)) -> User:
+        if not current_user.is_active or not has_permission(current_user.role, requested):
+            raise api_error(403, error_code=ErrorCode.FORBIDDEN, message="Insufficient permission")
+        return current_user
+
+    return check
 
 
 async def get_current_super_admin(current_user: User = Depends(get_current_active_user)) -> User:
@@ -201,6 +218,9 @@ async def get_optional_current_user(
     token_version = payload.get("ver", 0)
     if user.token_version != token_version:
         return None
+    # Do not silently downgrade an authenticated dormant staff identity to guest.
+    if not is_role_enabled(user.role):
+        raise api_error(403, error_code=ErrorCode.FORBIDDEN, message="Role is not enabled")
     return user
 
 

@@ -15,6 +15,7 @@ class UserRole(str, enum.Enum):
     SUPER_ADMIN = "super_admin"
     B2B_CUSTOMER = "b2b_customer"
     B2C_CUSTOMER = "b2c_customer"
+    CATALOG_MANAGER = "catalog_manager"
 
 
 class User(Base):

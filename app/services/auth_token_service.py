@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.permissions import is_role_enabled
 from app.core.security import create_access_token, create_refresh_token, hash_token
 from app.crud import platform as crud_platform
 from app.db.models.user import User
@@ -15,6 +16,8 @@ def _refresh_expires_at() -> datetime:
 
 
 async def issue_auth_tokens(db: AsyncSession, user: User) -> dict[str, str | int]:
+    if not is_role_enabled(user.role):
+        raise ValueError("Role is not enabled")
     access_token = create_access_token(
         subject=user.phone_number,
         token_version=user.token_version,
@@ -39,6 +42,8 @@ async def rotate_refresh_token(
     user: User,
     refresh_plain: str,
 ) -> dict[str, str | int]:
+    if not is_role_enabled(user.role):
+        raise ValueError("Role is not enabled")
     row = await crud_platform.get_valid_refresh_token(db, hash_token(refresh_plain))
     if row is None or row.user_id != user.id:
         raise ValueError("Invalid or expired refresh token")
