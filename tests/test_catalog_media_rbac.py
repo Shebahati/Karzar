@@ -88,7 +88,7 @@ def test_restricted_media_and_categories(
     assert client.get(image_url).status_code == 401
     assert client.get(categories_url).status_code == 401
 
-    monkeypatch.setattr(permissions, "_ENABLED_ROLES", permissions._ENABLED_ROLES | {"catalog_manager"})
+    monkeypatch.setattr(permissions.settings, "CATALOG_MANAGER_ENABLED", True)
     monkeypatch.setattr("app.utils.file_storage.UPLOAD_ROOT", tmp_path)
 
     async def catalog_actor():
