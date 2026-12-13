@@ -88,7 +88,7 @@ async def update_article_admin(
     db: AsyncSession = Depends(get_db),
     _: User = Depends(get_current_super_admin),
 ):
-    article = await crud_content.get_article_by_id(db, article_id)
+    article = await crud_content.get_article_by_id(db, article_id, lock=True)
     if not article:
         raise api_error(status.HTTP_404_NOT_FOUND, error_code=ErrorCode.NOT_FOUND, message="Article not found")
     if payload.slug and payload.slug != article.slug:
@@ -108,7 +108,7 @@ async def delete_article_admin(
     db: AsyncSession = Depends(get_db),
     admin_user: User = Depends(get_current_super_admin_with_step_up),
 ):
-    article = await crud_content.get_article_by_id(db, article_id)
+    article = await crud_content.get_article_by_id(db, article_id, lock=True)
     if not article:
         raise api_error(status.HTTP_404_NOT_FOUND, error_code=ErrorCode.NOT_FOUND, message="Article not found")
     await crud_content.delete_article_row(db, article)
