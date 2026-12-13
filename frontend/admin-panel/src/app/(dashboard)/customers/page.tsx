@@ -10,18 +10,21 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { useCustomers } from "@/features/customers/queries";
+import { env } from "@/config/env";
 import { ApiError } from "@/lib/api-client";
 import { toPersianDigits } from "@/lib/utils";
 
 export default function CustomersPage() {
   const [search, setSearch] = useState("");
+  const [skip, setSkip] = useState(0);
 
   const listParams = useMemo(
     () => ({
       limit: 50,
+      skip: skip || undefined,
       search: search.trim() || undefined,
     }),
-    [search],
+    [search, skip],
   );
 
   const { data, isPending, isError, error, refetch, isFetching } = useCustomers(listParams);
@@ -29,13 +32,16 @@ export default function CustomersPage() {
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-6">
-      <div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
         <h2 className="admin-page-title">مشتریان</h2>
         <p className="admin-page-subtitle">
           {data
             ? `${data.meta.total_count.toLocaleString("fa-IR")} حساب ثبت‌نام‌شده (شامل کاربران بدون سفارش)`
             : "همه حساب‌های ثبت‌نام‌شده وبسایت"}
         </p>
+        </div>
+        {!env.USE_MOCK && <Button asChild><Link href="/customers/catalog-managers/new">ساخت حساب مدیر کاتالوگ</Link></Button>}
       </div>
 
       <div className="rounded-xl bg-card p-4 shadow-sm">
@@ -47,7 +53,7 @@ export default function CustomersPage() {
             placeholder="جستجو نام یا شماره موبایل..."
             className="ps-10"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); setSkip(0); }}
           />
         </div>
       </div>
@@ -86,12 +92,13 @@ export default function CustomersPage() {
                     </p>
                     <p className="text-xs text-muted-foreground tnum">{toPersianDigits(customer.phone)}</p>
                     <div className="mt-1.5 flex flex-wrap gap-1">
-                      {customer.category && (
+                      {customer.role === "catalog_manager" && <Badge variant="outline">مدیر کاتالوگ</Badge>}
+                      {customer.role !== "catalog_manager" && customer.category && (
                         <Badge variant="outline" className="text-[10px]">
                           {customer.category}
                         </Badge>
                       )}
-                      {customer.tags.slice(0, 2).map((tag) => (
+                      {customer.role !== "catalog_manager" && customer.tags.slice(0, 2).map((tag) => (
                         <Badge key={tag} className="text-[10px]">
                           {tag}
                         </Badge>
@@ -99,11 +106,11 @@ export default function CustomersPage() {
                     </div>
                   </div>
                   <div className="text-end text-xs text-muted-foreground">
-                    <p>{customer.order_count.toLocaleString("fa-IR")} سفارش</p>
+                    <p>{customer.role === "catalog_manager" ? (customer.is_active ? "حساب فعال" : "حساب غیرفعال") : customer.order_count.toLocaleString("fa-IR") + " سفارش"}</p>
                     <p>{new Date(customer.created_at).toLocaleDateString("fa-IR")}</p>
                   </div>
                   <Button asChild variant="ghost" size="sm">
-                    <Link href={`/customers/${customer.id}`}>پروفایل</Link>
+                    <Link href={`/customers/${customer.id}`}>{customer.role === "catalog_manager" ? "مدیریت حساب" : "پروفایل"}</Link>
                   </Button>
                 </li>
               ))}
@@ -111,6 +118,10 @@ export default function CustomersPage() {
           )}
         </CardContent>
       </Card>
+      {data && !isError && <div className="flex items-center justify-between gap-2">
+        <Button type="button" variant="outline" disabled={skip === 0 || isFetching} onClick={() => setSkip(Math.max(0, skip - 50))}>قبلی</Button>
+        <Button type="button" variant="outline" disabled={!data.meta.has_next || isFetching} onClick={() => setSkip(skip + 50)}>بعدی</Button>
+      </div>}
     </div>
   );
 }
