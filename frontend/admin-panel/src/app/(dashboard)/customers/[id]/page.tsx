@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { StepUpDialog } from "@/components/step-up-dialog";
+import { CatalogManagerStatus } from "@/features/customers/components/catalog-manager-status";
 import { CustomerOrdersSection } from "@/features/customers/components/customer-orders-section";
 import { useCustomer, useDeleteCustomer, useUpdateCustomer } from "@/features/customers/queries";
 import { ApiError } from "@/lib/api-client";
@@ -102,6 +103,10 @@ export default function CustomerDetailPage() {
 
   if (!customer) {
     return <p className="p-8 text-center text-sm">مشتری یافت نشد.</p>;
+  }
+
+  if (customer.role === "catalog_manager") {
+    return <CatalogManagerStatus customer={customer} />;
   }
 
   return (

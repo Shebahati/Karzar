@@ -7,6 +7,7 @@ export interface CustomerSummary {
   phone: string;
   full_name: string | null;
   is_active: boolean;
+  role?: string;
   order_count: number;
   created_at: string;
   category: string | null;

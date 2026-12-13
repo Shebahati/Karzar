@@ -13,6 +13,7 @@ interface CustomerBackend {
   phone_number: string;
   full_name: string | null;
   is_active: boolean;
+  role?: string;
   email?: string | null;
   order_count?: number;
   created_at?: string;
@@ -27,6 +28,7 @@ function mapCustomer(raw: CustomerBackend): CustomerDetail {
     phone: raw.phone_number,
     full_name: raw.full_name,
     is_active: raw.is_active,
+    ...(typeof raw.role === "string" ? { role: raw.role } : {}),
     email: raw.email ?? null,
     order_count: raw.order_count ?? 0,
     created_at: raw.created_at ?? new Date().toISOString(),
