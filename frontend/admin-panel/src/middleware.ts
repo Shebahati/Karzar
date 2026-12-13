@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
 import { ADMIN_SESSION_COOKIE } from "@/lib/session-cookie";
-import { verifyAdminSessionValue } from "@/lib/admin-session-token";
+import { CATALOG_HOME, canAccessStaffPath } from "@/lib/staff-access";
+import { readStaffSession } from "@/lib/admin-session-token";
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -39,7 +40,7 @@ function buildCsp(nonce: string): string {
 
 /**
  * Edge gate for dashboard routes + nonce CSP.
- * Cookie must be HMAC-signed via POST /api/session after /auth/me proves super_admin.
+ * Cookie must be HMAC-signed via POST /api/session after /auth/me proves an active staff identity.
  * AuthGate still verifies API session + role on the client.
  */
 export async function middleware(request: NextRequest) {
@@ -58,18 +59,18 @@ export async function middleware(request: NextRequest) {
   };
 
   if (
-    pathname.startsWith("/login") ||
-    pathname.startsWith("/api/session") ||
+    pathname === "/login" ||
+    pathname === "/api/session" ||
     pathname.startsWith("/_next") ||
     pathname.startsWith("/favicon") ||
-    pathname.includes(".")
+    (!pathname.startsWith("/api/") && pathname.includes("."))
   ) {
     return passThrough();
   }
 
   const raw = request.cookies.get(ADMIN_SESSION_COOKIE)?.value;
-  const ok = await verifyAdminSessionValue(raw);
-  if (!ok) {
+  const identity = await readStaffSession(raw);
+  if (!identity) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.searchParams.set("next", pathname === "/" ? "/" : pathname);
@@ -85,9 +86,21 @@ export async function middleware(request: NextRequest) {
     return res;
   }
 
+  if (!canAccessStaffPath(identity.role, pathname)) {
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403, headers: { "Cache-Control": "no-store", "Content-Security-Policy": csp } });
+    }
+    const url = request.nextUrl.clone();
+    url.pathname = CATALOG_HOME;
+    url.search = "";
+    const response = NextResponse.redirect(url);
+    response.headers.set("Content-Security-Policy", csp);
+    return response;
+  }
+
   return passThrough();
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\..*).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };
