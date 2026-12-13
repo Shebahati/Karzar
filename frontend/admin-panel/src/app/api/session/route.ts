@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 
 import {
+  ADMIN_SESSION_TTL,
   createAdminSessionValue,
   getAdminSessionSecret,
 } from "@/lib/admin-session-token";
+import { staffIdentity } from "@/lib/staff-access";
 import { ADMIN_SESSION_COOKIE } from "@/lib/session-cookie";
 
 export const runtime = "edge";
@@ -29,14 +31,14 @@ export async function POST(request: Request) {
   const mockBootstrap = request.headers.get("x-karzar-mock-session") === "1";
 
   if (useMock && mockBootstrap) {
-    const value = await createAdminSessionValue();
-    const res = NextResponse.json({ ok: true });
+    const value = await createAdminSessionValue({ id: 1, role: "super_admin" });
+    const res = NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
     res.cookies.set(ADMIN_SESSION_COOKIE, value, {
       httpOnly: true,
       secure: cookieSecure(),
       sameSite: "lax",
       path: "/",
-      maxAge: 60 * 60 * 24 * 7,
+      maxAge: ADMIN_SESSION_TTL,
     });
     return res;
   }
@@ -60,25 +62,27 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
   }
 
-  const me = (await meRes.json()) as { role?: string; is_active?: boolean };
-  if (!me.is_active || me.role !== "super_admin") {
+  let me: unknown;
+  try { me = await meRes.json(); } catch { return NextResponse.json({ ok: false, error: "upstream" }, { status: 502 }); }
+  const identity = staffIdentity(me);
+  if (!identity) {
     return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
   }
 
-  const value = await createAdminSessionValue();
-  const res = NextResponse.json({ ok: true });
+  const value = await createAdminSessionValue(identity);
+  const res = NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
   res.cookies.set(ADMIN_SESSION_COOKIE, value, {
     httpOnly: true,
     secure: cookieSecure(),
     sameSite: "lax",
     path: "/",
-    maxAge: 60 * 60 * 24 * 7,
+    maxAge: ADMIN_SESSION_TTL,
   });
   return res;
 }
 
 export async function DELETE() {
-  const res = NextResponse.json({ ok: true });
+  const res = NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
   res.cookies.set(ADMIN_SESSION_COOKIE, "", {
     httpOnly: true,
     secure: cookieSecure(),
