@@ -82,8 +82,13 @@ async def list_all_articles(db: AsyncSession, *, skip: int = 0, limit: int = 50)
     return list(result.scalars().all()), total
 
 
-async def get_article_by_id(db: AsyncSession, article_id: int) -> Article | None:
-    result = await db.execute(select(Article).where(Article.id == article_id))
+async def get_article_by_id(
+    db: AsyncSession, article_id: int, *, lock: bool = False
+) -> Article | None:
+    stmt = select(Article).where(Article.id == article_id)
+    if lock:
+        stmt = stmt.with_for_update()
+    result = await db.execute(stmt)
     return result.scalar_one_or_none()
 
 
