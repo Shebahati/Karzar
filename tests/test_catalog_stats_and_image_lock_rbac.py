@@ -16,7 +16,7 @@ from app.services.catalog_content_service import get_content_product
 from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 from sqlalchemy.exc import DBAPIError
-from tests.conftest import TestingSessionLocal, USE_POSTGRES_TESTS
+from tests.conftest import USE_POSTGRES_TESTS, TestingSessionLocal
 
 client = TestClient(app)
 STATS = "/api/v1/admin/catalog-content/statistics"
@@ -107,7 +107,15 @@ def test_legacy_image_writes_take_owner_lock(valid_product_data, super_admin_hea
 
     added = client.post(base, json={"image_url": "https://8.8.8.8/one.jpg"}, headers=headers)
     assert added.status_code == 201
-    image_id = added.json()["images"][0]["id"]
+    # The legacy URL response can reuse the pre-write ORM image collection.
+    # Check persisted state using a fresh request, not that cached collection.
+    read_url = f"/api/v1/admin/catalog-content/products/{product_id}/images"
+    persisted = client.get(read_url, headers=headers)
+    assert persisted.status_code == 200
+    images = persisted.json()["images"]
+    assert len(images) == 1
+    assert images[0]["url"] == "https://8.8.8.8/one.jpg"
+    image_id = images[0]["id"]
     assert client.patch(
         f"{base}/reorder", json={"image_ids": [image_id, image_id]}, headers=headers
     ).status_code == 400
@@ -116,6 +124,7 @@ def test_legacy_image_writes_take_owner_lock(valid_product_data, super_admin_hea
     ).status_code == 200
     assert client.patch(f"{base}/{image_id}/primary", headers=headers).status_code == 200
     assert client.delete(f"{base}/{image_id}", headers=headers).status_code == 204
+    assert client.get(read_url, headers=headers).json()["images"] == []
     assert lock.await_count == 5
     assert all(call.args[1] == product_id for call in lock.await_args_list)
 
