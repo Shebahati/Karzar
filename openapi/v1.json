@@ -755,7 +755,7 @@
               "anyOf": [
                 {
                   "type": "number",
-                  "minimum": 0.0
+                  "minimum": 0
                 },
                 {
                   "type": "string",
@@ -778,7 +778,7 @@
               "anyOf": [
                 {
                   "type": "number",
-                  "minimum": 0.0
+                  "minimum": 0
                 },
                 {
                   "type": "string",
@@ -2286,6 +2286,234 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProductDetailResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/catalog-content/products": {
+      "get": {
+        "tags": [
+          "Admin — Catalog Content"
+        ],
+        "summary": "List Catalog Content Products",
+        "operationId": "list_catalog_content_products_api_v1_admin_catalog_content_products_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "skip",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Skip"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "name": "karzar_access",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Karzar Access"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogContentPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/catalog-content/products/{product_id}": {
+      "get": {
+        "tags": [
+          "Admin — Catalog Content"
+        ],
+        "summary": "Read Catalog Content Product",
+        "operationId": "read_catalog_content_product_api_v1_admin_catalog_content_products__product_id__get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "product_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Product Id"
+            }
+          },
+          {
+            "name": "karzar_access",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Karzar Access"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogContentProduct"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Admin — Catalog Content"
+        ],
+        "summary": "Update Catalog Content Product",
+        "operationId": "update_catalog_content_product_api_v1_admin_catalog_content_products__product_id__patch",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "product_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Product Id"
+            }
+          },
+          {
+            "name": "karzar_access",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Karzar Access"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogContentPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogContentProduct"
                 }
               }
             }
@@ -11649,15 +11877,15 @@
                   },
                   "page": {
                     "type": "integer",
-                    "minimum": 1.0,
+                    "minimum": 1,
                     "title": "Page",
                     "description": "1-based page index",
                     "default": 1
                   },
                   "limit": {
                     "type": "integer",
-                    "maximum": 100.0,
-                    "minimum": 1.0,
+                    "maximum": 100,
+                    "minimum": 1,
                     "title": "Limit",
                     "description": "Page size (default 50, hard cap 100)",
                     "default": 50
@@ -11686,15 +11914,15 @@
                   },
                   "page": {
                     "type": "integer",
-                    "minimum": 1.0,
+                    "minimum": 1,
                     "title": "Page",
                     "description": "1-based page index",
                     "default": 1
                   },
                   "limit": {
                     "type": "integer",
-                    "maximum": 100.0,
-                    "minimum": 1.0,
+                    "maximum": 100,
+                    "minimum": 1,
                     "title": "Limit",
                     "description": "Page size (default 50, hard cap 100)",
                     "default": 50
@@ -14721,7 +14949,7 @@
           },
           "reading_minutes": {
             "type": "integer",
-            "minimum": 1.0,
+            "minimum": 1,
             "title": "Reading Minutes",
             "default": 5
           },
@@ -14896,7 +15124,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "minimum": 1.0
+                "minimum": 1
               },
               {
                 "type": "null"
@@ -14986,7 +15214,7 @@
           },
           "expected_revision": {
             "type": "integer",
-            "minimum": 0.0,
+            "minimum": 0,
             "title": "Expected Revision"
           }
         },
@@ -15205,7 +15433,7 @@
         "properties": {
           "brand_id": {
             "type": "integer",
-            "minimum": 1.0,
+            "minimum": 1,
             "title": "Brand Id"
           },
           "mode": {
@@ -15225,7 +15453,7 @@
             "anyOf": [
               {
                 "type": "number",
-                "exclusiveMinimum": 0.0
+                "exclusiveMinimum": 0
               },
               {
                 "type": "string",
@@ -15286,7 +15514,7 @@
         "properties": {
           "brand_id": {
             "type": "integer",
-            "minimum": 1.0,
+            "minimum": 1,
             "title": "Brand Id"
           },
           "mode": {
@@ -15306,7 +15534,7 @@
             "anyOf": [
               {
                 "type": "number",
-                "exclusiveMinimum": 0.0
+                "exclusiveMinimum": 0
               },
               {
                 "type": "string",
@@ -15855,7 +16083,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "minimum": 0.0
+                "minimum": 0
               },
               {
                 "type": "null"
@@ -15943,7 +16171,7 @@
         "properties": {
           "product_id": {
             "type": "integer",
-            "minimum": 1.0,
+            "minimum": 1,
             "title": "Product Id"
           },
           "quantity_delta": {
@@ -16070,8 +16298,8 @@
           },
           "quantity": {
             "type": "integer",
-            "maximum": 999.0,
-            "minimum": 0.0,
+            "maximum": 999,
+            "minimum": 0,
             "title": "Quantity"
           }
         },
@@ -16135,6 +16363,355 @@
           "items"
         ],
         "title": "CartResponse"
+      },
+      "CatalogContentPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogContentProduct"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "skip": {
+            "type": "integer",
+            "title": "Skip"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "skip",
+          "limit"
+        ],
+        "title": "CatalogContentPage"
+      },
+      "CatalogContentPatch": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "short_description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 5000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Description"
+          },
+          "meta_title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta Title"
+          },
+          "meta_description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta Description"
+          },
+          "warranty_text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warranty Text"
+          },
+          "pdf_catalog_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pdf Catalog Url"
+          },
+          "technical_specs": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "propertyNames": {
+                  "enum": [
+                    "range",
+                    "accuracy",
+                    "resolution",
+                    "material",
+                    "standard",
+                    "battery_type",
+                    "grade",
+                    "coating",
+                    "geometry",
+                    "insert_shape",
+                    "corner_radius_mm",
+                    "diameter_mm",
+                    "flutes",
+                    "helix_angle",
+                    "length_of_cut_mm",
+                    "point_angle",
+                    "flute_length_mm"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Technical Specs"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CatalogContentPatch",
+        "description": "Patch content only; a supplied unknown key invalidates the entire request."
+      },
+      "CatalogContentProduct": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "sku": {
+            "type": "string",
+            "title": "Sku"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "category_id": {
+            "type": "integer",
+            "title": "Category Id"
+          },
+          "brand_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand Id"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "public_price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Price"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "short_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Description"
+          },
+          "meta_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta Title"
+          },
+          "meta_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta Description"
+          },
+          "warranty_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warranty Text"
+          },
+          "pdf_catalog_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pdf Catalog Url"
+          },
+          "technical_specs": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "propertyNames": {
+              "enum": [
+                "range",
+                "accuracy",
+                "resolution",
+                "material",
+                "standard",
+                "battery_type",
+                "grade",
+                "coating",
+                "geometry",
+                "insert_shape",
+                "corner_radius_mm",
+                "diameter_mm",
+                "flutes",
+                "helix_angle",
+                "length_of_cut_mm",
+                "point_angle",
+                "flute_length_mm"
+              ]
+            },
+            "type": "object",
+            "title": "Technical Specs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "sku",
+          "slug",
+          "name",
+          "category_id",
+          "brand_id",
+          "is_active",
+          "public_price",
+          "description",
+          "short_description",
+          "meta_title",
+          "meta_description",
+          "warranty_text",
+          "pdf_catalog_url",
+          "technical_specs"
+        ],
+        "title": "CatalogContentProduct",
+        "description": "Explicit projection; no finance, stock, accounting or arbitrary JSON."
       },
       "CategoryBrief": {
         "properties": {
@@ -16370,7 +16947,7 @@
           },
           "depth": {
             "type": "integer",
-            "minimum": 1.0,
+            "minimum": 1,
             "title": "Depth",
             "description": "1-based depth; roots are depth 1"
           },
@@ -16401,7 +16978,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "minimum": 0.0
+                "minimum": 0
               },
               {
                 "type": "null"
@@ -16688,7 +17265,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "minimum": 0.0
+                "minimum": 0
               },
               {
                 "type": "null"
@@ -16955,7 +17532,7 @@
           },
           "quantity": {
             "type": "integer",
-            "minimum": 1.0,
+            "minimum": 1,
             "title": "Quantity"
           }
         },
@@ -19129,7 +19706,7 @@
           },
           "quantity": {
             "type": "integer",
-            "minimum": 1.0,
+            "minimum": 1,
             "title": "Quantity"
           }
         },
@@ -19257,8 +19834,8 @@
             "anyOf": [
               {
                 "type": "number",
-                "maximum": 1.0,
-                "minimum": 0.0
+                "maximum": 1,
+                "minimum": 0
               },
               {
                 "type": "string",
@@ -19648,8 +20225,8 @@
             "anyOf": [
               {
                 "type": "number",
-                "maximum": 1.0,
-                "minimum": 0.0
+                "maximum": 1,
+                "minimum": 0
               },
               {
                 "type": "string",
@@ -20006,8 +20583,8 @@
             "anyOf": [
               {
                 "type": "number",
-                "maximum": 1.0,
-                "minimum": 0.0
+                "maximum": 1,
+                "minimum": 0
               },
               {
                 "type": "string",
@@ -20460,12 +21037,12 @@
           },
           "product_type_id": {
             "type": "integer",
-            "minimum": 1.0,
+            "minimum": 1,
             "title": "Product Type Id"
           },
           "definition_id": {
             "type": "integer",
-            "minimum": 1.0,
+            "minimum": 1,
             "title": "Definition Id"
           },
           "policy_json": {
@@ -20746,7 +21323,7 @@
         "properties": {
           "product_id": {
             "type": "integer",
-            "minimum": 1.0,
+            "minimum": 1,
             "title": "Product Id"
           },
           "sku_snapshot": {
@@ -21414,7 +21991,7 @@
         "properties": {
           "product_id": {
             "type": "integer",
-            "minimum": 1.0,
+            "minimum": 1,
             "title": "Product Id"
           },
           "sku": {
@@ -21466,7 +22043,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "minimum": 1.0
+                "minimum": 1
               },
               {
                 "type": "null"
@@ -21478,7 +22055,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "minimum": 1.0
+                "minimum": 1
               },
               {
                 "type": "null"
@@ -22747,17 +23324,17 @@
         "properties": {
           "total_count": {
             "type": "integer",
-            "minimum": 0.0,
+            "minimum": 0,
             "title": "Total Count"
           },
           "skip": {
             "type": "integer",
-            "minimum": 0.0,
+            "minimum": 0,
             "title": "Skip"
           },
           "limit": {
             "type": "integer",
-            "minimum": 1.0,
+            "minimum": 1,
             "title": "Limit"
           },
           "has_next": {
@@ -22850,7 +23427,7 @@
         "properties": {
           "order_id": {
             "type": "integer",
-            "minimum": 1.0,
+            "minimum": 1,
             "title": "Order Id"
           },
           "external_reference": {
@@ -22921,7 +23498,7 @@
         "properties": {
           "order_id": {
             "type": "integer",
-            "minimum": 1.0,
+            "minimum": 1,
             "title": "Order Id"
           }
         },
@@ -22961,7 +23538,7 @@
         "properties": {
           "order_id": {
             "type": "integer",
-            "minimum": 1.0,
+            "minimum": 1,
             "title": "Order Id"
           }
         },
@@ -23017,7 +23594,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "minimum": 1.0
+                "minimum": 1
               },
               {
                 "type": "null"
@@ -23252,8 +23829,8 @@
           },
           "rating": {
             "type": "integer",
-            "maximum": 5.0,
-            "minimum": 1.0,
+            "maximum": 5,
+            "minimum": 1,
             "title": "Rating"
           },
           "body": {
@@ -23346,7 +23923,7 @@
           },
           "category_id": {
             "type": "integer",
-            "minimum": 1.0,
+            "minimum": 1,
             "title": "Category Id",
             "description": "Required selectable leaf category (depth 2 or 3)"
           },
@@ -23522,8 +24099,8 @@
             "anyOf": [
               {
                 "type": "number",
-                "maximum": 100.0,
-                "minimum": 0.0
+                "maximum": 100,
+                "minimum": 0
               },
               {
                 "type": "string",
@@ -25094,7 +25671,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "minimum": 1.0
+                "minimum": 1
               },
               {
                 "type": "null"
@@ -25390,7 +25967,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "minimum": 1.0
+                "minimum": 1
               },
               {
                 "type": "null"
@@ -26254,22 +26831,22 @@
         "properties": {
           "length_cm": {
             "type": "integer",
-            "exclusiveMinimum": 0.0,
+            "exclusiveMinimum": 0,
             "title": "Length Cm"
           },
           "width_cm": {
             "type": "integer",
-            "exclusiveMinimum": 0.0,
+            "exclusiveMinimum": 0,
             "title": "Width Cm"
           },
           "height_cm": {
             "type": "integer",
-            "exclusiveMinimum": 0.0,
+            "exclusiveMinimum": 0,
             "title": "Height Cm"
           },
           "weight_grams": {
             "type": "integer",
-            "exclusiveMinimum": 0.0,
+            "exclusiveMinimum": 0,
             "title": "Weight Grams"
           },
           "is_fragile": {
@@ -26551,7 +27128,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "minimum": 1.0
+                "minimum": 1
               },
               {
                 "type": "null"
@@ -26714,12 +27291,12 @@
         "properties": {
           "product_id": {
             "type": "integer",
-            "minimum": 1.0,
+            "minimum": 1,
             "title": "Product Id"
           },
           "quantity": {
             "type": "integer",
-            "minimum": 1.0,
+            "minimum": 1,
             "title": "Quantity"
           }
         },
@@ -26792,7 +27369,7 @@
           },
           "location_code": {
             "type": "integer",
-            "minimum": 1.0,
+            "minimum": 1,
             "title": "Location Code"
           },
           "postal_code": {
