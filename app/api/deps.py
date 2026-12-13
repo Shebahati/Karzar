@@ -224,5 +224,40 @@ async def get_optional_current_user(
     return user
 
 
+# Preserve the existing customer and super-admin storefront behavior. New staff
+# roles are not customer identities, even when enabled for the admin panel.
+_STOREFRONT_ROLES = frozenset({
+    UserRole.B2C_CUSTOMER,
+    UserRole.B2B_CUSTOMER,
+    UserRole.SUPER_ADMIN,
+})
+
+
+def _assert_storefront_role(user: User) -> None:
+    if user.role not in _STOREFRONT_ROLES:
+        raise api_error(
+            403,
+            error_code=ErrorCode.FORBIDDEN,
+            message="This role cannot use customer account actions",
+        )
+
+
+async def get_current_storefront_user(
+    user: User = Depends(get_current_active_user),
+) -> User:
+    """Authenticate customer-account actions without accepting restricted staff."""
+    _assert_storefront_role(user)
+    return user
+
+
+async def get_optional_storefront_user(
+    user: User | None = Depends(get_optional_current_user),
+) -> User | None:
+    """Retain guest access but never treat authenticated staff as a guest."""
+    if user is not None:
+        _assert_storefront_role(user)
+    return user
+
+
 def is_super_admin(user: User | None) -> bool:
     return user is not None and user.role == UserRole.SUPER_ADMIN

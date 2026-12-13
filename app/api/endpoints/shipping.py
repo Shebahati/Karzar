@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.api.deps import get_current_active_user, get_current_super_admin
+from app.api.deps import get_current_storefront_user, get_current_super_admin
 from app.core.config import settings
 from app.core.errors import ErrorCode, api_error
 from app.core.security import verify_step_up_token
@@ -259,7 +259,7 @@ async def shipping_options(payload: ShippingOptionsRequest) -> ShippingOptionsRe
 
 @router.get("/shipping/cities", response_model=ShippingCityListResponse)
 async def shipping_cities(
-    _: User = Depends(get_current_active_user),
+    _: User = Depends(get_current_storefront_user),
 ):
     try:
         rows = await list_public_cities()
@@ -272,7 +272,7 @@ async def shipping_cities(
 async def create_shipping_quote(
     payload: ShippingQuoteRequest,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(get_current_storefront_user),
 ):
     if not postex_enabled():
         raise api_error(

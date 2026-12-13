@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import (
     get_current_super_admin,
     get_current_super_admin_with_step_up,
-    get_optional_current_user,
+    get_optional_storefront_user,
 )
 from app.core.config import settings
 from app.core.errors import ErrorCode, api_error
@@ -179,7 +179,7 @@ async def payment_init(
     payload: PaymentInitRequest,
     request: Request,
     db: AsyncSession = Depends(get_db),
-    current_user: User | None = Depends(get_optional_current_user),
+    current_user: User | None = Depends(get_optional_storefront_user),
     idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
 ):
     # Fail closed before idempotency, expiry, order locks, or any gateway call.
@@ -457,7 +457,7 @@ async def payment_verify(
     payload: PaymentVerifyRequest,
     request: Request,
     db: AsyncSession = Depends(get_db),
-    current_user: User | None = Depends(get_optional_current_user),
+    current_user: User | None = Depends(get_optional_storefront_user),
 ):
     """
     Verify a gateway return by authority (order resolved server-side).

@@ -8,7 +8,7 @@ from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import (
-    get_current_active_user,
+    get_current_storefront_user,
     get_current_super_admin,
     get_current_super_admin_with_step_up,
 )
@@ -165,7 +165,7 @@ def _to_detail(order: Order) -> OrderDetailResponse:
 )
 async def list_my_orders(
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(get_current_storefront_user),
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
 ):
