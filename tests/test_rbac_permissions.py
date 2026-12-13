@@ -30,12 +30,8 @@ class PermissionPolicyTests(unittest.TestCase):
                 "catalog.images.manage",
                 "catalog.stats.read",
                 "catalog.public_price.read",
-                "category.read",
-                "category.metadata.update",
                 "cms.read",
                 "cms.draft.update",
-                "knowledge.read",
-                "knowledge.draft.update",
             },
         )
         self.assertFalse(is_role_enabled("catalog_manager"))
