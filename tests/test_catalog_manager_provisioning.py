@@ -4,10 +4,6 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from fastapi.testclient import TestClient
-from pydantic import ValidationError
-from sqlalchemy import select
-
 from app.core.config import settings
 from app.core.permissions import is_role_enabled
 from app.core.security import hash_token
@@ -16,6 +12,9 @@ from app.db.database import get_db
 from app.db.models.user import User, UserRole
 from app.main import app
 from app.schemas.user_admin import CatalogManagerCreateRequest, CatalogManagerStatusRequest
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
+from sqlalchemy import select
 
 client = TestClient(app)
 BASE = "/api/v1/users/catalog-managers"
