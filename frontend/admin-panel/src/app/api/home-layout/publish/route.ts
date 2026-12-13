@@ -9,8 +9,7 @@ import {
   type HomeLayoutPack,
 } from "@/entities/home-layout";
 import { matchesPublishedHomeLayout } from "@/features/home-layout/lib/verify-home-layout";
-import { ADMIN_SESSION_COOKIE } from "@/lib/session-cookie";
-import { verifyAdminSessionValue } from "@/lib/admin-session-token";
+import { hasLiveSuperAdmin } from "@/lib/internal-admin-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -69,8 +68,7 @@ function noStore(body: unknown, status = 200) {
  * actual public Storefront BFF before reporting success.
  */
 export async function POST(request: NextRequest) {
-  const signedCookie = request.cookies.get(ADMIN_SESSION_COOKIE)?.value;
-  if (!(await verifyAdminSessionValue(signedCookie))) {
+  if (!(await hasLiveSuperAdmin(request))) {
     return noStore({ ok: false, error: "unauthorized" }, 401);
   }
   const expectedOrigin = process.env.HOME_LAYOUT_ADMIN_ORIGIN?.trim() ||
@@ -175,7 +173,7 @@ export async function POST(request: NextRequest) {
 
 /** Admin reads the shared source after cutover; legacy local snapshot before it. */
 export async function GET(request: NextRequest) {
-  if (!(await verifyAdminSessionValue(request.cookies.get(ADMIN_SESSION_COOKIE)?.value))) {
+  if (!(await hasLiveSuperAdmin(request, true))) {
     return noStore({ ok: false, error: "unauthorized" }, 401);
   }
   if (process.env.HOME_LAYOUT_SHARED_DIR?.trim() && !sharedFile()) {
