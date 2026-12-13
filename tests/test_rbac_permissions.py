@@ -2,6 +2,7 @@
 
 import unittest
 from enum import Enum
+from unittest.mock import patch
 
 from app.core.permissions import (
     CATALOG_MANAGER_PERMISSIONS,
@@ -37,6 +38,22 @@ class PermissionPolicyTests(unittest.TestCase):
         self.assertFalse(is_role_enabled("catalog_manager"))
         for permission in Permission:
             self.assertFalse(has_permission("catalog_manager", permission))
+
+    def test_prospective_enabled_catalog_role_denies_category_and_knowledge(self):
+        with patch("app.core.permissions._ENABLED_ROLES", frozenset({"catalog_manager", "super_admin"})):
+            for permission in (
+                Permission.CATEGORY_READ,
+                Permission.CATEGORY_METADATA_UPDATE,
+                Permission.KNOWLEDGE_READ,
+                Permission.KNOWLEDGE_DRAFT_UPDATE,
+                Permission.FINANCE_READ,
+                Permission.ORDERS_READ,
+                Permission.CMS_PUBLISH,
+            ):
+                self.assertFalse(has_permission("catalog_manager", permission))
+                self.assertTrue(has_permission("super_admin", permission))
+            for permission in CATALOG_MANAGER_PERMISSIONS:
+                self.assertTrue(has_permission("catalog_manager", permission))
 
     def test_unknown_roles_permissions_and_wildcards_are_denied(self):
         for role in ("", "unknown", "SUPER_ADMIN", "super_admin ", None, []):
