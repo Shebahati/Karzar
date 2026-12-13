@@ -102,5 +102,7 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  // Preserve the static-asset fast path; every internal API remains protected,
+  // even when its URL includes a dot.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\..*).*)", "/api/:path*"],
 };
