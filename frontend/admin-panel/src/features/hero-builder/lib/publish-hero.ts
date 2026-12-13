@@ -1,3 +1,4 @@
+import { internalAdminHeaders } from "@/lib/internal-admin-headers";
 import type { PublishedHeroPack } from "@/entities/hero";
 import { cmsService } from "@/services/cms";
 import {
@@ -109,7 +110,7 @@ export async function publishHeroPack(pack: PublishedHeroPack): Promise<{
 
   const fileRes = await fetch("/api/hero-design/publish", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { ...internalAdminHeaders(), "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
 
