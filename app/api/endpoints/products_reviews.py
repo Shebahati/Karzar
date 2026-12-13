@@ -3,7 +3,7 @@
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_active_user
+from app.api.deps import get_current_storefront_user
 from app.api.endpoints.product_common import _guard_inactive_product
 from app.core.errors import ErrorCode, api_error
 from app.crud import product as crud_product
@@ -52,7 +52,7 @@ async def create_product_comment(
     product_id: int,
     payload: ProductCommentCreateRequest,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(get_current_storefront_user),
 ):
     product = await crud_product.get_product_by_id(db, product_id)
     if not product:
