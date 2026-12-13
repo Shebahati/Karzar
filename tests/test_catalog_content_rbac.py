@@ -60,7 +60,7 @@ def test_catalog_content_no_financial_fields_and_safe_patch(
 
     # Simulate only the later enabled role; production permissions stay dormant.
     monkeypatch.setattr(
-        permissions, "_ENABLED_ROLES", permissions._ENABLED_ROLES | {"catalog_manager"}
+        permissions.settings, "CATALOG_MANAGER_ENABLED", True
     )
     admin_dependency = app.dependency_overrides.pop(get_current_super_admin)
 
