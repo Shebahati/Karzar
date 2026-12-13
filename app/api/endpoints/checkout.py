@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Header, Request, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_optional_current_user
+from app.api.deps import get_optional_storefront_user
 from app.core.config import settings
 from app.core.errors import ErrorCode, api_error
 from app.core.logging import get_logger
@@ -60,7 +60,7 @@ async def checkout(
     payload: CheckoutRequest,
     request: Request,
     db: AsyncSession = Depends(get_db),
-    current_user: User | None = Depends(get_optional_current_user),
+    current_user: User | None = Depends(get_optional_storefront_user),
     idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
     x_cart_token: str | None = Header(None, alias="X-Cart-Token"),
 ):
