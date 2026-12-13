@@ -21,7 +21,8 @@ requires_postgres = pytest.mark.skipif(not USE_POSTGRES_TESTS, reason="requires 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 D2E3_BLOB_SHA256 = "6b3ec8350c6e5868d55293905a4325e32c21b42d"
 MERGE_HEAD = "j0k1l2m3n4o5"
-CURRENT_HEAD = "f03dec26img1"
+IMAGE_ROLE_HEAD = "f03dec26img1"
+CURRENT_HEAD = "rbac02role01"
 SEV1_MERGE = "g9h0i1j2k3l4"
 ADMIN_V2_MERGE = "h8i9j0k1l2m3"
 BACKEND_SEED = REPO_ROOT / "app" / "data" / "seeds" / "hero_design_r0.json"
@@ -65,7 +66,8 @@ def test_d2e3_migration_file_matches_pr552_blob():
 def test_additive_merge_graph_preserves_f2a3_and_d2e3_bodies():
     script = get_alembic_script_directory()
     assert script.get_heads() == [CURRENT_HEAD]
-    assert script.get_revision(CURRENT_HEAD).down_revision == MERGE_HEAD
+    assert script.get_revision(CURRENT_HEAD).down_revision == IMAGE_ROLE_HEAD
+    assert script.get_revision(IMAGE_ROLE_HEAD).down_revision == MERGE_HEAD
     hero = script.get_revision("f2a3b4c5d6e7")
     assert set(hero.down_revision) == {"a2b3c4d5e6f7", "a3f410b5c6d7"}
     ast = script.get_revision("d2e3f4a5b6c7")

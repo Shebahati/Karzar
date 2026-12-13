@@ -335,7 +335,8 @@ def test_t17_t21_legacy_dimensions_still_valid_in_seed():
 def test_alembic_head_is_single_descendant_of_s2():
     script = get_alembic_script_directory()
     heads = script.get_heads()
-    assert heads == ["f03dec26img1"]
+    assert heads == ["rbac02role01"]
+    assert script.get_revision("rbac02role01").down_revision == "f03dec26img1"
     image_role = script.get_revision("f03dec26img1")
     assert image_role.down_revision == "j0k1l2m3n4o5"
     integration = script.get_revision("h8i9j0k1l2m3")

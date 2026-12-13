@@ -166,6 +166,16 @@ async def update_user(
     if not user:
         raise api_error(status.HTTP_404_NOT_FOUND, error_code=ErrorCode.NOT_FOUND, message="User not found")
 
+    # RBAC-02 reserves this role; provisioning and conversion require a later,
+    # separately reviewed staff lifecycle. Reject before touching the user row.
+    if payload.role is not None and payload.role != user.role:
+        if UserRole.CATALOG_MANAGER in (payload.role, user.role):
+            raise api_error(
+                status.HTTP_403_FORBIDDEN,
+                error_code=ErrorCode.FORBIDDEN,
+                message="Catalog manager role assignment is not enabled",
+            )
+
     if payload.full_name is not None:
         user.full_name = payload.full_name
     if payload.is_active is not None:
