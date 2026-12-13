@@ -6,15 +6,14 @@ from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase, TestCase
 from unittest.mock import AsyncMock, Mock, patch
 
-from fastapi import HTTPException, Response
-from fastapi.security import HTTPAuthorizationCredentials
-
 from app.api import deps
 from app.api.endpoints import auth, users
 from app.core.permissions import Permission
 from app.db.models.user import UserRole
 from app.schemas.user_admin import AdminUserUpdateRequest
 from app.services import auth_token_service, otp_service
+from fastapi import HTTPException, Response
+from fastapi.security import HTTPAuthorizationCredentials
 
 
 def _user(role=UserRole.CATALOG_MANAGER, *, active=True):
