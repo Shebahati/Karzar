@@ -22,8 +22,8 @@ from app.schemas.user_admin import (
     CatalogManagerResponse,
     CatalogManagerStatusRequest,
 )
-from app.services.auth_token_service import logout_user
 from app.services.audit_service import record_audit
+from app.services.auth_token_service import logout_user
 
 router = APIRouter()
 
