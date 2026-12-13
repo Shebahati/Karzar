@@ -62,10 +62,10 @@ describe("catalog product editor page", () => {
 
   it("keeps the existing description identifiable by its exact accessible name", async () => {
     mount();
-    const description = await screen.findByRole("textbox", { name: "توضیحات", exact: true }) as HTMLTextAreaElement;
+    const description = await screen.findByRole("textbox", { name: /^توضیحات$/ }) as HTMLTextAreaElement;
     expect(description.value).toBe("Existing");
     fireEvent.change(description, { target: { value: "Revised" } });
-    expect(screen.getByRole("textbox", { name: "توضیحات", exact: true })).toBe(description);
+    expect(screen.getByRole("textbox", { name: /^توضیحات$/ })).toBe(description);
     expect(description.value).toBe("Revised");
   });
 
