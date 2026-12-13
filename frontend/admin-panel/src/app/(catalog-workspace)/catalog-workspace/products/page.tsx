@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 
 import { env } from "@/config/env";
@@ -70,7 +71,11 @@ export default function CatalogWorkspaceProducts() {
                     <tbody className="divide-y">
                       {query.data.items.map((row) => (
                         <tr key={row.id}>
-                          <td className="min-w-48 p-4 font-medium">{row.name}</td>
+                          <td className="min-w-48 p-4 font-medium">
+                            <Link className="text-primary hover:underline" href={"/catalog-workspace/products/" + row.id}>
+                              {row.name}
+                            </Link>
+                          </td>
                           <td className="p-4" dir="ltr">{row.sku}</td>
                           <td className="p-4">{row.is_active ? "فعال" : "غیرفعال"}</td>
                         </tr>
