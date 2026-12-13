@@ -37,7 +37,12 @@ from app.schemas.auth import (
     UserCreate,
     UserResponse,
 )
-from app.services.auth_token_service import issue_auth_tokens, logout_user, rotate_refresh_token
+from app.services.auth_token_service import (
+    issue_auth_tokens,
+    lock_auth_user,
+    logout_user,
+    rotate_refresh_token,
+)
 from app.services.otp_service import (
     confirm_password_reset,
     request_otp,
@@ -169,13 +174,7 @@ async def login(
         "Too many login attempts. Please try again later.",
     )
 
-    result = await db.execute(
-        select(User).where(
-            User.phone_number == form_data.username,
-            User.deleted_at.is_(None),
-        )
-    )
-    user = result.scalars().first()
+    user = await lock_auth_user(db, User.phone_number == form_data.username)
 
     if not user or not await verify_password_async(form_data.password, user.hashed_password):
         await _record_auth_failure(throttle_key)
@@ -220,12 +219,31 @@ async def get_me(current_user: User = Depends(get_current_active_user)):
     )
 
 
+async def _lock_authenticated_user(db: AsyncSession, current_user: User) -> User:
+    # Dependency authentication can precede a concurrent logout/status change.
+    version = current_user.token_version
+    user = await lock_auth_user(db, User.id == current_user.id)
+    if (
+        user is None
+        or user.token_version != version
+        or not user.is_active
+        or not is_role_enabled(user.role)
+    ):
+        raise api_error(
+            status.HTTP_401_UNAUTHORIZED,
+            error_code=ErrorCode.UNAUTHORIZED,
+            message="Token has been revoked",
+        )
+    return user
+
+
 @router.post("/change-password", summary="Change current user password")
 async def change_password(
     payload: ChangePasswordRequest,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
+    current_user = await _lock_authenticated_user(db, current_user)
     if not await verify_password_async(payload.current_password, current_user.hashed_password):
         raise api_error(
             status.HTTP_401_UNAUTHORIZED,
@@ -269,11 +287,7 @@ async def refresh_token(
             message="Invalid or expired refresh token",
         )
 
-    user = (
-        await db.execute(
-            select(User).where(User.id == row.user_id, User.deleted_at.is_(None))
-        )
-    ).scalars().first()
+    user = await lock_auth_user(db, User.id == row.user_id)
     if user is None or not user.is_active or not is_role_enabled(user.role):
         raise api_error(
             status.HTTP_401_UNAUTHORIZED,
@@ -300,6 +314,7 @@ async def logout(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
+    current_user = await _lock_authenticated_user(db, current_user)
     await logout_user(db, current_user)
     await db.commit()
     clear_auth_cookies(response)
