@@ -43,8 +43,8 @@ export default function CatalogWorkspaceProductPage() {
             <h1 className="text-2xl font-bold">{query.data.name}</h1>
             <p className="text-sm text-muted-foreground">SKU: <span dir="ltr">{query.data.sku}</span></p>
           </div>
-          <ProductContentForm key={id} product={query.data} />
-          <ProductImagesEditor key={id} productId={id} />
+          <ProductContentForm key={"content-" + id} product={query.data} />
+          <ProductImagesEditor key={"images-" + id} productId={id} />
         </>
       )}
     </section>

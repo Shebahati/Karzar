@@ -125,12 +125,12 @@ export function ProductContentForm({ product }: { product: CatalogProductContent
           };
           return (
             <label key={key} className="grid gap-2 text-sm font-medium">
-              {label}
+              <span id={"catalog-field-label-" + key}>{label}</span>
               {multiline ? (
-                <textarea className={fieldClass} value={value} maxLength={max} rows={key === "description" ? 6 : 3}
+                <textarea aria-labelledby={"catalog-field-label-" + key} className={fieldClass} value={value} maxLength={max} rows={key === "description" ? 6 : 3}
                   onChange={(event) => change(event.target.value)} />
               ) : (
-                <input className={fieldClass} value={value} maxLength={max} required={key === "name"}
+                <input aria-labelledby={"catalog-field-label-" + key} className={fieldClass} value={value} maxLength={max} required={key === "name"}
                   dir={key === "pdf_catalog_url" ? "ltr" : "auto"}
                   onChange={(event) => change(event.target.value)} />
               )}
