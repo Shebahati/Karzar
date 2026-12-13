@@ -111,7 +111,7 @@ async def patch_content(
                 409, error_code=ErrorCode.CONFLICT, message="Legacy technical data requires review"
             )
         existing = root.get("technical_specs", {})
-        if any(isinstance(existing.get(key), (dict, list)) for key in technical_patch):
+        if any(isinstance(existing.get(key), dict | list) for key in technical_patch):
             raise api_error(
                 409, error_code=ErrorCode.CONFLICT, message="Legacy technical data requires review"
             )
