@@ -100,27 +100,16 @@ def test_restricted_media_and_categories(
     push = AsyncMock(side_effect=AssertionError("Accounting push forbidden"))
     monkeypatch.setattr("app.services.hesabfa.item_push.ensure_product_in_hesabfa", push)
     try:
-        assert client.get(f"{BASE}/categories").status_code == 200
-        assert all("hesabfa_category_code" not in row for row in client.get(categories_url).json())
+        assert client.get(categories_url).status_code == 403
         assert _without_accounting(client.get("/api/v1/categories/").json()["data"])
         assert _without_accounting(client.get("/api/v1/categories/tree").json())
-
-        result = client.patch(f"{categories_url}/3", json={"meta_title": "Corrected SEO"})
-        assert result.status_code == 200
-        assert result.json()["meta_title"] == "Corrected SEO"
-        assert "hesabfa_category_code" not in result.json()
-        assert client.patch(
-            f"{categories_url}/3",
-            json={"meta_title": "not applied", "hesabfa_category_code": "wrong"},
-        ).status_code == 422
+        assert client.patch(f"{categories_url}/3", json={"meta_title": "no"}).status_code == 403
+        assert client.post(
+            f"{categories_url}/3/image", files={"file": ("category.png", _png(), "image/png")}
+        ).status_code == 403
         assert client.put("/api/v1/categories/3", json={"meta_title": "no"}).status_code == 403
         assert client.post("/api/v1/categories/", json={"name": "no"}).status_code == 403
         assert client.delete("/api/v1/categories/3").status_code == 403
-        uploaded = client.post(
-            f"{categories_url}/3/image", files={"file": ("category.png", _png(), "image/png")}
-        )
-        assert uploaded.status_code == 201
-        assert uploaded.json()["image_url"].startswith("/static/uploads/categories/3/")
 
         assert client.post(image_url, json={
             "image_url": "https://8.8.8.8/one.jpg", "base_price": 1
@@ -176,4 +165,7 @@ def test_restricted_media_and_categories(
     assert full["category_id"] == 3
     category = client.get("/api/v1/categories/slug/0-150mm-range", headers=super_admin_headers).json()
     assert category["hesabfa_category_code"] == "private-code"
-    assert category["meta_title"] == "Corrected SEO"
+    assert client.get(categories_url, headers=super_admin_headers).status_code == 200
+    result = client.patch(f"{categories_url}/3", json={"meta_title": "Corrected SEO"}, headers=super_admin_headers)
+    assert result.status_code == 200
+    assert result.json()["meta_title"] == "Corrected SEO"
