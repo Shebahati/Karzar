@@ -13,7 +13,7 @@ from app.crud import otp as crud_otp
 from app.db.models.content import OtpPurpose
 from app.db.models.user import User, UserRole
 from app.schemas.auth import CustomerBrief, OtpRequestResponse, OtpVerifyResponse
-from app.services.auth_token_service import issue_auth_tokens, logout_user
+from app.services.auth_token_service import issue_auth_tokens, lock_auth_user, logout_user
 from app.services.sms_service import SmsEvent, SmsMessage, get_sms_provider
 
 
@@ -50,14 +50,10 @@ async def request_otp(db: AsyncSession, phone: str) -> OtpRequestResponse:
 
 
 async def verify_otp(db: AsyncSession, phone: str, code: str) -> OtpVerifyResponse:
+    user = await lock_auth_user(db, User.phone_number == phone)
     otp = await crud_otp.get_valid_otp(db, phone, code, purpose=OtpPurpose.LOGIN)
     if not otp:
         raise ValueError("Invalid or expired OTP code")
-
-    result = await db.execute(
-        select(User).where(User.phone_number == phone, User.deleted_at.is_(None))
-    )
-    user = result.scalars().first()
     if user is None:
         user = User(
             phone_number=phone,
@@ -132,14 +128,10 @@ async def confirm_password_reset(
     code: str,
     new_password: str,
 ) -> None:
+    user = await lock_auth_user(db, User.phone_number == phone)
     otp = await crud_otp.get_valid_otp(db, phone, code, purpose=OtpPurpose.PASSWORD_RESET)
     if not otp:
         raise ValueError("Invalid or expired reset code")
-
-    result = await db.execute(
-        select(User).where(User.phone_number == phone, User.deleted_at.is_(None))
-    )
-    user = result.scalars().first()
     if user is None or not user.is_active:
         raise ValueError("No active account found for this phone number")
 
