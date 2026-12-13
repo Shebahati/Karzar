@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import importlib.util
 import os
+import sys
 import uuid
 from pathlib import Path
 
@@ -23,10 +24,17 @@ requires_postgres = pytest.mark.skipif(not USE_POSTGRES_TESTS, reason="requires 
 
 def _load_guard():
     path = Path(__file__).resolve().parents[1] / "alembic" / "brand_logo_url_guard.py"
-    spec = importlib.util.spec_from_file_location("brand_logo_url_guard", path)
+    spec = importlib.util.spec_from_file_location("_test_brand_logo_url_guard", path)
     assert spec and spec.loader
     mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
+    # Dataclasses resolve postponed annotations through sys.modules.
+    # Use a test-specific name so this loader never depends on migration import order.
+    sys.modules[spec.name] = mod
+    try:
+        spec.loader.exec_module(mod)
+    except BaseException:
+        sys.modules.pop(spec.name, None)
+        raise
     return mod
 
 
