@@ -98,6 +98,12 @@ jobs:
           curl -fsS http://127.0.0.1:8000/ready
           cd frontend/admin-panel
           npx playwright test --config playwright.rbac.config.ts
+      - name: Print synthetic browser failure context
+        if: failure()
+        run: |
+          if [ -d frontend/admin-panel/test-results ]; then
+            find frontend/admin-panel/test-results -name error-context.md -exec head -n 120 {} +
+          fi
       - name: Print bounded API diagnostics on failure
         if: failure()
         run: |
