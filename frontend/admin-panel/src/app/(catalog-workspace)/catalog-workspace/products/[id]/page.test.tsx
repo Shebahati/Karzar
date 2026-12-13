@@ -60,6 +60,15 @@ describe("catalog product editor page", () => {
     expect(patch).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the existing description identifiable by its exact accessible name", async () => {
+    mount();
+    const description = await screen.findByRole("textbox", { name: "توضیحات", exact: true }) as HTMLTextAreaElement;
+    expect(description.value).toBe("Existing");
+    fireEvent.change(description, { target: { value: "Revised" } });
+    expect(screen.getByRole("textbox", { name: "توضیحات", exact: true })).toBe(description);
+    expect(description.value).toBe("Revised");
+  });
+
   it("requires explicit image-only deletion confirmation", async () => {
     remove.mockResolvedValue({ data: { product_id: 42, images: [] } });
     mount();
