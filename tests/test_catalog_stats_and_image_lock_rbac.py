@@ -16,6 +16,7 @@ from app.services.catalog_content_service import get_content_product
 from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 from sqlalchemy.exc import DBAPIError
+
 from tests.conftest import USE_POSTGRES_TESTS, TestingSessionLocal
 
 client = TestClient(app)
