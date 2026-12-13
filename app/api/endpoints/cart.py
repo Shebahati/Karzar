@@ -4,7 +4,7 @@
 from fastapi import APIRouter, Depends, Header, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_active_user, get_optional_current_user
+from app.api.deps import get_current_storefront_user, get_optional_storefront_user
 from app.core.errors import ErrorCode, api_error
 from app.db.database import get_db
 from app.db.models.platform import CartLane
@@ -60,7 +60,7 @@ def _require_cart_identity(
 async def get_cart(
     lane: str = Query("purchase", pattern="^(purchase|inquiry)$"),
     db: AsyncSession = Depends(get_db),
-    current_user: User | None = Depends(get_optional_current_user),
+    current_user: User | None = Depends(get_optional_storefront_user),
     x_cart_token: str | None = Header(None, alias="X-Cart-Token"),
 ):
     user, guest_token = _require_cart_identity(current_user, x_cart_token)
@@ -76,7 +76,7 @@ async def get_cart(
 async def upsert_cart_item(
     payload: CartItemUpsertRequest,
     db: AsyncSession = Depends(get_db),
-    current_user: User | None = Depends(get_optional_current_user),
+    current_user: User | None = Depends(get_optional_storefront_user),
     x_cart_token: str | None = Header(None, alias="X-Cart-Token"),
 ):
     user, guest_token = _require_cart_identity(current_user, x_cart_token)
@@ -102,7 +102,7 @@ async def delete_cart_item(
     product_id: int,
     lane: str = Query("purchase", pattern="^(purchase|inquiry)$"),
     db: AsyncSession = Depends(get_db),
-    current_user: User | None = Depends(get_optional_current_user),
+    current_user: User | None = Depends(get_optional_storefront_user),
     x_cart_token: str | None = Header(None, alias="X-Cart-Token"),
 ):
     user, guest_token = _require_cart_identity(current_user, x_cart_token)
@@ -119,7 +119,7 @@ async def delete_cart_item(
 async def clear_cart(
     lane: str = Query("purchase", pattern="^(purchase|inquiry)$"),
     db: AsyncSession = Depends(get_db),
-    current_user: User | None = Depends(get_optional_current_user),
+    current_user: User | None = Depends(get_optional_storefront_user),
     x_cart_token: str | None = Header(None, alias="X-Cart-Token"),
 ):
     user, guest_token = _require_cart_identity(current_user, x_cart_token)
@@ -130,7 +130,7 @@ async def clear_cart(
 async def merge_cart(
     payload: CartMergeRequest,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(get_current_storefront_user),
 ):
     lane = _resolve_lane(payload.lane) if payload.lane else None
     return await merge_guest_into_user(
