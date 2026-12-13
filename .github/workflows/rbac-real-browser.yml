@@ -1,0 +1,107 @@
+name: RBAC Real Browser Rehearsal
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/rbac-real-browser.yml'
+      - 'scripts/ci/seed_rbac_browser.py'
+      - 'scripts/ci/start_integration_services.sh'
+      - 'app/**'
+      - 'alembic/**'
+      - 'alembic.ini'
+      - 'requirements*.txt'
+      - 'frontend/admin-panel/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  restricted-catalog-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_SERVER: 127.0.0.1
+      POSTGRES_PORT: '5432'
+      POSTGRES_DB: karzar_ci
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: '6379'
+      SECRET_KEY: ci-rbac-disposable-key-at-least-32-characters
+      ADMIN_STEP_UP_PIN: '93827461'
+      DEBUG: 'true'
+      APP_ENV: development
+      KARZAR_DATA_PLANE: development
+      LOG_TO_FILE: 'false'
+      ENABLE_API_DOCS: 'false'
+      OTP_DEV_ECHO: 'false'
+      SMS_PROVIDER: console
+      PAYMENT_PROVIDER: mock
+      PURCHASE_CHECKOUT_ENABLED: 'false'
+      HESABFA_ENABLED: 'false'
+      HESABFA_ADMIN_READS_ENABLED: 'false'
+      POSTEX_ENABLED: 'false'
+      DISABLE_BACKGROUND_WORKERS: '1'
+      CATALOG_MANAGER_ENABLED: 'true'
+      CORS_ORIGINS: http://127.0.0.1:3001
+      AUTH_COOKIE_SECURE: 'false'
+      ENFORCE_HTTPS: 'false'
+      NEXT_PUBLIC_USE_MOCK: 'false'
+      NEXT_PUBLIC_API_BASE_URL: http://127.0.0.1:8000/api/v1
+      NEXT_PUBLIC_STOREFRONT_MEDIA_ORIGIN: http://127.0.0.1:3001
+      NEXT_PUBLIC_BACKEND_MEDIA_ORIGIN: http://127.0.0.1:8000
+      ADMIN_SESSION_SECRET: ci-rbac-ephemeral-admin-session-secret-0000
+    steps:
+      - name: Require disposable hosted runner
+        run: |
+          set -euo pipefail
+          test "$GITHUB_ACTIONS" = true
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$POSTGRES_SERVER" = 127.0.0.1
+          test "$POSTGRES_DB" = karzar_ci
+          test "$KARZAR_DATA_PLANE" = development
+          test "$NEXT_PUBLIC_API_BASE_URL" = http://127.0.0.1:8000/api/v1
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/admin-panel/package-lock.json
+      - name: Install admin panel and Chromium
+        working-directory: frontend/admin-panel
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Start disposable database and Redis
+        run: bash scripts/ci/start_integration_services.sh
+      - name: Migrate and seed synthetic fixtures
+        run: |
+          alembic upgrade head
+          python -m scripts.ci.seed_rbac_browser
+      - name: Rehearse restricted staff lifecycle in Chromium
+        run: |
+          set -euo pipefail
+          python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > "$RUNNER_TEMP/rbac-api.log" 2>&1 &
+          api_pid=$!
+          trap 'kill "$api_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8000/ready; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8000/ready
+          cd frontend/admin-panel
+          npx playwright test --config playwright.rbac.config.ts
+      - name: Print bounded API diagnostics on failure
+        if: failure()
+        run: |
+          if [ -f "$RUNNER_TEMP/rbac-api.log" ]; then tail -n 100 "$RUNNER_TEMP/rbac-api.log"; fi
+      - name: Remove disposable services
+        if: always() && runner.environment == 'github-hosted'
+        run: docker rm -f -v ci-postgres ci-redis || true
