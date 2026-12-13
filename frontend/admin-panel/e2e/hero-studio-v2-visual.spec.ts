@@ -184,7 +184,9 @@ async function assertHeroImagesDesktopAndMobile(page: Page) {
 }
 
 async function gotoHeroDesignReady(page: Page) {
-  await page.goto("/cms/hero-design", { waitUntil: "networkidle" });
+  // The dev server and authenticated session may keep background requests active.
+  // Wait for document load and the real workspace readiness assertions below.
+  await page.goto("/cms/hero-design", { waitUntil: "domcontentloaded" });
   await waitForHeroWorkspaceReady(page);
 }
 
@@ -214,6 +216,7 @@ test.describe("Hero Studio V2 visual smoke", () => {
       await assertHeroImagesDesktopAndMobile(page);
       await gotoHeroDesignReady(page);
       await setPreviewDeviceForViewport(page, vp.width);
+      await waitForStageImageLoaded(page);
 
       const skeletons = page.locator('[data-testid="hero-studio-v2-workspace"] .animate-pulse');
       if (IS_AFTER) {

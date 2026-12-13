@@ -24,9 +24,6 @@ export function CatalogWorkspaceShell({ children }: { children: ReactNode }) {
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-8">
           <div>
             <p className="text-xl font-bold text-foreground">کارزار | مدیریت کاتالوگ</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              پیش‌نمایش برای مدیر اصلی
-            </p>
           </div>
           <div className="flex items-center gap-2">
             <ThemeToggle />

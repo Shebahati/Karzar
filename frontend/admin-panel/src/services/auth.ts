@@ -2,6 +2,7 @@ import { env } from "@/config/env";
 import { getMockApi } from "@/lib/get-mock-api";
 import { apiClient, tokenStorage } from "@/lib/api-client";
 import { clearAdminSessionCookie, setAdminSessionCookie } from "@/lib/session-cookie";
+import { isStaffRole, staffIdentity } from "@/lib/staff-access";
 import type { Token } from "@/types/auth";
 
 export interface LoginPayload {
@@ -18,8 +19,6 @@ export interface AdminMeResponse {
   company_name?: string | null;
   is_b2b?: boolean;
 }
-
-const ADMIN_ROLES = new Set(["super_admin"]);
 
 /**
  * Authenticate with the FastAPI OAuth2 login endpoint.
@@ -44,7 +43,12 @@ export const authService = {
     });
 
     tokenStorage.set(data.access_token, data.expires_in, data.refresh_token ?? null);
-    await setAdminSessionCookie(data.access_token);
+    try {
+      await setAdminSessionCookie(data.access_token);
+    } catch (error) {
+      await this.logout();
+      throw error;
+    }
     return data;
   },
 
@@ -64,11 +68,11 @@ export const authService = {
   },
 
   isAdminRole(role: string | null | undefined): boolean {
-    return Boolean(role && ADMIN_ROLES.has(role));
+    return isStaffRole(role);
   },
 
   /**
-   * Confirms /auth/me returns super_admin (cookie and/or memory token).
+   * Confirms /auth/me returns an active staff identity (cookie and/or memory token).
    * Clears session on failure.
    */
   async assertAdminSession(): Promise<AdminMeResponse> {
@@ -82,12 +86,13 @@ export const authService = {
 
     try {
       const me = await this.getMe();
-      if (!me.is_active || !this.isAdminRole(me.role)) {
+      if (!staffIdentity(me)) {
         await this.logout();
         throw new Error("FORBIDDEN");
       }
       const access = tokenStorage.getAccessToken();
-      if (access) await setAdminSessionCookie(access);
+      if (!access) throw new Error("UNAUTHENTICATED");
+      await setAdminSessionCookie(access);
       return me;
     } catch (err) {
       if (err instanceof Error && (err.message === "FORBIDDEN" || err.message === "UNAUTHENTICATED")) {

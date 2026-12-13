@@ -174,7 +174,10 @@ export async function POST(request: NextRequest) {
 }
 
 /** Admin reads the shared source after cutover; legacy local snapshot before it. */
-export async function GET() {
+export async function GET(request: NextRequest) {
+  if (!(await verifyAdminSessionValue(request.cookies.get(ADMIN_SESSION_COOKIE)?.value))) {
+    return noStore({ ok: false, error: "unauthorized" }, 401);
+  }
   if (process.env.HOME_LAYOUT_SHARED_DIR?.trim() && !sharedFile()) {
     return noStore({ error: "invalid_shared_layout_config" }, 503);
   }
