@@ -136,7 +136,7 @@ def test_catalog_draft_lifecycle_and_boundaries(
     assert result.status_code == 200
     assert result.json()["value"] == "Carbide"
 
-    monkeypatch.setattr(permissions, "_ENABLED_ROLES", permissions._ENABLED_ROLES | {"catalog_manager"})
+    monkeypatch.setattr(permissions.settings, "CATALOG_MANAGER_ENABLED", True)
 
     async def catalog_actor():
         return SimpleNamespace(id=1, role=UserRole.CATALOG_MANAGER, is_active=True)
