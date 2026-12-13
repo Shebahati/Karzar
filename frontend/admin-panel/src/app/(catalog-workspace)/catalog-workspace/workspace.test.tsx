@@ -59,6 +59,7 @@ describe("isolated catalog workspace", () => {
     expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
       "/catalog-workspace",
       "/catalog-workspace/products",
+      "/catalog-workspace/articles",
     ]);
     expect(screen.queryByText("سفارش‌ها")).toBeNull();
     expect(screen.queryByText("سبدهای رها شده")).toBeNull();

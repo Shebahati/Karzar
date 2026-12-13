@@ -10,6 +10,7 @@ import { useLogout } from "@/hooks/use-logout";
 const navigation = [
   { href: "/catalog-workspace", label: "داشبورد کاتالوگ" },
   { href: "/catalog-workspace/products", label: "محصولات" },
+  { href: "/catalog-workspace/articles", label: "پیش‌نویس مقالات" },
 ] as const;
 
 /** Deliberately separate from the super-admin sidebar and global SKU search. */
