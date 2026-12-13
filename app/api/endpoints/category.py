@@ -1,9 +1,14 @@
 """Category endpoints for tree navigation, admin CRUD, and product entry templates."""
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_super_admin, get_current_super_admin_with_step_up
+from app.api.deps import (
+    get_current_super_admin,
+    get_current_super_admin_with_step_up,
+    get_optional_current_user,
+    is_super_admin,
+)
 from app.core.errors import ErrorCode, api_error
 from app.core.logging import get_logger
 from app.crud import category as crud_category
@@ -28,16 +33,30 @@ logger = get_logger(__name__)
 router = APIRouter()
 
 
+def _protect_category_accounting(response: Response, user: User | None) -> bool:
+    """Prevent a shared cache from serving an admin's accounting metadata."""
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["Vary"] = "Authorization, Cookie"
+    return is_super_admin(user)
+
+
 @router.get(
     "/",
     response_model=CategoryListResponse,
     summary="List all categories (flat, with depth metadata)",
     tags=["Categories"],
 )
-async def list_categories(db: AsyncSession = Depends(get_db)):
+async def list_categories(
+    response: Response,
+    db: AsyncSession = Depends(get_db),
+    user: User | None = Depends(get_optional_current_user),
+):
     """Return every category with depth, leaf flag, and breadcrumb for admin filtering."""
     try:
         data = await CategoryService.get_flat_categories(db)
+        if not _protect_category_accounting(response, user):
+            for category in data:
+                category.hesabfa_category_code = None
         return {"data": data}
     except Exception as exc:
         logger.error("Error listing categories: %s", exc)
@@ -54,11 +73,19 @@ async def list_categories(db: AsyncSession = Depends(get_db)):
     summary="Get category by slug",
     tags=["Categories"],
 )
-async def get_category_by_slug(slug: str, db: AsyncSession = Depends(get_db)):
+async def get_category_by_slug(
+    slug: str,
+    response: Response,
+    db: AsyncSession = Depends(get_db),
+    user: User | None = Depends(get_optional_current_user),
+):
+    allow_accounting = _protect_category_accounting(response, user)
     categories = await CategoryService.get_flat_categories(db)
     normalized = slug.strip()
     for category in categories:
         if category.slug == normalized:
+            if not allow_accounting:
+                category.hesabfa_category_code = None
             return category
     raise api_error(
         status.HTTP_404_NOT_FOUND,
