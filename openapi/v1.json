@@ -2531,6 +2531,60 @@
         }
       }
     },
+    "/api/v1/admin/catalog-content/statistics": {
+      "get": {
+        "tags": [
+          "Admin — Catalog Content"
+        ],
+        "summary": "Read Catalog Content Statistics",
+        "operationId": "read_catalog_content_statistics_api_v1_admin_catalog_content_statistics_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "karzar_access",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Karzar Access"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogContentStatistics"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/catalog-content/products/{product_id}/images": {
       "get": {
         "tags": [
@@ -18467,6 +18521,55 @@
         ],
         "title": "CatalogContentProduct",
         "description": "Explicit projection; no finance, stock, accounting or arbitrary JSON."
+      },
+      "CatalogContentStatistics": {
+        "properties": {
+          "total_products": {
+            "type": "integer",
+            "title": "Total Products"
+          },
+          "active_products": {
+            "type": "integer",
+            "title": "Active Products"
+          },
+          "inactive_products": {
+            "type": "integer",
+            "title": "Inactive Products"
+          },
+          "products_with_image": {
+            "type": "integer",
+            "title": "Products With Image"
+          },
+          "products_without_image": {
+            "type": "integer",
+            "title": "Products Without Image"
+          },
+          "products_without_description": {
+            "type": "integer",
+            "title": "Products Without Description"
+          },
+          "categories_with_products": {
+            "type": "integer",
+            "title": "Categories With Products"
+          },
+          "brands_with_products": {
+            "type": "integer",
+            "title": "Brands With Products"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total_products",
+          "active_products",
+          "inactive_products",
+          "products_with_image",
+          "products_without_image",
+          "products_without_description",
+          "categories_with_products",
+          "brands_with_products"
+        ],
+        "title": "CatalogContentStatistics",
+        "description": "Nonfinancial catalog coverage across non-deleted products."
       },
       "CatalogFactCreate": {
         "properties": {
