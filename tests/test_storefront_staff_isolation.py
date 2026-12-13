@@ -50,7 +50,7 @@ def test_guest_and_unknown_role_handling():
 def test_enabled_staff_cannot_use_customer_routes(monkeypatch, method, path):
     # Enable the role only in this test. Exercise real Bearer authentication;
     # the mock DB supplies the persisted identity and must not reach route logic.
-    monkeypatch.setattr(permissions, "_ENABLED_ROLES", permissions._ENABLED_ROLES | {"catalog_manager"})
+    monkeypatch.setattr(permissions.settings, "CATALOG_MANAGER_ENABLED", True)
     staff = SimpleNamespace(
         id=1, role=UserRole.CATALOG_MANAGER, is_active=True,
         token_version=0, phone_number="09127773493",
