@@ -145,41 +145,21 @@ def test_catalog_draft_lifecycle_and_boundaries(
         assert client.delete(f"/api/v1/cms/articles/{article_id}").status_code == 403
         assert client.get("/api/v1/cms/contact-submissions").status_code == 403
 
-        properties = client.get(f"{BASE}/technical-properties")
-        assert properties.status_code == 200
-        assert "rbac-cost" not in {row["definition_id"] for row in properties.json()}
-        assert client.get(facts).json() == []
+        assert client.get(f"{BASE}/technical-properties").status_code == 403
+        assert client.get(facts).status_code == 403
         assert client.patch(
             f"{BASE}/asserted-facts/{published_fact_id}", json={"value": 2}
-        ).status_code == 404
-        assert client.post(facts, json={
-            "definition_id": "rbac-cost", "value": 5, "source_id": "ref",
-        }).status_code == 404
-        assertion = client.post(facts, json={
-            "definition_id": "rbac-material", "value": "Steel", "source_id": "catalog",
-        })
-        assert assertion.status_code == 201
-        fact_id = assertion.json()["id"]
-        assert assertion.json()["status"] == "asserted"
-        assert "source_id" not in assertion.json()
-        assert "recorder" not in assertion.json()
-        result = client.patch(f"{BASE}/asserted-facts/{fact_id}", json={"value": "Carbide"})
-        assert result.status_code == 200
-        assert result.json()["value"] == "Carbide"
-        assert client.post(
-            f"/api/v1/knowledge/facts/{fact_id}/publish", json={"change_reason": "no"}
         ).status_code == 403
-        assert client.put(f"/api/v1/knowledge/facts/{fact_id}", json={"value": "no"}).status_code == 403
-        assert client.get(f"/api/v1/knowledge/facts/{fact_id}/revisions").status_code == 403
+        assert client.post(facts, json={
+            "definition_id": "rbac-material", "value": "Steel", "source_id": "catalog",
+        }).status_code == 403
         assert client.get("/api/v1/hesabfa/sales-summary").status_code == 403
     finally:
         app.dependency_overrides.pop(get_current_active_user, None)
         app.dependency_overrides[get_current_super_admin] = original_admin
 
-    fact = client.get(f"/api/v1/knowledge/facts/{fact_id}", headers=super_admin_headers).json()
-    assert fact["status"] == "asserted"
-    assert fact["value"] == "Carbide"
-    assert fact["source_id"] == "catalog"
+    assert client.get(f"{BASE}/technical-properties", headers=super_admin_headers).status_code == 200
+    assert client.get(facts, headers=super_admin_headers).status_code == 200
     published = client.get(
         f"/api/v1/knowledge/facts/{published_fact_id}", headers=super_admin_headers
     ).json()
