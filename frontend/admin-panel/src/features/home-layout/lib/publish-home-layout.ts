@@ -1,3 +1,4 @@
+import { internalAdminHeaders } from "@/lib/internal-admin-headers";
 import {
   normalizeHomeLayoutPack,
   type HomeLayoutPack,
@@ -17,7 +18,7 @@ export async function publishHomeLayoutPack(pack: HomeLayoutPack): Promise<{
 
   const fileRes = await fetch("/api/home-layout/publish", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { ...internalAdminHeaders(), "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
 
@@ -77,7 +78,7 @@ export async function publishHomeLayoutPack(pack: HomeLayoutPack): Promise<{
 }
 
 export async function loadHomeLayoutPack(): Promise<HomeLayoutPack> {
-  const res = await fetch("/api/home-layout/publish", { cache: "no-store" });
+  const res = await fetch("/api/home-layout/publish", { cache: "no-store", headers: internalAdminHeaders() });
   if (!res.ok) {
     throw new Error(`بارگذاری تنظیمات صفحه اصلی ناموفق بود (HTTP ${res.status})`);
   }
