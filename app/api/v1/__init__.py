@@ -8,6 +8,7 @@ from app.api.endpoints import (
     brand,
     brand_bulk_pricing,
     cart,
+    catalog_content,
     category,
     cms,
     emalls,
@@ -35,6 +36,9 @@ api_router = APIRouter()
 
 api_router.include_router(auth.router, prefix="/auth", tags=["Authentication"])
 api_router.include_router(product.router, prefix="/products", tags=["Products"])
+api_router.include_router(
+    catalog_content.router, prefix="/admin/catalog-content", tags=["Admin — Catalog Content"]
+)
 api_router.include_router(category.router, prefix="/categories", tags=["Categories"])
 api_router.include_router(brand.router, prefix="/brands", tags=["Brands"])
 api_router.include_router(
