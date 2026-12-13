@@ -1,0 +1,49 @@
+name: RBAC VPS Read-Only Preflight
+
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Full current main commit SHA (must match dispatch revision)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-live
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'Shebahati/Karzar'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require exact current main revision
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ && "$EXPECTED_SHA" == "$GITHUB_SHA" ]]
+  read-only-evidence:
+    needs: guard
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'Shebahati/Karzar'
+    runs-on: [self-hosted, karzar-vps]
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: /usr/bin/flock -x -w 120 -E 75 /run/karzar-maintenance/operation.lock /bin/bash -e {0}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          path: rbac-preflight-src
+      - name: Read current live state without modifying workloads or data
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$(git -C rbac-preflight-src rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          python3 rbac-preflight-src/scripts/ops/rbac_vps_preflight.py

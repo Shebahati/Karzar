@@ -88,7 +88,10 @@ jobs:
             .github/workflows/ci-workflow-lint.yml \
             .github/workflows/collaborator-scope-gate.yml \
             .github/workflows/deploy-storefront-only.yml \
-            .github/workflows/deploy-admin-only.yml
+            .github/workflows/deploy-admin-only.yml \
+            .github/workflows/rbac-vps-readonly-preflight.yml
+      - name: RBAC read-only preflight selftest (hosted runner)
+        run: python3 scripts/ops/rbac_vps_preflight.py --selftest
       - name: Admin deploy and rollback safety selftests
         run: |
           set -euo pipefail
