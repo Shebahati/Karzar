@@ -4,15 +4,25 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_super_admin, get_current_super_admin_with_step_up
 from app.core.errors import ErrorCode, api_error
+from app.core.security import get_password_hash_async
 from app.db.database import get_db
 from app.db.models.commerce import Order
 from app.db.models.user import User, UserRole
 from app.schemas.common import build_pagination_meta, resolve_pagination
-from app.schemas.user_admin import AdminUserListResponse, AdminUserResponse, AdminUserUpdateRequest
+from app.schemas.user_admin import (
+    AdminUserListResponse,
+    AdminUserResponse,
+    AdminUserUpdateRequest,
+    CatalogManagerCreateRequest,
+    CatalogManagerResponse,
+    CatalogManagerStatusRequest,
+)
+from app.services.auth_token_service import logout_user
 from app.services.audit_service import record_audit
 
 router = APIRouter()
@@ -138,6 +148,98 @@ async def list_audit_logs(
     }
 
 
+
+def _catalog_manager_response(user: User) -> CatalogManagerResponse:
+    return CatalogManagerResponse(
+        id=user.id,
+        phone_number=user.phone_number,
+        full_name=user.full_name,
+        role="catalog_manager",
+        is_active=user.is_active,
+    )
+
+
+@router.post(
+    "/catalog-managers",
+    response_model=CatalogManagerResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create inactive catalog manager (admin)",
+)
+async def create_catalog_manager(
+    payload: CatalogManagerCreateRequest,
+    db: AsyncSession = Depends(get_db),
+    admin_user: User = Depends(get_current_super_admin_with_step_up),
+):
+    # Unique phone is reserved even for a soft-deleted account. Never convert it.
+    if await db.scalar(select(User.id).where(User.phone_number == payload.phone_number)) is not None:
+        raise api_error(409, error_code=ErrorCode.CONFLICT, message="Phone number already registered")
+
+    user = User(
+        phone_number=payload.phone_number,
+        full_name=payload.full_name,
+        hashed_password=await get_password_hash_async(payload.password.get_secret_value()),
+        role=UserRole.CATALOG_MANAGER,
+        is_active=False,
+    )
+    db.add(user)
+    try:
+        await db.flush()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise api_error(409, error_code=ErrorCode.CONFLICT, message="Phone number already registered") from exc
+
+    await record_audit(
+        db,
+        actor_user_id=admin_user.id,
+        action="catalog_manager_create",
+        entity_type="user",
+        entity_id=user.id,
+        details={"role": "catalog_manager", "is_active": False},
+    )
+    result = _catalog_manager_response(user)
+    await db.commit()
+    return result
+
+
+@router.patch(
+    "/catalog-managers/{user_id}",
+    response_model=CatalogManagerResponse,
+    summary="Set catalog manager status and revoke sessions (admin)",
+)
+async def set_catalog_manager_status(
+    user_id: int,
+    payload: CatalogManagerStatusRequest,
+    db: AsyncSession = Depends(get_db),
+    admin_user: User = Depends(get_current_super_admin_with_step_up),
+):
+    user = await db.scalar(
+        select(User).where(
+            User.id == user_id,
+            User.role == UserRole.CATALOG_MANAGER,
+            User.deleted_at.is_(None),
+        ).with_for_update()
+    )
+    if user is None:
+        raise api_error(404, error_code=ErrorCode.NOT_FOUND, message="Catalog manager not found")
+
+    previous = user.is_active
+    user.is_active = payload.is_active
+    # Invalidate even on an idempotent status request: an admin may revoke
+    # sessions while retaining the current activation status.
+    await logout_user(db, user)
+    await record_audit(
+        db,
+        actor_user_id=admin_user.id,
+        action="catalog_manager_status",
+        entity_type="user",
+        entity_id=user.id,
+        details={"from": previous, "to": user.is_active, "sessions_revoked": True},
+    )
+    result = _catalog_manager_response(user)
+    await db.commit()
+    return result
+
+
 @router.get("/{user_id}", response_model=AdminUserResponse, summary="Get user by id (admin)")
 async def get_user(
     user_id: int,
@@ -166,15 +268,13 @@ async def update_user(
     if not user:
         raise api_error(status.HTTP_404_NOT_FOUND, error_code=ErrorCode.NOT_FOUND, message="User not found")
 
-    # RBAC-02 reserves this role; provisioning and conversion require a later,
-    # separately reviewed staff lifecycle. Reject before touching the user row.
-    if payload.role is not None and payload.role != user.role:
-        if UserRole.CATALOG_MANAGER in (payload.role, user.role):
-            raise api_error(
-                status.HTTP_403_FORBIDDEN,
-                error_code=ErrorCode.FORBIDDEN,
-                message="Catalog manager role assignment is not enabled",
-            )
+    # Dedicated staff provisioning never converts an existing account.
+    if UserRole.CATALOG_MANAGER in (payload.role, user.role):
+        raise api_error(
+            status.HTTP_403_FORBIDDEN,
+            error_code=ErrorCode.FORBIDDEN,
+            message="Catalog manager accounts require the dedicated staff lifecycle",
+        )
 
     if payload.full_name is not None:
         user.full_name = payload.full_name
@@ -233,6 +333,12 @@ async def delete_user(
     ).scalars().first()
     if not user:
         raise api_error(status.HTTP_404_NOT_FOUND, error_code=ErrorCode.NOT_FOUND, message="User not found")
+    if user.role == UserRole.CATALOG_MANAGER:
+        raise api_error(
+            status.HTTP_403_FORBIDDEN,
+            error_code=ErrorCode.FORBIDDEN,
+            message="Disable catalog managers using the dedicated staff lifecycle",
+        )
     if user.role == UserRole.SUPER_ADMIN:
         raise api_error(
             status.HTTP_400_BAD_REQUEST,
