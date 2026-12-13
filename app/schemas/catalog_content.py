@@ -80,3 +80,16 @@ class CatalogContentPage(BaseModel):
     total: int
     skip: int
     limit: int
+
+
+class CatalogContentStatistics(BaseModel):
+    """Nonfinancial catalog coverage across non-deleted products."""
+
+    total_products: int
+    active_products: int
+    inactive_products: int
+    products_with_image: int
+    products_without_image: int
+    products_without_description: int
+    categories_with_products: int
+    brands_with_products: int
