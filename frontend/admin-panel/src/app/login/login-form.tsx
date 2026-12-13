@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Lock, Login as LoginIcon, User } from "react-iconly";
 import { toast } from "sonner";
@@ -15,12 +16,14 @@ import { isPasswordRequiredForLogin } from "@/lib/admin-settings";
 import { env } from "@/config/env";
 import { LogoMark } from "@/components/layout/logo";
 import { authService } from "@/services/auth";
+import { staffDestination, staffIdentity } from "@/lib/staff-access";
 import { sanitizeNextPath } from "@/lib/sanitize-next-path";
 
 export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const login = useLogin();
+  const queryClient = useQueryClient();
 
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
@@ -38,10 +41,14 @@ export function LoginForm() {
 
     async function bootstrap() {
       // Restore soft cookie + continue if an admin session already exists.
-      if (authService.isAuthenticated()) {
+      if (!expired && !forbidden && (!env.USE_MOCK || authService.isAuthenticated())) {
         try {
-          await authService.assertAdminSession();
-          if (!cancelled) router.replace(nextPath);
+          const identity = staffIdentity(await authService.assertAdminSession());
+          if (!identity) throw new Error("FORBIDDEN");
+          if (!cancelled) {
+            queryClient.clear();
+            router.replace(staffDestination(identity.role, nextPath));
+          }
           return;
         } catch {
           /* fall through to login form */
@@ -63,7 +70,7 @@ export function LoginForm() {
     return () => {
       cancelled = true;
     };
-  }, [nextPath, router]);
+  }, [nextPath, router, queryClient, expired, forbidden]);
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -79,14 +86,16 @@ export function LoginForm() {
     }
 
     try {
+      queryClient.clear();
       await login.mutateAsync({
         phone_number: phone.trim(),
         password: passwordRequired ? password : "",
       });
       // Confirm role before entering the dashboard (live mode).
-      await authService.assertAdminSession();
+      const identity = staffIdentity(await authService.assertAdminSession());
+      if (!identity) throw new Error("FORBIDDEN");
       toast.success("ورود موفق", { description: "به پنل مدیریت کارزار خوش آمدید." });
-      router.replace(nextPath);
+      router.replace(staffDestination(identity.role, nextPath));
     } catch (err) {
       if (err instanceof Error && err.message === "FORBIDDEN") {
         toast.error("دسترسی مجاز نیست", {
@@ -123,7 +132,7 @@ export function LoginForm() {
                 ? "نشست شما منقضی شده است. لطفاً دوباره وارد شوید."
                 : mockHint
                   ? `با حساب سوپر ادمین وارد شوید (mock: ${mockHint.phone} / ${mockHint.passwordHint}).`
-                  : "با حساب سوپر ادمین خود وارد شوید."}
+                  : "با حساب مدیریتی خود وارد شوید."}
           </p>
         </CardHeader>
         <CardContent>
