@@ -83,6 +83,15 @@ async def get_product_by_id(db: AsyncSession, product_id: int) -> Product | None
     return result.scalar_one_or_none()
 
 
+async def lock_product_image_owner(db: AsyncSession, product_id: int) -> None:
+    """Serialize legacy image writes against restricted catalog edits.
+
+    Include deleted products to preserve legacy remove/primary behavior.
+    The caller owns the transaction and must lock before reading images.
+    """
+    await db.execute(select(Product.id).where(Product.id == product_id).with_for_update())
+
+
 async def get_products_for_update(
     db: AsyncSession, product_ids: list[int]
 ) -> dict[int, Product]:
@@ -551,6 +560,8 @@ async def reorder_product_images(
     stmt = select(ProductImage).where(ProductImage.product_id == product_id)
     result = await db.execute(stmt)
     images = list(result.scalars().all())
+    if len(image_ids) != len(set(image_ids)):
+        raise ValueError("image_ids must include every image for this product exactly once")
     if not images:
         return []
 

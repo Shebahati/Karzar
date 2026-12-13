@@ -12,10 +12,11 @@ from app.schemas.catalog_content import (
     CatalogContentPage,
     CatalogContentPatch,
     CatalogContentProduct,
+    CatalogContentStatistics,
     TechnicalKey,
 )
 from app.services.audit_service import record_audit
-from app.utils.public_catalog import is_product_storefront_public
+from app.utils.public_catalog import is_product_storefront_public, public_image_exists_clause
 from app.utils.storefront_catalog import decimal_to_api_string
 
 _TECHNICAL_KEYS = frozenset(get_args(TechnicalKey))
@@ -139,3 +140,30 @@ async def patch_content(
     result = project_content(product, allow_public_price=allow_public_price)
     await db.commit()
     return result
+
+
+async def catalog_content_statistics(db: AsyncSession) -> CatalogContentStatistics:
+    """Count content coverage only; no commerce columns or joins."""
+    stmt = select(
+        func.count(Product.id),
+        func.count(Product.id).filter(Product.is_active.is_(True)),
+        func.count(Product.id).filter(public_image_exists_clause()),
+        func.count(Product.id).filter(
+            or_(Product.description.is_(None), func.length(func.trim(Product.description)) == 0)
+        ),
+        func.count(Product.category_id.distinct()),
+        func.count(Product.brand_id.distinct()),
+    ).where(Product.deleted_at.is_(None))
+    total, active, with_image, without_description, categories, brands = (
+        await db.execute(stmt)
+    ).one()
+    return CatalogContentStatistics(
+        total_products=total,
+        active_products=active,
+        inactive_products=total - active,
+        products_with_image=with_image,
+        products_without_image=total - with_image,
+        products_without_description=without_description,
+        categories_with_products=categories,
+        brands_with_products=brands,
+    )

@@ -38,6 +38,7 @@ async def add_product_image(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_super_admin),
 ):
+    await crud_product.lock_product_image_owner(db, product_id)
     product = await crud_product.get_product_by_id(db, product_id)
     if not product:
         raise api_error(
@@ -140,6 +141,7 @@ async def remove_product_image(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_super_admin),
 ):
+    await crud_product.lock_product_image_owner(db, product_id)
     deleted = await crud_product.delete_product_image(db, product_id, image_id)
     if not deleted:
         raise api_error(
@@ -161,6 +163,7 @@ async def set_primary_product_image(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_super_admin),
 ):
+    await crud_product.lock_product_image_owner(db, product_id)
     image = await crud_product.set_primary_product_image(db, product_id, image_id)
     if not image:
         raise api_error(
@@ -183,6 +186,7 @@ async def reorder_product_images(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_super_admin),
 ):
+    await crud_product.lock_product_image_owner(db, product_id)
     product = await crud_product.get_product_by_id(db, product_id)
     if not product:
         raise api_error(
