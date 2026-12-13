@@ -3220,3 +3220,11 @@ documents:
     status: current
     owner_role: R-DOC-ARCH
     notes: Existing tracked document; registration does not grant new execution authority.
+
+  - id: CATALOG-MANAGER-ROLLOUT
+    path: docs/operations/CATALOG_MANAGER_ROLLOUT.md
+    class: REFERENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    notes: Operational reference only; registration does not grant deployment or activation authority.
