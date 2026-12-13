@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { NextRequest } from "next/server";
 
 const { mkdir, writeFile } = vi.hoisted(() => ({
   mkdir: vi.fn(),
@@ -36,7 +37,7 @@ describe("POST /api/hero-design/publish", () => {
   });
 
   it("returns 403 legacy_publish_disabled when HERO_LEGACY_FILE_PUBLISH is unset", async () => {
-    const request = new Request("http://localhost/api/hero-design/publish", {
+    const request = new NextRequest("http://localhost/api/hero-design/publish", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
