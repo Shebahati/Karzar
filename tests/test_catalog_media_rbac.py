@@ -165,7 +165,25 @@ def test_restricted_media_and_categories(
     assert full["category_id"] == 3
     category = client.get("/api/v1/categories/slug/0-150mm-range", headers=super_admin_headers).json()
     assert category["hesabfa_category_code"] == "private-code"
-    assert client.get(categories_url, headers=super_admin_headers).status_code == 200
-    result = client.patch(f"{categories_url}/3", json={"meta_title": "Corrected SEO"}, headers=super_admin_headers)
+    assert category["meta_title"] == account.json()["meta_title"]
+    assert category["image_url"] == account.json()["image_url"]
+    listed = client.get(categories_url, headers=super_admin_headers)
+    assert listed.status_code == 200
+    assert all("hesabfa_category_code" not in row for row in listed.json())
+    result = client.patch(
+        f"{categories_url}/3", json={"meta_title": "Corrected SEO"}, headers=super_admin_headers
+    )
     assert result.status_code == 200
     assert result.json()["meta_title"] == "Corrected SEO"
+    assert "hesabfa_category_code" not in result.json()
+    assert client.patch(
+        f"{categories_url}/3",
+        json={"meta_title": "not applied", "hesabfa_category_code": "wrong"},
+        headers=super_admin_headers,
+    ).status_code == 422
+    uploaded = client.post(
+        f"{categories_url}/3/image", files={"file": ("category.png", _png(), "image/png")},
+        headers=super_admin_headers,
+    )
+    assert uploaded.status_code == 201
+    assert uploaded.json()["image_url"].startswith("/static/uploads/categories/3/")
