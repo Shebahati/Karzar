@@ -27,6 +27,7 @@ import {
 } from "../lib/dock-server-guards";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { internalAdminHeaders } from "@/lib/internal-admin-headers";
 
 const SLOT_INDEXES = Array.from(
   { length: HERO_FEATURED_SLOT_COUNT },
@@ -73,7 +74,7 @@ export function HeroDockManager({ onBack }: { onBack: () => void }) {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch("/api/hero-design/publish", { cache: "no-store" });
+        const res = await fetch("/api/hero-design/publish", { cache: "no-store", headers: internalAdminHeaders() });
         if (!res.ok) return;
         const pack = (await res.json()) as PublishedHeroPack & {
           publishedAt?: string | null;
