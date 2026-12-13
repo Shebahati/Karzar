@@ -92,8 +92,10 @@ test("real staff lifecycle, content editing and restricted access", async ({ pag
     }
 
     await productLink.click();
-    await expect(page.getByLabel("توضیحات", { exact: true })).toHaveValue("Original synthetic description");
-    await page.getByLabel("توضیحات", { exact: true }).fill("Edited in real Chromium");
+    await expect(page.getByRole("heading", { name: "RBAC CI test product", exact: true })).toBeVisible();
+    const description = page.getByRole("textbox", { name: "توضیحات", exact: true });
+    await expect(description).toHaveValue("Original synthetic description");
+    await description.fill("Edited in real Chromium");
     await page.getByRole("button", { name: "ذخیره محتوا" }).click();
     await expect(page.getByText("تغییرات محتوا ذخیره شد.", { exact: true })).toBeVisible();
 
