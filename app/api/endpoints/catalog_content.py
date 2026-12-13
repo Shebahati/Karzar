@@ -11,8 +11,10 @@ from app.schemas.catalog_content import (
     CatalogContentPage,
     CatalogContentPatch,
     CatalogContentProduct,
+    CatalogContentStatistics,
 )
 from app.services.catalog_content_service import (
+    catalog_content_statistics,
     get_content_product,
     list_content,
     patch_content,
@@ -60,3 +62,11 @@ async def update_catalog_content_product(
         db, product_id, patch, actor_user_id=actor.id,
         allow_public_price=has_permission(actor.role, Permission.CATALOG_PUBLIC_PRICE_READ),
     )
+
+
+@router.get("/statistics", response_model=CatalogContentStatistics)
+async def read_catalog_content_statistics(
+    db: AsyncSession = Depends(get_db),
+    actor: User = Depends(require_permission(Permission.CATALOG_STATS_READ)),
+):
+    return await catalog_content_statistics(db)
