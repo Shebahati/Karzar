@@ -1,6 +1,7 @@
 import { promises as fs } from "fs";
 import path from "path";
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { hasLiveSuperAdmin } from "@/lib/internal-admin-auth";
 import { LEGACY_HERO_FILE_PUBLISH_DISABLED_FA } from "@/features/hero-builder/lib/legacy-publish";
 
 export const runtime = "nodejs";
@@ -46,7 +47,7 @@ function normalizePack(body: PublishedPack): PublishedPack {
   };
 }
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   if (process.env.HERO_LEGACY_FILE_PUBLISH !== "1") {
     return NextResponse.json(
       {
@@ -55,6 +56,10 @@ export async function POST(request: Request) {
       },
       { status: 403 },
     );
+  }
+
+  if (!(await hasLiveSuperAdmin(request))) {
+    return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
   }
 
   let body: PublishedPack;
@@ -109,7 +114,10 @@ export async function POST(request: Request) {
   });
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  if (!(await hasLiveSuperAdmin(request, true))) {
+    return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
+  }
   const target = path.join(process.cwd(), "public", "hero-design.json");
   try {
     const raw = await fs.readFile(target, "utf8");
