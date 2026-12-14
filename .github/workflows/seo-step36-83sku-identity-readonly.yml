@@ -1,0 +1,81 @@
+name: SEO Step36 83 SKU Live Identity Readonly
+
+on:
+  push:
+    branches:
+      - audit/seo-step36-83sku-identity-20261214
+    paths:
+      - ".github/workflows/seo-step36-83sku-identity-readonly.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seo-step36-83sku-identity-readonly
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: 83 exact product IDs, brand SKU/category, readonly
+    runs-on: [self-hosted, karzar-vps]
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Validate source-only audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/audit/seo-step36-83sku-identity-20261214"
+          grep -q '^BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;' audit/seo-step36-83sku/EXACT83_READONLY.sql
+          echo "STEP36_83_PREFLIGHT=PASS"
+
+      - name: Read current identity for 83 immutable product IDs
+        shell: bash
+        run: |
+          set -euo pipefail
+          outdir="$RUNNER_TEMP/seo-step36-83sku"
+          mkdir -p "$outdir"
+          chmod 700 "$outdir"
+          docker exec -i lathe_postgres sh -c 'psql -X -qAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d karzar_staging' \
+            < audit/seo-step36-83sku/EXACT83_READONLY.sql \
+            > "$outdir/STEP36_83_LIVE_PRODUCTS.jsonl"
+          python3 - "$outdir/STEP36_83_LIVE_PRODUCTS.jsonl" <<'PY'
+          import json,sys,collections
+          lines=[json.loads(line) for line in open(sys.argv[1],encoding="utf-8") if line.strip()]
+          assert len(lines)==84
+          m=lines[0]
+          assert m["type"]=="snapshot_meta" and m["read_only"]=="on" and m["database"]=="karzar_staging"
+          assert m["expected_ids"]==83
+          rows=lines[1:]
+          assert len({x["expected_id"] for x in rows})==83
+          categories=collections.Counter(x["category_id"] for x in rows)
+          print("STEP36_83_LIVE_SUMMARY "+json.dumps({
+            "rows":len(rows),
+            "missing":sum(x["id"] is None for x in rows),
+            "deleted":sum(x["is_deleted"] for x in rows),
+            "inactive":sum(x["is_active"] is not True for x in rows),
+            "current_categories":categories,
+            "priced_available":sum(x["positive_price"] and x["is_available"] for x in rows),
+            "read_only":True
+          },ensure_ascii=False),flush=True)
+          PY
+
+      - name: Preserve exact snapshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: step36-83sku-live-identity-readonly
+          path: ${{ runner.temp }}/seo-step36-83sku/STEP36_83_LIVE_PRODUCTS.jsonl
+          retention-days: 10
+          if-no-files-found: warn
+
+      - name: No mutation boundary
+        if: always()
+        run: |
+          echo 'SQL_TRANSACTION=REPEATABLE_READ_READ_ONLY'
+          echo 'PRODUCT_UPDATES=NONE'
+          echo 'CATEGORY_MOVES=NONE'
+          echo 'PRODUCTION_MUTATIONS=NONE'
