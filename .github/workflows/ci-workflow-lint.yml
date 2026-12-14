@@ -90,9 +90,17 @@ jobs:
             .github/workflows/deploy-storefront-only.yml \
             .github/workflows/deploy-admin-only.yml \
             .github/workflows/rbac-vps-readonly-preflight.yml \
-            .github/workflows/rbac-api-candidate-rehearsal.yml
+            .github/workflows/rbac-api-candidate-rehearsal.yml \
+            .github/workflows/backup-recovery-preflight.yml
       - name: RBAC read-only preflight selftest (hosted runner)
         run: python3 scripts/ops/rbac_vps_preflight.py --selftest
+      - name: Backup recovery preflight selftest and hosted-runner rejection
+        run: |
+          python3 scripts/ops/backup_recovery_preflight.py --selftest
+          if python3 scripts/ops/backup_recovery_preflight.py; then
+            echo 'Unexpected backup preflight allowed on hosted runner' >&2
+            exit 1
+          fi
       - name: RBAC candidate rehearsal syntax and hosted-runner rejection
         run: |
           bash -n scripts/ops/rbac_api_candidate_rehearsal.sh
