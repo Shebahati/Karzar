@@ -1,0 +1,50 @@
+name: SEO Step36 DASQUA8 Final Live Readonly Preflight
+on:
+  push:
+    branches:
+      - audit/seo-step36-dasqua8-final-preflight-20261214
+    paths:
+      - ".github/workflows/seo-step36-dasqua8-final-readonly.yml"
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: [self-hosted, karzar-vps]
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute only read-only SQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/audit/seo-step36-dasqua8-final-preflight-20261214"
+          grep -q '^BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;' audit/seo-step36-final8/FINAL8_READONLY.sql
+          mkdir -p "$RUNNER_TEMP/seo36-final8"
+          docker exec -i lathe_postgres sh -c 'psql -X -qAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d karzar_staging' < audit/seo-step36-final8/FINAL8_READONLY.sql > "$RUNNER_TEMP/seo36-final8/RESULT.jsonl"
+          python3 - "$RUNNER_TEMP/seo36-final8/RESULT.jsonl" "$RUNNER_TEMP/seo36-final8/SUMMARY.json" <<'PY'
+          import json,sys,pathlib
+          records=[json.loads(line) for line in pathlib.Path(sys.argv[1]).read_text().splitlines() if line.strip()]
+          meta=records[0]; products=[x for x in records if x['type']=='product']; cats={x['id']:x for x in records if x['type']=='category'}
+          assert meta['read_only']=='on' and meta['db']=='karzar_staging'
+          assert len(products)==8 and len(cats)==3
+          assert all(x['id']==x['expected_id'] and x['sku']==x['expected_sku'] and x['brand_id']==4 and x['category_id']==67 and x['is_active'] and not x['is_deleted'] and x['is_available'] and x['positive_price'] for x in products)
+          assert cats[58]['parent_id']==56 and cats[65]['parent_id']==56
+          summary={'status':'PASS_READONLY','timestamp_utc':meta['utc'],'products':8,'sellable':8,'sku_identity':'PASS','brand':'PASS','current_category':'PASS','destinations':'PASS','production_mutations':0,'transfer_approval':False,'query_page_gate':'OPEN','image_gate':'OPEN'}
+          pathlib.Path(sys.argv[2]).write_text(json.dumps(summary,ensure_ascii=False,indent=2))
+          print('SEO36_FINAL8_PREFLIGHT='+json.dumps(summary,ensure_ascii=False))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: seo36-dasqua8-final-readonly-evidence
+          path: ${{ runner.temp }}/seo36-final8/
+          retention-days: 10
+          if-no-files-found: warn
+      - name: Safety summary
+        if: always()
+        run: |
+          echo 'PRODUCT_UPDATES=NONE'
+          echo 'CATEGORY_MOVES=NONE'
+          echo 'PRODUCTION_MUTATIONS=NONE'
