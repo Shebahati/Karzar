@@ -1,0 +1,102 @@
+name: SEO Step36 DASQUA8 and Vices65 Guarded Readonly
+
+on:
+  push:
+    branches:
+      - audit/seo-step36-dasqua8-vices65-readonly-20261214
+    paths:
+      - ".github/workflows/seo-step36-dasqua8-vices65-readonly.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seo-step36-dasqua8-vices65-readonly
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: 8 exact models + 65 vice-category products + destination eligibility
+    runs-on: [self-hosted, karzar-vps]
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Validate safe execution boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/audit/seo-step36-dasqua8-vices65-readonly-20261214"
+          grep -q '^BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;' audit/seo-step36-p1-batch/READONLY_8_AND_VICES.sql
+          echo "STEP36_P1_PREFLIGHT=PASS"
+          docker inspect karzar_shop --format 'STEP36_CURRENT_SHOP_REVISION={{ index .Config.Labels "org.opencontainers.image.revision" }}'
+
+      - name: Live read-only census plus drift checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          outdir="$RUNNER_TEMP/seo-step36-dasqua8-vices65"
+          mkdir -p "$outdir"
+          chmod 700 "$outdir"
+          docker exec -i lathe_postgres sh -c 'psql -X -qAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d karzar_staging' \
+            < audit/seo-step36-p1-batch/READONLY_8_AND_VICES.sql \
+            > "$outdir/LIVE_P1_8_AND_VICES65.jsonl"
+          python3 - "$outdir/LIVE_P1_8_AND_VICES65.jsonl" "$outdir" <<'PY'
+          import json,sys,collections,pathlib
+          src=pathlib.Path(sys.argv[1]);out=pathlib.Path(sys.argv[2])
+          rows=[json.loads(line) for line in src.read_text("utf-8").splitlines() if line.strip()]
+          meta=next(r for r in rows if r.get("type")=="metadata")
+          assert meta["read_only"]=="on" and meta["database"]=="karzar_staging"
+          categories={r["id"]:r for r in rows if r.get("type")=="category"}
+          targets={r["id"]:r for r in rows if r.get("type")=="target_product"}
+          vices=[r for r in rows if r.get("type")=="vice_product"]
+          sample=[r for r in rows if r.get("type")=="destination_sample"]
+          expect={1062:"1041-0005",1063:"1041-0007",1064:"1041-2205",1065:"1041-2215",1342:"4127-0005",1343:"4137-4005",1429:"4511-5117",1431:"4511-5119"}
+          assert set(targets)==set(expect), "eight identity drift"
+          assert all(targets[k]["sku"]==v for k,v in expect.items()), "SKU drift"
+          assert all(targets[k]["category_id"]==67 and targets[k]["brand_id"]==4 and targets[k]["public"] for k in expect),"brand/category/public drift"
+          assert all(targets[k]["available"] and targets[k]["priced"] for k in expect),"sellability drift"
+          assert len(vices)>=27 and all(p["category_id"]==99 for p in vices)
+          selected=list(range(3027,3046))+[3048,3049,3050,3051,3052,6197,6198,6199]
+          assert len(selected)==27 and set(selected)<=set(p["id"] for p in vices),"flagged vice cohort drift"
+          assert all(categories[c]["direct_children"]==0 for c in [58,65,67,99]),"destination leaf drift"
+          assert categories[58]["parent_id"]==56 and categories[65]["parent_id"]==56 and categories[99]["parent_id"]==98,"taxonomy drift"
+          assert categories[98]["parent_id"]==8,"vice parent drift"
+          status={
+            "snapshot_utc":meta["timestamp_utc"],
+            "eight_target_products":len(targets),
+            "eight_priced_available":sum(p["available"] and p["priced"] for p in targets.values()),
+            "shablon_destination_id":65,
+            "micrometer_destination_id":58,
+            "destination_leaf_gate":"PASS",
+            "vices_full_category":len(vices),
+            "vices_flagged":27,
+            "vice_category_parent_id":categories[99]["parent_id"],
+            "vice_parent_target_comparison":"PARENT_98_CNC_NOT_VALID_FOR_MANUAL_WOOD_DRILL_SUBFAMILIES",
+            "destination_examples":collections.Counter(p["category_id"] for p in sample),
+            "production_mutations":0,
+            "auto_move_approval":False,
+            "gsc_query_page_verified":False
+          }
+          (out/"SUMMARY.json").write_text(json.dumps(status,ensure_ascii=False,indent=2,default=dict),encoding="utf-8")
+          print("STEP36_P1_LIVE "+json.dumps(status,ensure_ascii=False,default=dict),flush=True)
+          PY
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: step36-dasqua8-vice65-readonly-20261214
+          path: ${{ runner.temp }}/seo-step36-dasqua8-vices65/
+          retention-days: 10
+          if-no-files-found: warn
+
+      - name: No mutation boundary
+        if: always()
+        run: |
+          echo 'SQL=REPEATABLE_READ_READ_ONLY'
+          echo 'PRODUCT_UPDATES=NONE'
+          echo 'CATEGORY_MOVES=NONE'
+          echo 'PRODUCTION_MUTATIONS=NONE'
