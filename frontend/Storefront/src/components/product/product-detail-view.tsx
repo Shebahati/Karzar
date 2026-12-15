@@ -32,7 +32,7 @@ import {
   useFlatCategories,
   useProduct,
 } from "@/features/catalog/queries";
-import { categoryHref } from "@/config/nav-groups";
+import { ProductCategoryBreadcrumbs } from "@/components/product/product-category-breadcrumbs";
 import {
   filterEditorialDescription,
   hasRenderableSpecs,
@@ -83,23 +83,6 @@ export function ProductDetailView({ id }: { id: number }) {
 
   const hasPrice = product.base_price != null;
   const byId = new Map(categories.map((c) => [c.id, c]));
-  const pathIds = [
-    ...(product.category?.ancestor_ids ?? []),
-    ...(product.category?.id != null ? [product.category.id] : []),
-  ];
-  const crumbs = pathIds
-    .map((cid) => byId.get(cid))
-    .filter((c): c is NonNullable<typeof c> => Boolean(c));
-  const breadcrumbNames =
-    crumbs.length > 0
-      ? crumbs.map((c) => c.name)
-      : (product.category?.breadcrumb ?? []);
-  const lastCrumb = crumbs.length > 0 ? crumbs[crumbs.length - 1]! : null;
-  const lastBreadcrumbName =
-    breadcrumbNames.length > 0
-      ? breadcrumbNames[breadcrumbNames.length - 1]!
-      : null;
-
   const brandLogoUrl = findBrandLogoUrl(product.brand, brands);
   const identityCategory =
     resolveProductL1Category(product.category, categories) ??
@@ -165,75 +148,7 @@ export function ProductDetailView({ id }: { id: number }) {
           <Link href="/catalog" className="shrink-0 transition-colors hover:text-primary">
             فروشگاه
           </Link>
-          {crumbs.length > 0 ? (
-            <>
-              {crumbs.slice(0, -1).map((crumb) => (
-                <span
-                  key={crumb.id}
-                  className="hidden items-center gap-1.5 lg:flex"
-                >
-                  <ChevronLeft size="small" set="light" />
-                  <Link
-                    href={categoryHref(crumb)}
-                    className="transition-colors hover:text-primary"
-                  >
-                    {crumb.name}
-                  </Link>
-                </span>
-              ))}
-              {crumbs.length > 1 ? (
-                <span
-                  className="inline-flex shrink-0 items-center gap-1.5 lg:hidden"
-                  aria-hidden
-                >
-                  <ChevronLeft size="small" set="light" />
-                  <span>…</span>
-                </span>
-              ) : null}
-              {lastCrumb ? (
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <span className="inline-flex shrink-0">
-                    <ChevronLeft size="small" set="light" />
-                  </span>
-                  <Link
-                    href={categoryHref(lastCrumb)}
-                    className="min-w-0 truncate transition-colors hover:text-primary"
-                  >
-                    {lastCrumb.name}
-                  </Link>
-                </span>
-              ) : null}
-            </>
-          ) : (
-            <>
-              {breadcrumbNames.slice(0, -1).map((crumb) => (
-                <span
-                  key={crumb}
-                  className="hidden items-center gap-1.5 lg:flex"
-                >
-                  <ChevronLeft size="small" set="light" />
-                  {crumb}
-                </span>
-              ))}
-              {breadcrumbNames.length > 1 ? (
-                <span
-                  className="inline-flex shrink-0 items-center gap-1.5 lg:hidden"
-                  aria-hidden
-                >
-                  <ChevronLeft size="small" set="light" />
-                  <span>…</span>
-                </span>
-              ) : null}
-              {lastBreadcrumbName ? (
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <span className="inline-flex shrink-0">
-                    <ChevronLeft size="small" set="light" />
-                  </span>
-                  <span className="min-w-0 truncate">{lastBreadcrumbName}</span>
-                </span>
-              ) : null}
-            </>
-          )}
+          <ProductCategoryBreadcrumbs category={product.category} categories={categories} />
         </nav>
 
         {/*

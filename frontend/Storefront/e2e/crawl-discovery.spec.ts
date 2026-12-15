@@ -77,6 +77,17 @@ function expectPage2Link(html: string, pathPrefix: string): void {
 }
 
 test.describe("crawl discovery (raw HTML)", () => {
+  test("PDP initial HTML links its own canonical category from the breadcrumb", async () => {
+    // Base mock BSH-GSB-13RE has category 1012 (drill-adi).
+    const { status, html } = await fetchHtml("/product/bsh-gsb-13re");
+    expect(status).toBe(200);
+    expect(canonicalFromHtml(html)).toBe("/product/bsh-gsb-13re");
+    const breadcrumb = html.match(/<nav\b[^>]*aria-label=["']مسیر صفحه["'][^>]*>[\s\S]*?<\/nav>/i)?.[0];
+    expect(breadcrumb).toBeTruthy();
+    // Assert a real anchor in the nav, not merely a URL in JSON-LD or a header link.
+    expect(breadcrumb).toMatch(/<a\b[^>]*\bhref=["']\/categories\/drill-adi["'][^>]*>/i);
+  });
+
   test("catalog page 1", async () => {
     const { status, html } = await fetchHtml("/catalog");
     expect(status).toBe(200);
