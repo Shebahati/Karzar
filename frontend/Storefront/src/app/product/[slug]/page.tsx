@@ -94,10 +94,17 @@ export default async function ProductPage({ params }: Props) {
     permanentRedirect(redirectTo);
   }
 
-  await queryClient.prefetchQuery({
-    queryKey: catalogKeys.product(product.id),
-    queryFn: () => catalogService.getProduct(product.id),
-  });
+  await Promise.all([
+    queryClient.prefetchQuery({
+      queryKey: catalogKeys.product(product.id),
+      queryFn: () => catalogService.getProduct(product.id),
+    }),
+    queryClient.prefetchQuery({
+      queryKey: catalogKeys.related(product.id),
+      queryFn: () => catalogService.getRelatedProducts(product.id),
+      retry: false,
+    }),
+  ]);
 
   const jsonLd = buildProductPageJsonLd(product);
 
