@@ -14,7 +14,7 @@ test.describe("checkout smoke (mock)", () => {
       page.getByRole("heading", { level: 1, name: /دریل چکشی بوش/i }),
     ).toBeVisible({ timeout: 30_000 });
 
-    const addCart = page.getByRole("button", { name: /افزودن به سبد خرید/i });
+    const addCart = page.getByLabel("خرید محصول", { exact: true }).getByRole("button", { name: /افزودن به سبد خرید/i });
     await expect(addCart).toBeVisible({ timeout: 15_000 });
     await addCart.click();
     await waitForCartPersisted(page);

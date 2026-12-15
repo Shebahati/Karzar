@@ -25,7 +25,10 @@ async function waitForCartPersisted(page: Page) {
 
 async function otpToShippingStep(page: Page) {
   await page.goto("/product/1", { waitUntil: "domcontentloaded", timeout: 120_000 });
-  await page.getByRole("button", { name: /افزودن به سبد خرید/i }).click();
+  await page
+  .getByLabel("خرید محصول", { exact: true })
+  .getByRole("button", { name: /افزودن به سبد خرید/i })
+  .click();
   await waitForCartPersisted(page);
   await page.goto("/checkout", { waitUntil: "domcontentloaded", timeout: 120_000 });
   await page.locator('input[inputmode="tel"]').first().fill("09123456789");

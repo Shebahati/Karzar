@@ -41,6 +41,7 @@ import {
 import { cn, formatNumber, formatToman } from "@/lib/utils";
 import type { ProductDetail } from "@/types/product";
 import { isInvalidPdpPrice, hasValidCompareAtPrice } from "@/lib/pdp-price";
+import { RelatedProducts } from "@/components/product/related-products";
 
 const easePremium = [0.22, 1, 0.36, 1] as const;
 
@@ -53,14 +54,7 @@ const ProductComments = dynamic(
   },
 );
 
-const RelatedProducts = dynamic(
-  () =>
-    import("@/components/product/related-products").then((m) => m.RelatedProducts),
-  {
-    loading: () => <Skeleton className="h-48 w-full rounded-2xl" />,
-    ssr: false,
-  },
-);
+
 
 export function ProductDetailView({ id }: { id: number }) {
   const { data: product, isLoading, isError } = useProduct(id);

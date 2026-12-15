@@ -88,6 +88,24 @@ test.describe("crawl discovery (raw HTML)", () => {
     expect(breadcrumb).toMatch(/<a\b[^>]*\bhref=["']\/categories\/drill-adi["'][^>]*>/i);
   });
 
+  test("PDP related products expose canonical anchors in raw HTML", async () => {
+    const { status, html } = await fetchHtml("/product/bsh-gsb-13re");
+    expect(status).toBe(200);
+    expect(canonicalFromHtml(html)).toBe("/product/bsh-gsb-13re");
+    const sections = html.match(/<section\b[^>]*>[\s\S]*?<\/section>/gi) ?? [];
+    const related = sections.find((section) => section.includes("محصولات مرتبط"));
+    expect(related).toBeTruthy();
+    const links = extractHrefs(related ?? "", /<a\b[^>]*\bhref=["'](\/product\/[^"'#?]+)["'][^>]*>/gi);
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of new Set(links)) {
+      expect(link).not.toBe("/product/bsh-gsb-13re");
+      expect(link).not.toMatch(/^\/product\/\d+\/?$/);
+      const target = await fetchHtml(link);
+      expect(target.status).toBe(200);
+      expect(canonicalFromHtml(target.html)).toBe(link);
+    }
+  });
+
   test("catalog page 1", async () => {
     const { status, html } = await fetchHtml("/catalog");
     expect(status).toBe(200);
