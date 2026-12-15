@@ -174,7 +174,10 @@ function categoryBrief(categoryId: number | null): CategoryBrief | null {
   return {
     id: c.id,
     name: c.name,
+    // Match the live product presenter; SSR cannot wait for the flat query.
+    slug: c.slug ?? null,
     breadcrumb: c.breadcrumb,
+    ancestor_ids: c.ancestor_ids,
     hierarchy_label: c.breadcrumb.join(" › "),
   };
 }
