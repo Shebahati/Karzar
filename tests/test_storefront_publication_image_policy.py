@@ -223,3 +223,64 @@ def test_related_products_rank_type_brand_category_and_purchase_readiness():
             assert [p.id for p in limited] == [best.id, unpriced.id]
 
     asyncio.run(run())
+
+
+@pytest.mark.usefixtures("override_database")
+def test_related_products_strict_ring_distributes_ties_and_wraps():
+    async def run():
+        async with TestingSessionLocal() as session:
+            cat = Category(name="Ring test", slug="ring-test")
+            session.add(cat)
+            await session.flush()
+
+            def peer(i, **kwargs):
+                return _product(
+                    sku=f"RING-{i}", slug=f"ring-{i}", category_id=cat.id, **kwargs
+                )
+
+            # Flush separately to ensure increasing primary keys independently
+            # of the ORM insert batching implementation.
+            ready = []
+            for i in range(9):
+                row = peer(i)
+                session.add(row)
+                await session.flush()
+                ready.append(row)
+            unpriced = peer(9, base_price=None)
+            unavailable = peer(10, is_available=False)
+            inactive = peer(11, is_active=False)
+            deleted = peer(12, deleted_at=datetime.now(UTC))
+            session.add_all([unpriced, unavailable, inactive, deleted])
+            await session.commit()
+
+            async def related_ids(anchor, limit=6):
+                result = await crud_product.get_related_products(session, anchor.id, limit=limit)
+                return [p.id for p in result]
+
+            # Within the same relevance and purchase ranks, each anchor starts
+            # at its successor; the highest ID wraps to the lowest.
+            first = await related_ids(ready[0])
+            assert first == [p.id for p in ready[1:7]]
+            assert await related_ids(ready[0]) == first
+            assert await related_ids(ready[-1]) == [p.id for p in ready[:6]]
+            assert await related_ids(ready[6]) == [
+                p.id for p in ready[7:] + ready[:4]
+            ]
+
+            # Lower-rank candidates remain after all purchase-ready peers.
+            # Unavailable, unpriced and inactive/deleted behavior is unchanged.
+            assert await related_ids(ready[-1], limit=20) == [
+                *[p.id for p in ready[:-1]],
+                unpriced.id,
+                unavailable.id,
+            ]
+            assert await related_ids(ready[0], limit=0) == []
+            covered = set()
+            for row in ready:
+                ids = await related_ids(row)
+                assert len(ids) == len(set(ids)) == 6
+                assert row.id not in ids
+                covered.update(ids)
+            assert covered == {row.id for row in ready}
+
+    asyncio.run(run())
