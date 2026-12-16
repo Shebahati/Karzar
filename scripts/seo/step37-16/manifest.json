@@ -1,0 +1,397 @@
+{
+  "source": "STEP37_15_CATEGORY_META_REVIEW.csv",
+  "source_sha256": "9ffdbf785fcd2a3c448fea731536f4f079078af5bd6604f2981cd13896ba66f0",
+  "ticket": 252,
+  "rows": [
+    {
+      "id": 56,
+      "name": "اندازه گیری دقیق",
+      "slug": "اندازه-گیری-دقیق",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید ابزار اندازه‌گیری دقیق صنعتی؛ کولیس، میکرومتر و گیج",
+      "proposed_meta_description": "",
+      "description_action": "KEEP_EXISTING_SSR_INTRO_FALLBACK"
+    },
+    {
+      "id": 5,
+      "name": "مته",
+      "slug": "مته",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید مته صنعتی؛ مته کارباید، HSS و گردبر",
+      "proposed_meta_description": "",
+      "description_action": "KEEP_EXISTING_SSR_INTRO_FALLBACK"
+    },
+    {
+      "id": 4,
+      "name": "ابزار انگشتی",
+      "slug": "ابزار-انگشتی",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید فرز انگشتی صنعتی؛ کارباید و HSS",
+      "proposed_meta_description": "",
+      "description_action": "KEEP_EXISTING_SSR_INTRO_FALLBACK"
+    },
+    {
+      "id": 165,
+      "name": "اینسرت",
+      "slug": "اینسرت",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید اینسرت تراش و فرز CNC؛ الماس ماشین‌کاری",
+      "proposed_meta_description": "",
+      "description_action": "KEEP_EXISTING_SSR_INTRO_FALLBACK"
+    },
+    {
+      "id": 6,
+      "name": "قلاویز",
+      "slug": "قلاویز",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید قلاویز و ابزار رزوه‌کاری؛ ماشینی، دستی و هلی‌کویل",
+      "proposed_meta_description": "",
+      "description_action": "KEEP_EXISTING_SSR_INTRO_FALLBACK"
+    },
+    {
+      "id": 1,
+      "name": "ابزارگیر",
+      "slug": "ابزارگیر",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید ابزارگیر صنعتی؛ ابزارگیر CNC، قلاویزگیر و سه‌نظام",
+      "proposed_meta_description": "انواع ابزارگیر فرز و تراش، قلاویزگیر، فشنگی و سه‌نظام مته؛ مدل و مشخصات اتصال را بر اساس ماشین و ابزار خود مقایسه کنید.",
+      "description_action": "PROPOSE_NEW"
+    },
+    {
+      "id": 58,
+      "name": "انواع میکرومتر",
+      "slug": "انواع-میکرومتر",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید میکرومتر؛ مقایسه مدل‌ها و مشخصات فنی",
+      "proposed_meta_description": "",
+      "description_action": "KEEP_EXISTING_SSR_INTRO_FALLBACK"
+    },
+    {
+      "id": 41,
+      "name": "مته کارباید",
+      "slug": "مته-کارباید",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید مته کارباید (الماس) برای سوراخ‌کاری صنعتی",
+      "proposed_meta_description": "مدل‌های مته کارباید برای سوراخ‌کاری صنعتی؛ قطر، طول و مشخصات فنی مته‌ها را برای انتخاب مناسب عملیات ماشین‌کاری مقایسه کنید.",
+      "description_action": "PROPOSE_NEW"
+    },
+    {
+      "id": 9,
+      "name": "دستگاه‌های صنعتی",
+      "slug": "دستگاه‌های-صنعتی",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید دستگاه صنعتی؛ دریل مگنت، قلاویززن و ابزار تیزکن",
+      "proposed_meta_description": "انواع دستگاه‌های کارگاهی و صنعتی، از دریل مگنت و قلاویززن تا ابزار تیزکن و لوازم جانبی؛ مشخصات و قیمت مدل‌ها را بررسی کنید.",
+      "description_action": "PROPOSE_NEW"
+    },
+    {
+      "id": 49,
+      "name": "قلاویز ماشینی صاف",
+      "slug": "قلاویز-ماشینی-صاف",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید قلاویز ماشینی صاف برای رزوه‌زنی",
+      "proposed_meta_description": "",
+      "description_action": "KEEP_EXISTING_SSR_INTRO_FALLBACK"
+    },
+    {
+      "id": 57,
+      "name": "انواع کولیس",
+      "slug": "انواع-کولیس",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید کولیس؛ مدل‌های دیجیتال، ساعتی و ورنیه",
+      "proposed_meta_description": "",
+      "description_action": "KEEP_EXISTING_SSR_INTRO_FALLBACK"
+    },
+    {
+      "id": 166,
+      "name": "اینسرت تراش CNC",
+      "slug": "اینسرت-تراش-cnc",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید اینسرت تراش CNC؛ الماس تراشکاری",
+      "proposed_meta_description": "",
+      "description_action": "KEEP_EXISTING_SSR_INTRO_FALLBACK"
+    },
+    {
+      "id": 35,
+      "name": "انگشتی سرتخت کارباید",
+      "slug": "انگشتی-سرتخت-کارباید",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید فرز انگشتی سرتخت کارباید",
+      "proposed_meta_description": "",
+      "description_action": "KEEP_EXISTING_SSR_INTRO_FALLBACK"
+    },
+    {
+      "id": 207,
+      "name": "گردبر مگنت (Annular Cutter)",
+      "slug": "annular-cutters",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید گردبر مگنت (Annular Cutter)؛ گردبر صنعتی",
+      "proposed_meta_description": "مدل‌های گردبر مگنت برای سوراخ‌کاری با دستگاه دریل مگنت؛ قطر و عمق برش و نوع اتصال ابزار را پیش از انتخاب بررسی کنید.",
+      "description_action": "PROPOSE_NEW"
+    },
+    {
+      "id": 55,
+      "name": "هلی‌کویل",
+      "slug": "هلی‌کویل-(helicoil)",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید هلی‌کویل؛ ابزار ترمیم رزوه داخلی",
+      "proposed_meta_description": "انواع هلی‌کویل برای ترمیم یا تقویت رزوه داخلی؛ مدل‌ها و اندازه رزوه را بررسی و گزینه مناسب قطعه خود را انتخاب کنید.",
+      "description_action": "PROPOSE_NEW"
+    },
+    {
+      "id": 59,
+      "name": "ساعت اندیکاتور",
+      "slug": "ساعت-اندیکاتور",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید ساعت اندیکاتور؛ اندازه‌گیری و کنترل لنگی",
+      "proposed_meta_description": "",
+      "description_action": "KEEP_EXISTING_SSR_INTRO_FALLBACK"
+    },
+    {
+      "id": 12,
+      "name": "ابزارگیر فرز CNC",
+      "slug": "ابزارگیر-فرز-cnc",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید ابزارگیر فرز CNC؛ کلت، فشنگی و پول استاد",
+      "proposed_meta_description": "انواع ابزارگیر فرز CNC، کلت، فشنگی، مهره و پول استاد؛ مشخصات اتصال و سازگاری با اسپیندل را بررسی کنید.",
+      "description_action": "PROPOSE_NEW"
+    },
+    {
+      "id": 168,
+      "name": "اینسرت فرز CNC",
+      "slug": "اینسرت-فرز-cnc",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید اینسرت فرز CNC؛ الماس فرزکاری",
+      "proposed_meta_description": "اینسرت‌های فرز CNC برای عملیات براده‌برداری؛ کد، هندسه و مشخصات لبه برشی را با نوع ابزارگیر و عملیات تطبیق دهید.",
+      "description_action": "PROPOSE_NEW"
+    },
+    {
+      "id": 8,
+      "name": "ابزار گیرشی",
+      "slug": "ابزار-گیرشی",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید ابزار گیرشی تراش و فرز CNC",
+      "proposed_meta_description": "انواع ابزارهای نگهدارنده قطعه در ماشین‌کاری تراش و فرز؛ مدل‌ها و مشخصات فنی را با توجه به نوع قطعه و ماشین بررسی کنید.",
+      "description_action": "PROPOSE_NEW"
+    },
+    {
+      "id": 163,
+      "name": "لوازم جانبی دستگاه",
+      "slug": "لوازم-جانبی-دستگاه",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید لوازم جانبی دستگاه‌های صنعتی",
+      "proposed_meta_description": "لوازم جانبی دستگاه‌های صنعتی مانند پین راهنمای گردبر، متعلقات قلاویززن و نازل خنک‌کار؛ سازگاری قطعات با دستگاه را بررسی کنید.",
+      "description_action": "PROPOSE_NEW"
+    },
+    {
+      "id": 36,
+      "name": "انگشتی سر گرد کارباید",
+      "slug": "انگشتی-سر-گرد-کارباید",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید فرز انگشتی سرگرد کارباید",
+      "proposed_meta_description": "فرز انگشتی سرگرد کارباید برای پروفیل‌زنی و فرزکاری سطوح منحنی؛ قطر، طول و مشخصات مدل‌ها را مقایسه کنید.",
+      "description_action": "PROPOSE_NEW"
+    },
+    {
+      "id": 164,
+      "name": "لوازم جانبی قلاویز زن",
+      "slug": "لوازم-جانبی-قلاویز-زن",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید لوازم جانبی دستگاه قلاویززن",
+      "proposed_meta_description": "انواع لوازم جانبی قلاویززن برای تکمیل یا تعویض متعلقات دستگاه؛ مدل و مشخصات قطعه را با دستگاه قلاویززن خود تطبیق دهید.",
+      "description_action": "PROPOSE_NEW"
+    },
+    {
+      "id": 67,
+      "name": "انواع گیج",
+      "slug": "انواع-گیج",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید انواع گیج صنعتی؛ ابزار کنترل ابعاد",
+      "proposed_meta_description": "",
+      "description_action": "KEEP_EXISTING_SSR_INTRO_FALLBACK"
+    },
+    {
+      "id": 172,
+      "name": "اینسرت رزوه‌زنی",
+      "slug": "اینسرت-رزوهزنی",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید اینسرت رزوه‌زنی؛ الماس رزوه تراشی",
+      "proposed_meta_description": "اینسرت‌های رزوه‌زنی برای ایجاد رزوه در عملیات تراشکاری؛ نوع، کد و گام رزوه مدل‌ها را پیش از انتخاب بررسی کنید.",
+      "description_action": "PROPOSE_NEW"
+    },
+    {
+      "id": 121,
+      "name": "دستگاه ابزار تیزکن",
+      "slug": "دستگاه-ابزار-تیزکن",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید دستگاه ابزار تیزکن صنعتی",
+      "proposed_meta_description": "مدل‌های دستگاه ابزار تیزکن برای آماده‌سازی مجدد ابزار برشی؛ مشخصات دستگاه، نوع ابزار قابل تیزکردن و قیمت را بررسی کنید.",
+      "description_action": "PROPOSE_NEW"
+    },
+    {
+      "id": 114,
+      "name": "گیرشی تراش منوال و CNC",
+      "slug": "گیرشی-تراش-منوال-و-cnc",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید ابزار گیرشی تراش منوال و CNC",
+      "proposed_meta_description": "انواع سه‌نظام، چهار‌نظام، مرغک و کلاهک تبدیل برای تراشکاری؛ مدل‌ها و مشخصات اتصال را بر اساس ماشین و قطعه مقایسه کنید.",
+      "description_action": "PROPOSE_NEW"
+    },
+    {
+      "id": 68,
+      "name": "زاویه سنج",
+      "slug": "زاویه-سنج",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید زاویه‌سنج صنعتی؛ ابزار اندازه‌گیری زاویه",
+      "proposed_meta_description": "مدل‌های زاویه‌سنج برای کنترل زاویه قطعات و تنظیمات کارگاهی؛ محدوده، نوع نمایش و مشخصات فنی را بررسی کنید.",
+      "description_action": "PROPOSE_NEW"
+    },
+    {
+      "id": 28,
+      "name": "هولدر U-Drill",
+      "slug": "هولدر-u-drill",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید هولدر U-Drill؛ ابزارگیر مته اینسرتی",
+      "proposed_meta_description": "مدل‌های هولدر U-Drill برای سوراخ‌کاری اینسرتی؛ قطر، نسبت عمق و کد ابزار را متناسب با نیاز ماشین‌کاری بررسی کنید.",
+      "description_action": "PROPOSE_NEW"
+    },
+    {
+      "id": 69,
+      "name": "ارتفاع سنج",
+      "slug": "ارتفاع-سنج",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید ارتفاع‌سنج صنعتی؛ اندازه‌گیری ارتفاع قطعه",
+      "proposed_meta_description": "انواع ارتفاع‌سنج برای کنترل ارتفاع و نشانه‌گذاری ابعادی؛ محدوده اندازه‌گیری، دقت و مشخصات مدل‌ها را مقایسه کنید.",
+      "description_action": "PROPOSE_NEW"
+    },
+    {
+      "id": 116,
+      "name": "سه نظام و لوازم جانبی",
+      "slug": "سه-نظام-و-لوازم-جانبی",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید سه‌نظام تراش و لوازم جانبی",
+      "proposed_meta_description": "مدل‌های سه‌نظام تراش و متعلقات آن برای نگهداری قطعه در ماشین‌کاری؛ قطر، نوع اتصال و مشخصات را بررسی کنید.",
+      "description_action": "PROPOSE_NEW"
+    },
+    {
+      "id": 27,
+      "name": "رو تراش",
+      "slug": "رو-تراش",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید ابزار روتراشی؛ هولدر و ابزار تراش خارجی",
+      "proposed_meta_description": "ابزارهای روتراشی برای براده‌برداری از سطح خارجی قطعه؛ کد، ابعاد و مشخصات اتصال مدل‌ها را با عملیات موردنظر تطبیق دهید.",
+      "description_action": "PROPOSE_NEW"
+    },
+    {
+      "id": 120,
+      "name": "کلاهک تبدیل مورس",
+      "slug": "کلاهک-تبدیل-مورس",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید کلاهک تبدیل مورس؛ تبدیل مخروط مورس",
+      "proposed_meta_description": "مدل‌های کلاهک تبدیل مورس برای تطبیق اتصال مخروطی ابزار و ماشین؛ شماره مورس ورودی و خروجی هر مدل را بررسی کنید.",
+      "description_action": "PROPOSE_NEW"
+    },
+    {
+      "id": 22,
+      "name": "کف تراش",
+      "slug": "کف-تراش",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید ابزار کف‌تراش صنعتی و CNC",
+      "proposed_meta_description": "ابزارهای کف‌تراشی برای ماشین‌کاری سطوح؛ قطر، نوع اتصال و مشخصات برش مدل‌ها را متناسب با عملیات فرزکاری مقایسه کنید.",
+      "description_action": "PROPOSE_NEW"
+    },
+    {
+      "id": 17,
+      "name": "PULL STUD – پول استاد",
+      "slug": "pull-stud-–-پول-استاد",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید پول استاد (Pull Stud) ابزارگیر CNC",
+      "proposed_meta_description": "مدل‌های پول استاد برای اتصال ابزارگیر به اسپیندل CNC؛ نوع و ابعاد اتصال را با مدل ماشین و ابزارگیر تطبیق دهید.",
+      "description_action": "PROPOSE_NEW"
+    },
+    {
+      "id": 220,
+      "name": "فشنگی‌گیر NT",
+      "slug": "nt-collet-holders",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید فشنگی‌گیر NT؛ ابزارگیر مخروطی",
+      "proposed_meta_description": "مدل‌های فشنگی‌گیر NT برای نگهداری ابزار در ماشین‌کاری؛ سایز مخروط و مشخصات اتصال فشنگی‌گیر را بررسی کنید.",
+      "description_action": "PROPOSE_NEW"
+    },
+    {
+      "id": 76,
+      "name": "خط کش",
+      "slug": "خط-کش",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید خط‌کش اندازه‌گیری صنعتی",
+      "proposed_meta_description": "مدل‌های خط‌کش صنعتی برای اندازه‌گیری طول و نشانه‌گذاری؛ محدوده، تقسیم‌بندی و مشخصات فنی مدل‌ها را مقایسه کنید.",
+      "description_action": "PROPOSE_NEW"
+    },
+    {
+      "id": 119,
+      "name": "مرغک مورس",
+      "slug": "مرغک-مورس",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید مرغک مورس تراشکاری",
+      "proposed_meta_description": "مدل‌های مرغک مورس برای پشتیبانی و مرکزگیری قطعه در دستگاه تراش؛ شماره مورس و مشخصات مدل را بررسی کنید.",
+      "description_action": "PROPOSE_NEW"
+    },
+    {
+      "id": 26,
+      "name": "داخل تراش",
+      "slug": "داخل-تراش",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید ابزار داخل‌تراشی؛ هولدر داخل تراش",
+      "proposed_meta_description": "ابزارهای داخل‌تراشی برای ماشین‌کاری داخل سوراخ و سطوح داخلی قطعه؛ ابعاد، کد و مشخصات ابزار را مقایسه کنید.",
+      "description_action": "PROPOSE_NEW"
+    },
+    {
+      "id": 124,
+      "name": "دستگاه اسپارک پرتابل",
+      "slug": "دستگاه-اسپارک-پرتابل",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید دستگاه اسپارک پرتابل صنعتی",
+      "proposed_meta_description": "مدل‌های دستگاه اسپارک پرتابل برای کاربردهای ماشین‌کاری تخلیه الکتریکی؛ مشخصات فنی دستگاه و وضعیت عرضه را بررسی کنید.",
+      "description_action": "PROPOSE_NEW"
+    }
+  ]
+}
