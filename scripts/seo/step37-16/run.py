@@ -12,11 +12,10 @@ import sys
 import tempfile
 from datetime import datetime, timezone
 from urllib.error import HTTPError
-from urllib.parse import urlencode, quote
+from urllib.parse import urlencode, quote, urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler, ProxyHandler, Request
 
 HERE = Path(__file__).resolve().parent
-PROD = "https://api.karzartools.com/api/v1"
 LOCAL = "http://127.0.0.1:8000/api/v1"
 DEPLOY_ROOT = Path("/opt/karzar/Karzar")
 MANIFEST_HASH = "d5247f41bd99c572be1159bee583879eb5d4d4241850539836a4c5b48e0dde72"
@@ -27,6 +26,22 @@ FIELDS = ("meta_title", "meta_description")
 def check(ok, message):
     if not ok:
         raise RuntimeError(message)
+
+
+def is_live_base(base):
+    # This is an allowlist for an explicitly supplied URL, never a default.
+    if not isinstance(base, str):
+        return False
+    parts = urlsplit(base)
+    return (
+        parts.geturl() == base
+        and (parts.scheme, parts.netloc, parts.path, parts.query, parts.fragment)
+        == ("https", "api.karzartools.com", "/api/v1", "", "")
+    )
+
+
+def allowed_base(base):
+    return base == LOCAL or is_live_base(base)
 
 
 def utc():
@@ -66,7 +81,7 @@ class NoRedirect(HTTPRedirectHandler):
 
 class Api:
     def __init__(self, base):
-        check(base in (PROD, LOCAL), "Unexpected API base")
+        check(allowed_base(base), "Unexpected API base")
         self.base = base
         self.opener = build_opener(ProxyHandler({}), NoRedirect())
         self.token = None
@@ -232,6 +247,14 @@ def clean_rollback_candidates(rows, old, current, attempted):
 
 def selftest(rows):
     # In-memory negative tests; no HTTP calls or production access.
+    check(allowed_base(LOCAL), "Local allowlist")
+    check(is_live_base("https://api.karzartools.com/api/v1"), "Explicit live allowlist")
+    for invalid in (None, "", "http://api.karzartools.com/api/v1",
+                    "https://api.karzartools.com.evil.example/api/v1",
+                    "https://api.karzartools.com@evil.example/api/v1",
+                    "https://api.karzartools.com/api/v1?",
+                    "https://api.karzartools.com/api/v1#x"):
+        check(not allowed_base(invalid), "Invalid API base accepted")
     old = {r["id"]: {"id": r["id"], "name": r["name"], "slug": r["slug"], "meta_title": None, "meta_description": ""} for r in rows}
     validate_baseline(rows, old)
     new = expected_rows(rows, old)
@@ -292,7 +315,7 @@ def main():
         selftest(rows)
         return
     base = os.environ.get("KARZAR_API_BASE")
-    check(base in (PROD, LOCAL), "Set explicit KARZAR_API_BASE")
+    check(allowed_base(base), "Set explicit KARZAR_API_BASE")
     api = Api(base)
     if args.preflight:
         validate_baseline(rows, api.list())
@@ -300,8 +323,12 @@ def main():
         return
     check(args.approved_by and args.confirm == "STEP37-16", "Owner approval and confirmation required")
     check((args.from_run is not None) == args.rollback, "--from-run required for rollback only")
+    # Apply the repository's canonical Category B guard before any write.
+    sys.path.insert(0, str(HERE.parents[1]))
+    from ingestion_boundary import assert_destination_allowed
+    assert_destination_allowed(base, label="KARZAR_API_BASE")
     sha = git_identity()
-    if base == PROD:
+    if is_live_base(base):
         live_gate()
     else:
         check(os.environ.get("KARZAR_DATA_PLANE") == "development" and os.environ.get("KARZAR_INGESTION_CATEGORY") == "A" and os.environ.get("KARZAR_ALLOW_PRODUCTION_WRITE") != "1", "Local Category A only")
@@ -330,7 +357,7 @@ def main():
             for r, _, target in todo:
                 after[r["id"]] = target
         save(run_dir / "snapshot.json", {"manifest_sha256": MANIFEST_HASH, "base": base, "mode": "apply" if args.apply else "rollback", "before": before, "expected": after})
-        if base == PROD:
+        if is_live_base(base):
             backup = full_backup(run_dir)
             append(journal, {"event": "backup", "path": backup})
         same(api.list(), before, "Category state changed during backup; stop")
