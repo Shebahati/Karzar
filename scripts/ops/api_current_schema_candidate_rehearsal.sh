@@ -102,16 +102,37 @@ docker run -d --name "$pg" --label "$label" --network "$network" --network-alias
   -e POSTGRES_DB=karzar_rbac_rehearsal "$pg_id" >/dev/null
 docker run -d --name "$redis" --label "$label" --network "$network" --network-alias redis \
   --memory 192m --cpus 1 "$redis_id" >/dev/null
+# The official Postgres entrypoint briefly starts a Unix-socket-only server
+# for initialization, then stops it before starting the permanent server.
+# A socket pg_isready can report ready during that temporary server.
+sql() {
+  docker exec -e PGPASSWORD=rbac_disposable -e PGCONNECT_TIMEOUT=3 "$pg" \
+    psql -X -qAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -U rbac_rehearsal -d karzar_rbac_rehearsal -c "$1"
+}
+stable=0
 for i in $(seq 1 60); do
-  if docker exec "$pg" pg_isready -U rbac_rehearsal -d karzar_rbac_rehearsal >/dev/null 2>&1 &&
-     docker exec "$redis" redis-cli ping 2>/dev/null | grep -qx PONG; then break; fi
+  if [[ "$(sql 'SELECT current_database()' 2>/dev/null)" == karzar_rbac_rehearsal ]] &&
+     docker exec "$redis" redis-cli ping 2>/dev/null | grep -qx PONG; then
+    stable=$((stable + 1))
+    if [[ "$stable" -ge 2 ]]; then break; fi
+  else
+    stable=0
+  fi
+  if [[ "$(docker inspect --format '{{.State.Running}}' "$pg")" != true ||
+        "$(docker inspect --format '{{.State.Running}}' "$redis")" != true ]]; then
+    break
+  fi
   sleep 2
 done
-docker exec "$pg" pg_isready -U rbac_rehearsal -d karzar_rbac_rehearsal >/dev/null || fail isolated_db_not_ready
-
-sql() {
-  docker exec "$pg" psql -X -qAt -v ON_ERROR_STOP=1 -U rbac_rehearsal -d karzar_rbac_rehearsal -c "$1"
-}
+if [[ "$stable" -lt 2 ]] ||
+   [[ "$(sql 'SELECT current_database()' 2>/dev/null)" != karzar_rbac_rehearsal ]] ||
+   ! docker exec "$redis" redis-cli ping 2>/dev/null | grep -qx PONG; then
+  # Only owned disposable containers have been created here; no live logs.
+  docker logs --tail 60 "$pg" 2>&1 || true
+  docker logs --tail 30 "$redis" 2>&1 || true
+  fail isolated_db_not_ready
+fi
+echo "ISOLATED_SERVICES_TCP_READY=PASS"
 sid="$(sql 'SELECT system_identifier::text FROM pg_control_system()')"
 [[ "$sid" =~ ^[0-9]+$ && "$sid" != 7664189378775347234 &&
    "$(sql 'SELECT current_database()')" == karzar_rbac_rehearsal ]] || fail disposable_identity
