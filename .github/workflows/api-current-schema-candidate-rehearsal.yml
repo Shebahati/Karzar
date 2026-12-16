@@ -1,0 +1,54 @@
+name: API Current Schema Candidate Rehearsal
+
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Full current main SHA (must match dispatch revision)
+        required: true
+        type: string
+      expected_old_image:
+        description: Immutable running API image ID from read-only preflight
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-live
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'Shebahati/Karzar'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require exact current main revision and image identity
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          EXPECTED_OLD_IMAGE: ${{ inputs.expected_old_image }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ && "$EXPECTED_SHA" == "$GITHUB_SHA" ]]
+          [[ "$EXPECTED_OLD_IMAGE" =~ ^sha256:[0-9a-f]{64}$ ]]
+  isolated-rehearsal:
+    needs: guard
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'Shebahati/Karzar'
+    runs-on: [self-hosted, karzar-vps]
+    timeout-minutes: 55
+    defaults:
+      run:
+        shell: /usr/bin/flock -x -w 120 -E 75 /run/karzar-maintenance/operation.lock /bin/bash -e {0}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          path: api-current-schema-src
+      - name: Build candidate and rehearse current schema and rollback on isolated network
+        working-directory: api-current-schema-src
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          EXPECTED_OLD_IMAGE: ${{ inputs.expected_old_image }}
+        run: bash scripts/ops/api_current_schema_candidate_rehearsal.sh
