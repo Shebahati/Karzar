@@ -15,7 +15,7 @@ from app.db.models.product import Brand, Product, ProductImage, StockUnitEnum
 from app.schemas.product import ProductCreate, ProductUpdate
 from app.utils.catalog_identity_search import build_identity_search_filter
 from app.utils.jsonb_filters import build_specification_filters
-from app.utils.public_catalog import storefront_public_product_filters
+from app.utils.public_catalog import availability_rank_clause, storefront_public_product_filters
 from app.utils.specifications import specifications_for_storage
 from app.utils.storefront_catalog import (
     on_sale_filter_clause,
@@ -506,7 +506,11 @@ async def get_related_products(
         .order_by(
             relevance,
             purchase_ready,
-            *product_sort_clause("newest", dialect_name=db.get_bind().dialect.name),
+            availability_rank_clause(),
+            # Deterministic circular ID order within identical relevance and
+            # commercial ranks; distribute links without randomizing the PDP.
+            case((Product.id > product_id, 0), else_=1),
+            Product.id.asc(),
         )
         .limit(limit)
     )
