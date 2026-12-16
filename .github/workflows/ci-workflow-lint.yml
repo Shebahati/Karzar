@@ -90,13 +90,21 @@ jobs:
             .github/workflows/deploy-storefront-only.yml \
             .github/workflows/deploy-admin-only.yml \
             .github/workflows/rbac-vps-readonly-preflight.yml \
-            .github/workflows/rbac-api-candidate-rehearsal.yml
+            .github/workflows/rbac-api-candidate-rehearsal.yml \
+            .github/workflows/api-current-schema-candidate-rehearsal.yml
       - name: RBAC read-only preflight selftest (hosted runner)
         run: python3 scripts/ops/rbac_vps_preflight.py --selftest
       - name: RBAC candidate rehearsal syntax and hosted-runner rejection
         run: |
           bash -n scripts/ops/rbac_api_candidate_rehearsal.sh
           if bash scripts/ops/rbac_api_candidate_rehearsal.sh; then
+            echo 'Unexpected rehearsal allowed on hosted runner' >&2
+            exit 1
+          fi
+      - name: Current schema API rehearsal syntax and hosted-runner rejection
+        run: |
+          bash -n scripts/ops/api_current_schema_candidate_rehearsal.sh
+          if bash scripts/ops/api_current_schema_candidate_rehearsal.sh; then
             echo 'Unexpected rehearsal allowed on hosted runner' >&2
             exit 1
           fi
