@@ -3236,3 +3236,11 @@ documents:
     status: current
     owner_role: R-DOC-ARCH
     notes: Operational reference only; registration does not grant live execution authority.
+
+  - id: STEP37-20-BRAND-META-RUNBOOK
+    path: scripts/seo/step37-20/README.md
+    class: REFERENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    notes: Operational reference only; registration does not grant live execution authority.

@@ -1,0 +1,287 @@
+{
+  "source": "STEP37_18_BRAND_META_REVIEW.csv",
+  "source_sha256": "c170e3a70779b79acdc0725b0f0960adbc7c6d045921c31c272dcb23f2c2b8de",
+  "ticket": 252,
+  "step": "37.20",
+  "rows": [
+    {
+      "id": 13,
+      "name": "ASTPOWER | ای اس تی پاور",
+      "slug": "astpower-|-ای-اس-تی-پاور",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید فرز انگشتی و ابزارگیر ای اس تی پاور (ASTPOWER)",
+      "proposed_meta_description": "فرزهای انگشتی HSS و ابزارگیرهای ای اس تی پاور را در کارزار بررسی کنید؛ مدل‌ها، مشخصات فنی، قیمت و وضعیت موجودی هر محصول."
+    },
+    {
+      "id": 4,
+      "name": "Dasqua | داسکوا",
+      "slug": "dasqua-|-داسکوا",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید ابزار اندازه‌گیری دقیق داسکوا (Dasqua)",
+      "proposed_meta_description": "مجموعه محصولات داسکوا در کارزار؛ ابزارهای اندازه‌گیری دقیق، گونیا، گیج بلوک و گیره دقیق. مدل‌ها و اطلاعات قیمت و موجودی را بررسی کنید."
+    },
+    {
+      "id": 22,
+      "name": "TIGER TEC | تایگرتک",
+      "slug": "tiger-tec-|-تایگرتک",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید فرز انگشتی کارباید تایگرتک (TIGER TEC)",
+      "proposed_meta_description": "فرزهای انگشتی کارباید تایگرتک، از مدل‌های سر تخت سه‌لبه تا فرزهای تیپ رادیوس چهارپر؛ بررسی ابعاد، مدل‌ها، قیمت و موجودی در کارزار."
+    },
+    {
+      "id": 48,
+      "name": "YOWAX | یواکس",
+      "slug": "yowax-یواکس",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید اینسرت و هولدر فرز یواکس (YOWAX)",
+      "proposed_meta_description": "اینسرت‌های فرز و بدنه ابزار یواکس برای ماشین‌کاری؛ مدل‌های هولدر و کدهای اینسرت را همراه با مشخصات، قیمت و وضعیت موجودی در کارزار مقایسه کنید."
+    },
+    {
+      "id": 33,
+      "name": "Chumpower | چام‌پاور",
+      "slug": "chumpower-چامپاور",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید سه‌نظام و ابزارگیر چام‌پاور (Chumpower)",
+      "proposed_meta_description": "مدل‌های سه‌نظام مته و ابزارگیر چام‌پاور در کارزار؛ کدها، نوع اتصال، مشخصات فنی و اطلاعات قیمت و موجودی محصولات را بررسی کنید."
+    },
+    {
+      "id": 5,
+      "name": "TERMA | ترما",
+      "slug": "terma-|-ترما",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید ابزار اندازه‌گیری صنعتی ترما (TERMA)",
+      "proposed_meta_description": "تراز صنعتی، گیج، زاویه‌سنج و سختی‌سنج ترما؛ مدل‌های این برند را بر اساس کاربرد و مشخصات فنی همراه با قیمت و وضعیت موجودی بررسی کنید."
+    },
+    {
+      "id": 50,
+      "name": "ET | ای تی",
+      "slug": "et-ای-تی",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید قلاویز ماشینی ای تی (ET)",
+      "proposed_meta_description": "قلاویزهای ماشینی ET با سایزها و پوشش‌های مختلف برای عملیات رزوه‌کاری؛ کد مدل، مشخصات، قیمت و وضعیت موجودی در کارزار."
+    },
+    {
+      "id": 8,
+      "name": "ZCC.CT | زد سی‌سی",
+      "slug": "zcc.ct-|-زد-سی‌سی",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید ابزار تراشکاری زد سی‌سی (ZCC.CT)",
+      "proposed_meta_description": "هولدرهای روتراش و داخل‌تراش و مته‌های اینسرت‌خور زد سی‌سی را در کارزار بر اساس کد، نوع ابزار، مشخصات و اطلاعات قیمت بررسی کنید."
+    },
+    {
+      "id": 2,
+      "name": "Mitutoyo | میتوتویو",
+      "slug": "mitutoyo-|-میتوتویو",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید ابزار اندازه‌گیری میتوتویو (Mitutoyo)",
+      "proposed_meta_description": "کولیس دیجیتال و ساعتی، میکرومتر و لوازم جانبی اندازه‌گیری میتوتویو؛ مدل‌ها، مشخصات فنی، قیمت و وضعیت موجودی را در کارزار مقایسه کنید."
+    },
+    {
+      "id": 20,
+      "name": "SAN OU | سانو",
+      "slug": "san-ou-|-سانو",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید سه‌نظام و لوازم تراشکاری سانو (SAN OU)",
+      "proposed_meta_description": "محصولات سانو برای نگهداری قطعه و ابزار در تراشکاری؛ انواع سه‌نظام، فک و قطعات یدکی، مرغک و کلاهک مورس با اطلاعات مدل و موجودی."
+    },
+    {
+      "id": 49,
+      "name": "Mighty Seven | مایتی سون",
+      "slug": "mighty-seven-مایتی-سون",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "خرید ترکمتر و قلاویززن مایتی سون (Mighty Seven)",
+      "proposed_meta_description": "ترکمترهای مایتی سون در مدل‌های مختلف و دیجیتال، به همراه ابزارهای قلاویززن؛ بررسی مشخصات، کد مدل، قیمت و وضعیت موجودی در کارزار."
+    },
+    {
+      "id": 6,
+      "name": "ASIMETO | آسیمتو",
+      "slug": "asimeto-|-آسیمتو",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "ابزار اندازه‌گیری دقیق آسیمتو (ASIMETO)",
+      "proposed_meta_description": "کولیس، میکرومتر، پین‌گیج، فیلر و سایر ابزارهای اندازه‌گیری آسیمتو را در کاتالوگ کارزار مشاهده کنید و مدل‌ها و اطلاعات فنی را بررسی کنید."
+    },
+    {
+      "id": 39,
+      "name": "Promax | پرومکس",
+      "slug": "promax-پرومکس",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "دستگاه کرگیری پرومکس (Promax)",
+      "proposed_meta_description": "مشاهده دستگاه‌های کرگیری پرومکس، از مدل ۲۰۵ تا ۳۰۵ در کاتالوگ کارزار؛ بررسی مدل، مشخصات فنی و وضعیت عرضه هر دستگاه."
+    },
+    {
+      "id": 43,
+      "name": "Groz | گروز",
+      "slug": "groz-گروز",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "گیره صنعتی و ابزار کارگاهی گروز (Groz)",
+      "proposed_meta_description": "گیره‌های زیر دریل، گیره‌های رومیزی، گیره‌های ابزارسازی و برقوی دستی گروز را در کاتالوگ کارزار همراه با مدل و اطلاعات فنی مشاهده کنید."
+    },
+    {
+      "id": 32,
+      "name": "Winstar | وینستار",
+      "slug": "winstar-وینستار",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "فرز انگشتی کارباید وینستار (Winstar)",
+      "proposed_meta_description": "فرزهای انگشتی کارباید وینستار در مدل‌های چندپر، سرگرد و بلند؛ مشاهده سری‌های موجود در کاتالوگ و بررسی مشخصات و ابعاد ابزار."
+    },
+    {
+      "id": 37,
+      "name": "MPA | ام پی ای",
+      "slug": "mpa-ام-پی-ای",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "انگل هد و مولتی اسپیندل ام پی ای (MPA)",
+      "proposed_meta_description": "انگل هد، مولتی اسپیندل و افزاینده دور MPA برای ماشین‌کاری؛ مدل‌های تک‌محوره و چندمحوره و اطلاعات فنی هر ابزار در کاتالوگ کارزار."
+    },
+    {
+      "id": 31,
+      "name": "Transmex | ترنمکس",
+      "slug": "transmex-ترنمکس",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "مرغک گردان ترنمکس (Transmex)",
+      "proposed_meta_description": "مرغک‌های گردان ترنمکس در مدل‌های دور بالا، نوک‌های مختلف و سر تعویض‌شو؛ مشاهده کاتالوگ و بررسی مشخصات هر مدل برای کاربرد تراشکاری."
+    },
+    {
+      "id": 35,
+      "name": "3Keego | کیگو",
+      "slug": "3keego-کیگو",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "گردبر صنعتی و دریل مگنت کیگو (3Keego)",
+      "proposed_meta_description": "گردبرهای HSS، گردبرهای سرالماس و مدل‌های مخصوص دریل مگنت کیگو؛ مشاهده مدل‌ها و بررسی مشخصات ابزار متناسب با کاربرد سوراخ‌کاری."
+    },
+    {
+      "id": 42,
+      "name": "Vertex | ورتکس",
+      "slug": "vertex-ورتکس",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "گیره و ابزار نگهدارنده ورتکس (Vertex)",
+      "proposed_meta_description": "گیره‌های مکانیکی و هیدرولیک، گیره زاویه‌خور و روبند قالب ورتکس را در کاتالوگ کارزار ببینید و نوع ابزار و مشخصات هر مدل را بررسی کنید."
+    },
+    {
+      "id": 30,
+      "name": "Viyer | ویر",
+      "slug": "viyer-ویر",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "روغن صنعتی و روانکار ویر (Viyer)",
+      "proposed_meta_description": "کاتالوگ روغن‌های صنعتی ویر شامل روغن هیدرولیک، دنده و روغن برش و آب‌صابون؛ بررسی نوع روانکار، مشخصات و کاربرد هر محصول."
+    },
+    {
+      "id": 46,
+      "name": "ZPS | زد پی‌اس",
+      "slug": "zps-زد-پیاس",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "مته و فرز انگشتی زد پی‌اس (ZPS)",
+      "proposed_meta_description": "مته‌ها، جعبه‌های مته و فرز انگشتی برند ZPS را در کاتالوگ کارزار مشاهده کنید و کد و مشخصات ابزارهای سوراخ‌کاری و فرزکاری را بررسی کنید."
+    },
+    {
+      "id": 29,
+      "name": "LI-HSUN | لی‌سان",
+      "slug": "li-hsun-لیسان",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "دستگاه مته و فرز تیزکن لی‌سان (LI-HSUN)",
+      "proposed_meta_description": "دستگاه‌های رومیزی تیزکن مته و فرز لی‌سان؛ مدل‌های مختلف تجهیزات تیزکاری ابزار را همراه با مشخصات و اطلاعات فنی در کارزار بررسی کنید."
+    },
+    {
+      "id": 27,
+      "name": "Narex | نارکس",
+      "slug": "narex-نارکس",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "قلاویز دستی نارکس (Narex)",
+      "proposed_meta_description": "مدل‌های قلاویز دستی نارکس، شامل قلاویزهای میلی‌متری، دنده‌ریز و نمونه‌های کبالت‌دار؛ مشاهده اطلاعات فنی و وضعیت عرضه در کارزار."
+    },
+    {
+      "id": 44,
+      "name": "OMG | او ام جی",
+      "slug": "omg-او-ام-جی",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "مولتی اسپیندل او ام جی (OMG)",
+      "proposed_meta_description": "مولتی اسپیندل‌های دو و سه‌محوره و گاردانی OMG برای ماشین‌کاری چندمحوره؛ مشاهده مدل‌ها و مشخصات فنی تجهیزات در کاتالوگ کارزار."
+    },
+    {
+      "id": 34,
+      "name": "Deniz | دنیز",
+      "slug": "deniz-دنیز",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "فنر هلی‌کویل دنیز (Deniz)",
+      "proposed_meta_description": "فنرهای هلی‌کویل دنیز برای ترمیم رزوه در مدل‌های اینچی و میلی‌متری؛ بررسی نوع محصول، سایز و اطلاعات فنی در کاتالوگ کارزار."
+    },
+    {
+      "id": 26,
+      "name": "Jaguar | جگوار",
+      "slug": "jaguar-جگوار",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "مته مخروطی و گردبر جگوار (Jaguar)",
+      "proposed_meta_description": "گردبر شیشه و سرامیک و مته‌های مخروطی جگوار را در کاتالوگ کارزار مشاهده کنید؛ بررسی مشخصات ابزار و کاربردهای سوراخ‌کاری هر مدل."
+    },
+    {
+      "id": 45,
+      "name": "RÖHM | رهم",
+      "slug": "röhm-رهم",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "سه‌نظام اتوماتیک رهم (RÖHM)",
+      "proposed_meta_description": "سه‌نظام‌های اتوماتیک قفل‌دار رهم، از جمله مدل فک الماس؛ مشاهده مدل‌ها، اطلاعات فنی و وضعیت عرضه محصولات RÖHM در کارزار."
+    },
+    {
+      "id": 38,
+      "name": "Sahand | سهند",
+      "slug": "sahand-سهند",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "روغن قلاویز و آب‌صابون سهند (Sahand)",
+      "proposed_meta_description": "روغن قلاویز و روغن آب‌صابون سهند برای کاربردهای رزوه‌کاری و ماشین‌کاری؛ مشاهده محصولات و بررسی اطلاعات کاربردی در کاتالوگ کارزار."
+    },
+    {
+      "id": 41,
+      "name": "Acrobat | آکروبات",
+      "slug": "acrobat-آکروبات",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "دستگاه قلاویززن هیدرولیک آکروبات (Acrobat)",
+      "proposed_meta_description": "مشاهده دستگاه قلاویززن هیدرولیک آکروبات در کاتالوگ کارزار؛ بررسی مشخصات فنی، کاربرد دستگاه و وضعیت عرضه آن برای عملیات رزوه‌کاری."
+    },
+    {
+      "id": 24,
+      "name": "UTEX | یوتکس",
+      "slug": "utex-یوتکس",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "مته کبالت یوتکس (UTEX)",
+      "proposed_meta_description": "مته ته‌گرد کبالت یوتکس سری GT100 در کاتالوگ کارزار؛ مشاهده اطلاعات مدل، مشخصات ابزار و وضعیت عرضه برای عملیات سوراخ‌کاری."
+    },
+    {
+      "id": 28,
+      "name": "Vogel | وگل",
+      "slug": "vogel-وگل",
+      "expected_old_meta_title": "",
+      "expected_old_meta_description": "",
+      "proposed_meta_title": "ابزار اندازه‌گیری وگل (Vogel)؛ سیرکومتر",
+      "proposed_meta_description": "مشاهده سیرکومتر وگل در کاتالوگ ابزار اندازه‌گیری کارزار؛ بررسی مشخصات فنی، مدل و وضعیت عرضه این ابزار اندازه‌گیری."
+    }
+  ]
+}
