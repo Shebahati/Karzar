@@ -88,6 +88,24 @@ test.describe("crawl discovery (raw HTML)", () => {
     expect(breadcrumb).toMatch(/<a\b[^>]*\bhref=["']\/categories\/drill-adi["'][^>]*>/i);
   });
 
+  test("PDP exposes exactly one guarantee meta tag for an existing warranty", async () => {
+    // Base mock BSH-GSB-13RE explicitly provides warranty_text.
+    const { status, html } = await fetchHtml("/product/bsh-gsb-13re");
+    expect(status).toBe(200);
+    expect(canonicalFromHtml(html)).toBe("/product/bsh-gsb-13re");
+    const tags = html.match(/<meta\b(?=[^>]*\bname=["']guarantee["'])[^>]*>/gi) ?? [];
+    expect(tags).toHaveLength(1);
+    expect(tags[0]).toMatch(/\bcontent=["']۱۸ ماه گارانتی شرکتی["']/);
+  });
+
+  test("PDP omits guarantee meta tag when the product has no warranty", async () => {
+    // Base mock GRP-MEC-150 has warranty_text: null.
+    const { status, html } = await fetchHtml("/product/grp-mec-150");
+    expect(status).toBe(200);
+    expect(canonicalFromHtml(html)).toBe("/product/grp-mec-150");
+    expect(html).not.toMatch(/<meta\b(?=[^>]*\bname=["']guarantee["'])[^>]*>/i);
+  });
+
   test("PDP related products expose canonical anchors in raw HTML", async () => {
     const { status, html } = await fetchHtml("/product/bsh-gsb-13re");
     expect(status).toBe(200);
