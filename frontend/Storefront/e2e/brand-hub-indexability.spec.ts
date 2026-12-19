@@ -70,3 +70,13 @@ test("an explicitly faceted brand URL stays noindex with a clean canonical", asy
     "https://www.karzartools.com/brands/bosch",
   );
 });
+
+test("brand SEO description stays in document metadata and out of rendered content", async ({ page }) => {
+  const description = "BRAND_SEO_ONLY_DESCRIPTION_SENTINEL";
+  await settleClientHydration(page, "/brands/bosch");
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", description);
+  await expect(page.locator('meta[property="og:description"]')).toHaveAttribute("content", description);
+  await expect(page.locator("#main-content")).not.toContainText(description);
+  await expect(page.locator("#main-content h1")).toHaveText("بوش");
+  await expectIndexableRobots(page);
+});

@@ -103,7 +103,14 @@ export const CATEGORY_ICONS = expandCategoryIcons(BASE_CATEGORY_ICONS, CATEGORIE
 /*  Brands.                                                                    */
 /* -------------------------------------------------------------------------- */
 export const BRANDS: Brand[] = [
-  { id: 1, name: "بوش", slug: "bosch", country: "آلمان", product_count: 0 },
+  {
+    id: 1,
+    name: "بوش",
+    slug: "bosch",
+    country: "آلمان",
+    product_count: 0,
+    meta_description: "BRAND_SEO_ONLY_DESCRIPTION_SENTINEL",
+  },
   { id: 2, name: "ماکیتا", slug: "makita", country: "ژاپن", product_count: 3 },
   { id: 3, name: "رونیکس", slug: "ronix", country: "ایران", product_count: 2 },
   { id: 4, name: "میتوتویو", slug: "mitutoyo", country: "ژاپن", product_count: 2 },
