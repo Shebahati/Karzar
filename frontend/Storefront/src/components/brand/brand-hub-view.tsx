@@ -18,7 +18,7 @@ export function BrandHubView({
   initialProductsSeed?: CatalogProductsSeed;
   serverSearchParams?: Record<string, string | string[] | undefined>;
 }) {
-  const blurb = brand.meta_description?.trim() || null;
+  // Brand SEO metadata belongs to the document, not the customer-facing hero.
   const logo = resolveBrandLogoUrl(brand.name, brand.logo_url);
 
   return (
@@ -57,9 +57,6 @@ export function BrandHubView({
             ) : null}
             {brand.country ? (
               <p className="mt-1 text-xs text-muted-foreground">{brand.country}</p>
-            ) : null}
-            {blurb ? (
-              <p className="mt-2 text-sm leading-7 text-muted-foreground">{blurb}</p>
             ) : null}
           </div>
         </header>

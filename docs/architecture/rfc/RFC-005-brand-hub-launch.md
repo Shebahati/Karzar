@@ -73,7 +73,7 @@ Brand hubs are **absent** today (filters only). EPIC 0 shows uneven brand richne
 
 ### Content
 
-- Hub hero: brand name as primary signal; one short supporting blurb from brand description/meta if present.  
+- Hub hero: brand name as primary signal; keep SEO meta descriptions out of visible content. A future independent authored brand introduction is separate scope (Step 37.19, [owner decision in #252](https://github.com/Shebahati/Karzar/issues/252#issuecomment-7868657095), supersedes only D21 Q3).  
 - Product grid commerce-first.  
 - Optional “specs sparse” honesty — do not invent datasheets (PDF=0 baseline).
 
