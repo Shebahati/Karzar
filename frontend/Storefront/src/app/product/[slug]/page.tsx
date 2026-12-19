@@ -67,11 +67,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     ? resolveProductImages(product)?.[0]
     : product.thumbnail;
   const images = imageUrl ? [{ url: imageUrl }] : undefined;
+  // Expose only the existing public, product-specific warranty to comparison crawlers.
+  const warrantyText = product.warranty_text?.trim();
   return {
     title,
     description,
     openGraph: { title, description, images },
     alternates: { canonical: productPath(product) },
+    ...(warrantyText ? { other: { guarantee: warrantyText } } : {}),
   };
 }
 
