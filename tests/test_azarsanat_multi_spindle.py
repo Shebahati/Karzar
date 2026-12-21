@@ -1,9 +1,9 @@
 """M06: prevent automatic recreation of the duplicate multi-spindle category."""
+
 import unittest
 from unittest.mock import patch
 
 from scripts import azarsanat_import as importer
-
 
 ROOT = {"id": 9, "name": "دستگاه‌های صنعتی", "parent_id": None}
 BRANCH = {
