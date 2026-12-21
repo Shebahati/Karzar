@@ -58,7 +58,9 @@ export async function generateMetadata({
   const intro = getHubIntro(category.slug ?? slug);
   const page = parsePageParam(sp.page);
   const hubPath = `/categories/${category.slug ?? slug}`;
-  const baseTitle = category.meta_title || `${category.name} | کارزار`;
+  const brandSuffix = /(?:\s*\|\s*کارزار)+\s*$/u;
+  const rawTitle = category.meta_title || category.name;
+  const baseTitle = rawTitle.replace(brandSuffix, "") || category.name;
   const title = faceted ? baseTitle : paginatedTitle(baseTitle, page);
   const description =
     category.meta_description ||
@@ -69,7 +71,13 @@ export async function generateMetadata({
     title,
     description,
     alternates: { canonical: canonicalPath },
-    openGraph: { title, description, type: "website" },
+    openGraph: {
+      title: !category.meta_title || brandSuffix.test(rawTitle)
+        ? `${title} | کارزار`
+        : title,
+      description,
+      type: "website",
+    },
     ...(faceted ? { robots: NOINDEX_FOLLOW } : {}),
   };
 }
