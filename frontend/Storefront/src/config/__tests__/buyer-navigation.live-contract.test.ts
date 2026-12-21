@@ -39,7 +39,7 @@ describe.skipIf(process.env.RUN_READONLY_LIVE_CONTRACT !== "1")(
       const planned = plan.groups_and_links.filter(
         (node) => node.kind === "EXISTING_CATEGORY_LINK" && node.source_category_id != null,
       );
-      expect(planned).toHaveLength(109);
+      expect(planned).toHaveLength(108);
       const missing = planned
         .map((node) => node.source_category_id)
         .filter((id) => !byId.has(id as number));
@@ -94,7 +94,7 @@ describe.skipIf(process.env.RUN_READONLY_LIVE_CONTRACT !== "1")(
         );
       }
       // Structural parent hubs must expose directly assigned products, not only descendants.
-      // They are missing from the frozen 109-link plan by design.
+      // They are missing from the buyer category-link plan by design.
       for (const [rawId, groupKey] of Object.entries(DIRECT_PRODUCT_PARENT_GROUP_BY_ID)) {
         const id = Number(rawId);
         const node = byId.get(id);

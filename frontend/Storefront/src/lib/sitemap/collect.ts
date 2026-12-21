@@ -1,4 +1,5 @@
 import { SITEMAP_STATIC_PATHS } from "@/lib/crawl-hygiene";
+import { resolveCategorySlugRedirect } from "@/config/category-slug-redirects";
 import { productPath } from "@/lib/product-url";
 import { getSiteUrl } from "@/lib/site-url";
 import { catalogService } from "@/services/catalog";
@@ -39,8 +40,19 @@ export async function collectCategoryEntries(): Promise<SitemapCollectResult> {
   const site = siteBase();
   try {
     const categories = await catalogService.listCategoriesFlat();
-    const entries: SitemapUrlEntry[] = categories
-      .filter((c) => (c.product_count ?? 0) > 0 && c.slug)
+    const populated = categories.filter((c) => (c.product_count ?? 0) > 0 && c.slug);
+    const populatedSlugs = new Set(populated.map((c) => c.slug));
+    const entries: SitemapUrlEntry[] = populated
+      .filter((c) => {
+        const target = resolveCategorySlugRedirect(c.slug!);
+        if (!target) return true;
+        // Never advertise a redirecting URL, or silently hide a populated
+        // alias if its canonical hub is unexpectedly missing or empty.
+        if (!populatedSlugs.has(target)) {
+          throw new Error(`Missing populated canonical category: ${target}`);
+        }
+        return false;
+      })
       .map((c) => ({
         loc: `${site}/categories/${c.slug}`,
       }));

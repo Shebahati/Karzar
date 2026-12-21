@@ -6,7 +6,7 @@ Rules:
 - no images, no marketing description
 - specs from WooCommerce attributes only
 - create missing brands (Emkay, UTEX, Azarsanat, …)
-- ensure depth-3 selectable leaves under existing depth-2 tool/machine categories
+- ensure selectable leaves under existing tool/machine categories (multi-spindle may be depth 2)
 - skip duplicates vs existing catalog (SKU / model / Mitutoyo|INSIZE|Dasqua source brands)
 
 Usage:
@@ -62,7 +62,6 @@ EXTRA_TREES = [
     ("لوازم جانبی صنعتی", "روغن و روانکار", "روغن صنعتی"),
     ("لوازم جانبی صنعتی", "ابزار دستی", "ابزار دستی عمومی"),
     ("لوازم جانبی صنعتی", "ابزار چوبی", "ابزار آلات چوبی"),
-    ("دستگاه‌های صنعتی", "مولتی اسپیندل", "مولتی اسپیندل"),
     ("دستگاه‌های صنعتی", "لوازم جانبی دستگاه", "لوازم جانبی قلاویز زن"),
 ]
 
@@ -311,10 +310,54 @@ def ensure_depth3_leaves(auth: dict) -> dict[int, int]:
     return mapping
 
 
+def resolve_multi_spindle_leaf(cats: list[dict]) -> int:
+    """Resolve the existing approved leaf without recreating the redundant family.
+
+    Legacy state: root > same-name branch > same-name selectable leaf.
+    Consolidated state: root > same-name selectable leaf.
+    Missing/ambiguous/drifted data requires manual review, never a category POST.
+    """
+    name = "مولتی اسپیندل"
+    canonical_slug = "مولتی-اسپیندل"
+    roots = [
+        c for c in cats
+        if c.get("parent_id") is None and c.get("name") == "دستگاه‌های صنعتی"
+    ]
+    if len(roots) != 1:
+        raise RuntimeError("multi-spindle: expected exactly one industrial machines root")
+    mids = [
+        c for c in cats
+        if c.get("parent_id") == roots[0]["id"] and c.get("name") == name
+    ]
+    if len(mids) != 1:
+        raise RuntimeError("multi-spindle: missing/ambiguous category; provision manually")
+    mid = mids[0]
+    if mid.get("slug") != canonical_slug or mid.get("depth") != 2:
+        raise RuntimeError("multi-spindle: unexpected canonical category")
+    children = [c for c in cats if c.get("parent_id") == mid["id"]]
+    if not children and mid.get("is_selectable") is True and mid.get("is_leaf") is True:
+        return mid["id"]
+    if len(children) == 1 and mid.get("is_selectable") is False:
+        leaf = children[0]
+        if (
+            leaf.get("name") == name
+            and leaf.get("slug") == canonical_slug + "-2"
+            and leaf.get("depth") == 3
+            and leaf.get("is_leaf") is True
+            and leaf.get("is_selectable") is True
+            and not any(c.get("parent_id") == leaf["id"] for c in cats)
+        ):
+            return leaf["id"]
+    raise RuntimeError("multi-spindle: unexpected hierarchy; refusing to create categories")
+
+
 def ensure_extra_trees(auth: dict) -> dict[str, int]:
     """Return keys like extra:oil → leaf id."""
     status, resp = http_json("GET", f"{API}/categories/", headers=auth)
+    if status != 200:
+        raise RuntimeError(f"categories list failed: {status}")
     cats = resp.get("data") or []
+    multi_id = resolve_multi_spindle_leaf(cats)
     by_name_parent: dict[tuple[str | None, str], int] = {
         (c.get("parent_id"), c["name"]): c["id"] for c in cats
     }
@@ -324,10 +367,9 @@ def ensure_extra_trees(auth: dict) -> dict[str, int]:
         ("لوازم جانبی صنعتی", "روغن و روانکار", "روغن صنعتی"): "extra:oil",
         ("لوازم جانبی صنعتی", "ابزار دستی", "ابزار دستی عمومی"): "extra:hand",
         ("لوازم جانبی صنعتی", "ابزار چوبی", "ابزار آلات چوبی"): "extra:wood",
-        ("دستگاه‌های صنعتی", "مولتی اسپیندل", "مولتی اسپیندل"): "extra:multi",
         ("دستگاه‌های صنعتی", "لوازم جانبی دستگاه", "لوازم جانبی قلاویز زن"): "extra:tap-acc",
     }
-    out: dict[str, int] = {}
+    out: dict[str, int] = {"extra:multi": multi_id}
 
     for root_name, mid_name, leaf_name in EXTRA_TREES:
         # root

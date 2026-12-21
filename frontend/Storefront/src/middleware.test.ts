@@ -255,6 +255,23 @@ describe("category slug HTTP 301 (middleware)", () => {
     vi.resetModules();
   });
 
+  it("redirects the real multi-spindle alias in one hop with pagination and filters", async () => {
+    vi.doUnmock("@/lib/category-slug-redirect");
+    vi.resetModules();
+    const { middleware: categoryMiddleware } = await import("./middleware");
+    const origin = "https://www.karzartools.com";
+    const query = "?page=2&sort=price_asc";
+    const canonical = `${origin}/categories/${encodeURIComponent("مولتی-اسپیندل")}${query}`;
+    const res = await categoryMiddleware(new NextRequest(
+      `${origin}/categories/${encodeURIComponent("مولتی-اسپیندل-2")}${query}`,
+    ));
+    expect(res.status).toBe(301);
+    expect(res.headers.get("location")).toBe(canonical);
+    const target = await categoryMiddleware(new NextRequest(canonical));
+    expect(target.headers.get("location")).toBeNull();
+    expect(target.status).toBe(200);
+  });
+
   it("issues 301 to the canonical category hub and keeps query string", async () => {
     vi.resetModules();
     vi.doMock("@/lib/category-slug-redirect", () => ({

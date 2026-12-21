@@ -54,6 +54,8 @@ describe("nav-groups", () => {
       "/categories/andaze-daghigh-56",
     );
     expect(categoryHref({ id: 56 })).toBe("/catalog?category=56");
+    expect(categoryHref({ id: 162, slug: "مولتی-اسپیندل-2" })).toBe("/categories/مولتی-اسپیندل");
+    expect(categoryHref({ id: 162, slug: "مولتی-اسپیندل" })).toBe("/categories/مولتی-اسپیندل");
   });
 
   it("defines five merchandising groups", () => {

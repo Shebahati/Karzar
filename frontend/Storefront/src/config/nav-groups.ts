@@ -13,6 +13,7 @@
  */
 
 import { FINAL_L1_CATEGORIES } from "@/config/l1-categories";
+import { resolveCategorySlugRedirect } from "@/config/category-slug-redirects";
 
 export interface NavGroupDef {
   id: string;
@@ -118,7 +119,10 @@ function matchesRoot(root: CategoryLike, matcher: string): boolean {
 
 /** Prefer hub URL when slug exists; dual-run keeps /catalog?category=id working. */
 export function categoryHref(category: { id: number; slug?: string | null }): string {
-  if (category.slug) return `/categories/${category.slug}`;
+  if (category.slug) {
+    const slug = resolveCategorySlugRedirect(category.slug) ?? category.slug;
+    return `/categories/${slug}`;
+  }
   return `/catalog?category=${category.id}`;
 }
 

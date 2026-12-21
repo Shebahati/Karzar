@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import plan from "@/config/phase1-buyer-navigation.json";
+import type { CategoryTreeNode } from "@/types/category";
 import {
   buildBuyerNavigation,
   PR598_LIVE_NEW_LEAVES,
@@ -174,13 +175,13 @@ describe("buyer-navigation", () => {
     expect(countDistinctLinkedSubtrees([12, 20], byId)).toBe(14);
   });
 
-  it("renders all 109 planned real categories, including nested category descendants", () => {
+  it("renders all 108 planned real categories, including nested category descendants", () => {
     const model = buildBuyerNavigation(mockTree);
     const byKey = new Map(plan.groups_and_links.map((node) => [node.navigation_key, node]));
     const plannedLinks = plan.groups_and_links.filter(
       (node) => node.kind === "EXISTING_CATEGORY_LINK",
     );
-    expect(plannedLinks).toHaveLength(109);
+    expect(plannedLinks).toHaveLength(108);
 
     for (const node of plannedLinks) {
       let parentKey = node.parent_navigation_key;
@@ -193,6 +194,34 @@ describe("buyer-navigation", () => {
         group?.sections.flatMap((section) => section.links.map((link) => link.categoryId)) ?? [];
       expect(renderedIds).toContain(node.source_category_id);
     }
+  });
+
+  it.each([false, true])("renders exactly one canonical multi-spindle link (consolidated=%s)", (consolidated) => {
+    const leaf: CategoryTreeNode = {
+      id: 162,
+      name: "مولتی اسپیندل",
+      slug: consolidated ? "مولتی-اسپیندل" : "مولتی-اسپیندل-2",
+      parent_id: consolidated ? 9 : 161,
+      product_count: 57,
+      subcategories: [],
+    };
+    const children: CategoryTreeNode[] = consolidated ? [leaf] : [{
+      id: 161, name: "مولتی اسپیندل", slug: "مولتی-اسپیندل",
+      parent_id: 9, product_count: 57, subcategories: [leaf],
+    }];
+    const root: CategoryTreeNode = {
+      id: 9, name: "دستگاه‌های صنعتی", slug: "machines", parent_id: null,
+      product_count: 57, subcategories: children,
+    };
+    const navigation = buildBuyerNavigation([root]);
+    const links = navigation.groups.flatMap((group) => group.sections.flatMap((section) => section.links))
+      .filter((link) => link.categoryId === 161 || link.categoryId === 162);
+    expect(links).toHaveLength(1);
+    expect(links[0]).toMatchObject({
+      categoryId: 162,
+      href: "/categories/مولتی-اسپیندل",
+      productCount: 57,
+    });
   });
 
   it("does not invent links when live categories have no active products", () => {
