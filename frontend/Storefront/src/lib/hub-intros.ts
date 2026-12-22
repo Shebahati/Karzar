@@ -15,6 +15,9 @@ export type HubIntro = {
   name: string;
   paragraphs: string[];
   links: HubIntroLink[];
+  /** Optional fallbacks; explicit category metadata takes precedence. */
+  seoTitle?: string;
+  seoDescription?: string;
 };
 
 type HubIntrosFile = {
@@ -116,4 +119,14 @@ export function hubIntroExcerpt(intro: HubIntro, maxLen = 160): string {
   const lastSpace = cut.lastIndexOf(" ");
   if (lastSpace > maxLen * 0.6) cut = cut.slice(0, lastSpace);
   return `${cut}…`;
+}
+
+/** Shared description fallback for category metadata and CollectionPage JSON-LD. */
+export function resolveHubSeoDescription(
+  metaDescription: string | null | undefined,
+  intro: HubIntro | null,
+): string | null {
+  if (metaDescription?.trim()) return metaDescription;
+  if (!intro) return null;
+  return intro.seoDescription || hubIntroExcerpt(intro);
 }

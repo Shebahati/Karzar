@@ -5,15 +5,16 @@ import {
   hubIntroExcerpt,
   hubIntroWordCount,
   listHubIntros,
+  resolveHubSeoDescription,
 } from "@/lib/hub-intros";
 
 describe("SEO-002 hub intros", () => {
   const hubs = listHubIntros();
 
-  it("ships exactly 15 unique top hubs", () => {
-    expect(hubs).toHaveLength(15);
+  it("ships exactly 18 unique hubs", () => {
+    expect(hubs).toHaveLength(18);
     const slugs = hubs.map((h) => h.slug);
-    expect(new Set(slugs).size).toBe(15);
+    expect(new Set(slugs).size).toBe(18);
   });
 
   it("each hub has unique 150–300w intro and ≥3 internal links", () => {
@@ -48,6 +49,31 @@ describe("SEO-002 hub intros", () => {
     expect(getHubIntro("mete")?.links.length).toBeGreaterThanOrEqual(3);
     expect(getHubIntro("andaze-giri-daghigh")?.name).toContain("اندازه");
     expect(getHubIntro("missing-slug-xyz")).toBeNull();
+  });
+
+  it("adds the three W06 M01 hubs with four internal links each", () => {
+    for (const slug of ["فیلر", "ترکمتر", "دستگاه-ابزار-تیزکن"]) {
+      expect(getHubIntro(slug)?.links).toHaveLength(4);
+    }
+    const explicit = hubs.filter((hub) => hub.seoTitle || hub.seoDescription);
+    expect(explicit.map((hub) => hub.slug).sort()).toEqual(["ترکمتر", "فیلر"]);
+    for (const hub of explicit) {
+      expect(hub.seoTitle).toBeTruthy();
+      expect(hub.seoTitle).not.toContain("| کارزار");
+      expect(hub.seoDescription).toBeTruthy();
+    }
+  });
+
+  it("resolves description in DB, curated fallback, excerpt order", () => {
+    const intro = getHubIntro("فیلر")!;
+    expect(resolveHubSeoDescription("متن اختصاصی ادمین", intro)).toBe("متن اختصاصی ادمین");
+    for (const blank of [null, undefined, "", "   "]) {
+      expect(resolveHubSeoDescription(blank, intro)).toBe(intro.seoDescription);
+    }
+    const existing = getHubIntro("دستگاه-ابزار-تیزکن")!;
+    expect(resolveHubSeoDescription("متادیتای فعلی", existing)).toBe("متادیتای فعلی");
+    expect(resolveHubSeoDescription(null, existing)).toBe(hubIntroExcerpt(existing));
+    expect(resolveHubSeoDescription(null, null)).toBeNull();
   });
 
   it("countWords and excerpt helpers", () => {

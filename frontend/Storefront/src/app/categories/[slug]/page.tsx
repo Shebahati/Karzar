@@ -12,7 +12,7 @@ import {
   isFacetedSearchParams,
 } from "@/lib/crawl-hygiene";
 import { rejectUnlessEntityNotFound } from "@/lib/entity-lookup";
-import { getHubIntro, hubIntroExcerpt } from "@/lib/hub-intros";
+import { getHubIntro, resolveHubSeoDescription } from "@/lib/hub-intros";
 import { buildCategoryHubJsonLd } from "@/lib/json-ld";
 import { getQueryClient } from "@/lib/get-query-client";
 import {
@@ -59,12 +59,12 @@ export async function generateMetadata({
   const page = parsePageParam(sp.page);
   const hubPath = `/categories/${category.slug ?? slug}`;
   const brandSuffix = /(?:\s*\|\s*کارزار)+\s*$/u;
-  const rawTitle = category.meta_title || category.name;
+  const dbTitle = category.meta_title?.trim() ? category.meta_title : null;
+  const rawTitle = dbTitle || intro?.seoTitle || category.name;
   const baseTitle = rawTitle.replace(brandSuffix, "") || category.name;
   const title = faceted ? baseTitle : paginatedTitle(baseTitle, page);
   const description =
-    category.meta_description ||
-    (intro ? hubIntroExcerpt(intro) : null) ||
+    resolveHubSeoDescription(category.meta_description, intro) ||
     `خرید و مشاهده محصولات دسته ${category.name} در فروشگاه ابزار صنعتی کارزار.`;
   const canonicalPath = faceted ? hubPath : paginatedCanonicalPath(hubPath, page);
   return {
@@ -72,7 +72,7 @@ export async function generateMetadata({
     description,
     alternates: { canonical: canonicalPath },
     openGraph: {
-      title: !category.meta_title || brandSuffix.test(rawTitle)
+      title: !dbTitle || brandSuffix.test(rawTitle)
         ? `${title} | کارزار`
         : title,
       description,
@@ -139,10 +139,10 @@ export default async function CategoryHubPage({ params, searchParams }: Props) {
       }),
     ]);
     queryClient.setQueryData(catalogKeys.products(plpParams), productsPage);
-    const categoryForLd =
-      !category.meta_description && intro
-        ? { ...category, meta_description: hubIntroExcerpt(intro) }
-        : category;
+    const categoryForLd = {
+      ...category,
+      meta_description: resolveHubSeoDescription(category.meta_description, intro),
+    };
     jsonLd = buildCategoryHubJsonLd({
       category: categoryForLd,
       ancestors: resolveAncestors(category, all),
