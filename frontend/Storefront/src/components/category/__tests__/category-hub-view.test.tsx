@@ -67,6 +67,34 @@ describe("category hub customer-facing content", () => {
     expect(html).toContain(`<h1>${category.name}</h1>`);
   });
 
+  it("server-renders all long intro copy and links in a closed disclosure", () => {
+    const paragraphs = ["متن آغازین ".repeat(35), "پاراگراف دوم کامل", "پاراگراف سوم کامل"];
+    const html = renderToStaticMarkup(
+      <CategoryHubView
+        category={category}
+        initialFlat={[category, child]}
+        intro={{
+          slug: category.slug!,
+          name: category.name,
+          paragraphs,
+          links: [{ href: "/categories/related-hub", label: "راهنمای مرتبط" }],
+        }}
+      />,
+    );
+    const host = document.createElement("div");
+    host.innerHTML = html;
+    const section = host.querySelector('section[aria-label="معرفی دسته ابزار آزمایشی"]');
+    expect(section).not.toBeNull();
+    const details = section?.querySelector("details");
+    expect(details).not.toBeNull();
+    expect(details?.hasAttribute("open")).toBe(false);
+    expect(details?.textContent).toContain(paragraphs[1]);
+    expect(details?.textContent).toContain(paragraphs[2]);
+    expect(details?.querySelector('a[href="/categories/related-hub"]')).not.toBeNull();
+    expect(details?.querySelector('a[href="/categories/example-child"]')).not.toBeNull();
+    expect(html).not.toContain(description);
+  });
+
   it("preserves dedicated introductions and related links without copying metadata", () => {
     const paragraph = "راهنمای مستقل انتخاب ابزار برای مشتریان.";
     const html = renderToStaticMarkup(
