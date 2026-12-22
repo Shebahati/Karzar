@@ -51,6 +51,21 @@ describe("SEO-002 hub intros", () => {
     expect(getHubIntro("missing-slug-xyz")).toBeNull();
   });
 
+  it("binds category 41 content to its canonical carbide drill slug", () => {
+    const intro = getHubIntro("مته-کارباید");
+    expect(intro).toBeTruthy();
+    expect(intro?.slug).toBe("مته-کارباید");
+    expect(intro?.name).toBe("مته کارباید");
+    expect(intro?.paragraphs).toHaveLength(3);
+    expect(intro?.links).toHaveLength(4);
+    expect(getHubIntro("مته-کارباید(الماس)")).toBe(intro);
+    expect(intro?.links.map((link) => link.href)).toContain("/categories/مته");
+    expect(getHubIntro("مته")?.links.map((link) => link.href)).toContain("/categories/مته-کارباید");
+    expect(hubs.flatMap((hub) => hub.links.map((link) => link.href)))
+      .not.toContain("/categories/مته-کارباید(الماس)");
+    expect(getHubIntro("مولتی-اسپیندل-2")).toBeNull();
+  });
+
   it("adds the three W06 M01 hubs with four internal links each", () => {
     for (const slug of ["فیلر", "ترکمتر", "دستگاه-ابزار-تیزکن"]) {
       expect(getHubIntro(slug)?.links).toHaveLength(4);
