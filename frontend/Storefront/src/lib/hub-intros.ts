@@ -4,6 +4,7 @@
  */
 
 import introsJson from "../../content/hubs/intros.json";
+import { resolveCategorySlugRedirect } from "@/config/category-slug-redirects";
 
 export type HubIntroLink = {
   href: string;
@@ -108,7 +109,8 @@ function resolveIntroSlug(slug: string): HubIntro | null {
 
 export function getHubIntro(slug: string | null | undefined): HubIntro | null {
   if (!slug) return null;
-  return resolveIntroSlug(slug);
+  // Use the same approved historical-slug registry as public redirects.
+  return resolveIntroSlug(resolveCategorySlugRedirect(slug) ?? slug);
 }
 
 /** Plain excerpt for meta / JSON-LD (no invented claims). */

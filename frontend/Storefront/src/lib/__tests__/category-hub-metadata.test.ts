@@ -103,6 +103,32 @@ describe("W06 M01 category metadata", () => {
     expect(faceted.robots).toEqual(NOINDEX_FOLLOW);
   });
 
+  it("resolves the renamed carbide drill category with existing admin metadata priority", async () => {
+    const slug = "مته-کارباید";
+    const name = "مته کارباید";
+    const intro = getHubIntro(slug)!;
+    expect(intro).toBeTruthy();
+    const result = await metadata(slug, name, {
+      id: 41,
+      product_count: 261,
+      meta_title: null,
+      meta_description: null,
+    });
+    expect(result.title).toBe(name);
+    expect(result.description).toBe(hubIntroExcerpt(intro));
+    expect(result.openGraph?.title).toBe(`${name} | کارزار`);
+    expect(result.alternates?.canonical).toBe(`/categories/${slug}`);
+    expect(result.robots).toBeUndefined();
+    const admin = await metadata(slug, name, {
+      id: 41,
+      product_count: 261,
+      meta_title: "عنوان ثبت‌شده",
+      meta_description: "توضیحات ثبت‌شده",
+    });
+    expect(admin.title).toBe("عنوان ثبت‌شده");
+    expect(admin.description).toBe("توضیحات ثبت‌شده");
+  });
+
   it("preserves earlier intro-only and generic category fallbacks", async () => {
     const withIntro = await metadata("انواع-کولیس", "انواع کولیس");
     expect(withIntro.title).toBe("انواع کولیس");
