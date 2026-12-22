@@ -512,19 +512,9 @@
     },
     {
       "navigation_key": "KZ.CAT.MACHINES_MULTI_SPINDLE",
-      "parent_navigation_key": "KZ.CAT.MACHINES_MULTI_SPINDLE_FAMILY",
-      "display_name": "مولتی اسپیندل",
-      "source_category_id": 162,
-      "source_href": "/categories/مولتی-اسپیندل-2",
-      "kind": "EXISTING_CATEGORY_LINK",
-      "database_category_id_allocated": false,
-      "direct_product_assignment_allowed": false
-    },
-    {
-      "navigation_key": "KZ.CAT.MACHINES_MULTI_SPINDLE_FAMILY",
       "parent_navigation_key": "KZ.CAT.BUYER_MACHINES",
       "display_name": "مولتی اسپیندل",
-      "source_category_id": 161,
+      "source_category_id": 162,
       "source_href": "/categories/مولتی-اسپیندل",
       "kind": "EXISTING_CATEGORY_LINK",
       "database_category_id_allocated": false,

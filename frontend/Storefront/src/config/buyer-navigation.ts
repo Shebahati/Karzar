@@ -241,7 +241,7 @@ function supplementRetainedLegacyLinks(
 }
 
 /** Structural parent hubs that still contain products assigned directly to them.
- * These IDs are absent from the frozen 109 category-link plan; without the
+ * These IDs are absent from the buyer category-link plan; without the
  * parent hub, those direct products cannot be reached through the mega-menu.
  * Show only when subtree count exceeds the sum of immediate child subtrees.
  */

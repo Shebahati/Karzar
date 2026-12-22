@@ -27,6 +27,14 @@ describe("category slug redirects", () => {
     expect(resolveCategorySlugRedirect(slug)).toBeNull();
   });
 
+  it("redirects the duplicate multi-spindle hub, never the canonical hub", () => {
+    expect(resolveCategorySlugRedirect("مولتی-اسپیندل-2")).toBe("مولتی-اسپیندل");
+    expect(resolveCategorySlugRedirect("مولتی-اسپیندل")).toBeNull();
+    expect(resolveCategorySlugRedirect("ابزار-چوبی")).toBeNull();
+    expect(resolveCategorySlugRedirect("ابزار-آلات-چوبی")).toBeNull();
+    expect(resolveCategorySlugRedirect("constructor")).toBeNull();
+  });
+
   it("builds encoded category hub paths", () => {
     expect(categoryHubPath("مته-hss")).toBe(
       `/categories/${encodeURIComponent("مته-hss")}`,

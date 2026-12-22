@@ -131,7 +131,10 @@ test.describe("taxonomy phase 1 browser — REAL API DATA, GET-only relay", () =
       for (const categoryId of expectedIds) {
         const slug = categories.get(categoryId)?.slug;
         expect(slug, "Missing real API slug for " + categoryId).toBeTruthy();
-        expect(actualHrefs).toContain("/categories/" + slug);
+        // M06 must link to the unsuffixed canonical hub in both DB states.
+        const expectedSlug = categoryId === 162 && slug === "مولتی-اسپیندل-2"
+          ? "مولتی-اسپیندل" : slug;
+        expect(actualHrefs).toContain("/categories/" + expectedSlug);
       }
       if (expectedIds.length === 0) {
         await expect(panel.getByText("فعلاً دسته‌ای با محصول فعال در این گروه وجود ندارد.")).toBeVisible();

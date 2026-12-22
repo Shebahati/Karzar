@@ -3244,3 +3244,11 @@ documents:
     status: current
     owner_role: R-DOC-ARCH
     notes: Operational reference only; registration does not grant live execution authority.
+
+  - id: W05-M06-MULTI-SPINDLE-RUNBOOK
+    path: docs/seo/W05-M06-multi-spindle.md
+    class: REFERENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    notes: Operational reference only; registration does not grant live execution authority.
