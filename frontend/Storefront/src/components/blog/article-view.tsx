@@ -17,6 +17,8 @@ import { SectionHeading } from "@/components/home/section-heading";
 import { ProductCarousel } from "@/components/home/product-carousel";
 import { useArticle, useProductsByIds } from "@/features/catalog/queries";
 import { articleCategory } from "@/lib/articles";
+import { canonicalArticleCategoryHref } from "@/lib/category-slug-redirect";
+import { env } from "@/config/env";
 import {
   prepareArticleContent,
   type ArticleTocItem,
@@ -446,7 +448,7 @@ function BlockRenderer({
             {block.items.map((item) => (
               <li key={item.href}>
                 <Link
-                  href={item.href}
+                  href={canonicalArticleCategoryHref(item.href, env.USE_MOCK)}
                   className="inline-flex items-center gap-1.5 text-[14.5px] font-bold text-[#D02327] hover:underline"
                 >
                   {item.label}

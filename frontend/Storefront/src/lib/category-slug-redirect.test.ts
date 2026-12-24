@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   categoryHubPath,
+  canonicalArticleCategoryHref,
+  resolveStorefrontCategoryRedirect,
   resolveCategorySlugRedirect,
 } from "@/lib/category-slug-redirect";
 
@@ -39,5 +41,41 @@ describe("category slug redirects", () => {
     expect(categoryHubPath("مته-hss")).toBe(
       `/categories/${encodeURIComponent("مته-hss")}`,
     );
+  });
+});
+
+
+describe("Step 37 legacy content aliases", () => {
+  it.each([
+    ["abzar-gireshi", "ابزار-گیرشی"],
+    ["abzargir", "ابزارگیر"],
+    ["abzargir-تراش-cnc", "ابزارگیر-تراش-cnc"],
+    ["abzargir-فرز-cnc", "ابزارگیر-فرز-cnc"],
+    ["andaze-giri-azmayeshgahi", "اندازه-گیری-آزمایشگاهی"],
+    ["andaze-giri-cnc", "cnc-اندازه-گیری"],
+    ["andaze-giri-daghigh", "اندازه-گیری-دقیق"],
+    ["ghalaviz", "قلاویز"],
+    ["ghalaviz-ماشینی-صاف", "قلاویز-ماشینی-صاف"],
+    ["heli-coil", "هلی‌کویل-(helicoil)"],
+    ["insert", "اینسرت"],
+    ["insert-تراش-cnc", "اینسرت-تراش-cnc"],
+  ])("maps %s only in live mode", (oldSlug, newSlug) => {
+    expect(resolveStorefrontCategoryRedirect(oldSlug, false)).toBe(newSlug);
+    expect(resolveStorefrontCategoryRedirect(oldSlug, true)).toBeNull();
+    expect(resolveStorefrontCategoryRedirect(newSlug, false)).toBeNull();
+    expect(canonicalArticleCategoryHref(`/categories/${oldSlug}?page=2#x`, false))
+      .toBe(categoryHubPath(newSlug) + "?page=2#x");
+    expect(canonicalArticleCategoryHref(`/categories/${oldSlug}`, true)).toBe(`/categories/${oldSlug}`);
+  });
+  it.each(["abzar-kargahi", "فنر-هلی-کویل", "قلاویز-هلی-کویل", "کیت-کامل-هلی-کویل", "constructor"])(
+    "does not redirect a non-equivalent or unknown slug %s", (slug) => {
+      expect(resolveStorefrontCategoryRedirect(slug, false)).toBeNull();
+      expect(canonicalArticleCategoryHref(`/categories/${slug}`, false)).toBe(`/categories/${slug}`);
+    },
+  );
+  it("does not rewrite external or malformed links", () => {
+    for (const href of ["https://example.com/categories/insert", "/categories/%zz", "/product/insert"]) {
+      expect(canonicalArticleCategoryHref(href, false)).toBe(href);
+    }
   });
 });
