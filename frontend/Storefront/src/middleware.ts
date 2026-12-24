@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { categoryHubPath, resolveCategorySlugRedirect } from "@/lib/category-slug-redirect";
+import { categoryHubPath, resolveStorefrontCategoryRedirect } from "@/lib/category-slug-redirect";
 import {
   lookupProductSlugForMiddleware,
   middlewareCatalogApiBaseUrl,
@@ -97,7 +97,8 @@ export async function middleware(request: NextRequest) {
 
   const categorySlug = categoryPathSlug(request.nextUrl.pathname);
   if (categorySlug) {
-    const targetSlug = resolveCategorySlugRedirect(categorySlug);
+    const useMock = (process.env.NEXT_PUBLIC_USE_MOCK ?? "false").toLowerCase() === "true";
+    const targetSlug = resolveStorefrontCategoryRedirect(categorySlug, useMock);
     if (targetSlug && targetSlug !== categorySlug) {
       const location = new URL(categoryHubPath(targetSlug), request.nextUrl.origin);
       location.search = request.nextUrl.search;

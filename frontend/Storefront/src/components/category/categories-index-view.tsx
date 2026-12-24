@@ -12,38 +12,10 @@ import {
   CATEGORY_ICON_BY_SLUG,
   resolveCategoryIconUrl,
 } from "@/config/category-icons";
-import { FINAL_L1_CATEGORIES } from "@/config/l1-categories";
+import { resolveCategoryIndexEntries } from "@/lib/category-index-routing";
 import { categoryHref } from "@/config/nav-groups";
 import { useCategoryTree } from "@/features/catalog/queries";
 import type { CategoryTreeNode } from "@/types/category";
-
-function normalize(s: string): string {
-  return s
-    .trim()
-    .replace(/\u200c/g, "")
-    .replace(/ي/g, "ی")
-    .replace(/ك/g, "ک")
-    .toLowerCase();
-}
-
-function findLiveRoot(
-  tree: CategoryTreeNode[],
-  name: string,
-  aliases: string[],
-  slug: string,
-): CategoryTreeNode | undefined {
-  const names = new Set([name, ...aliases].map(normalize));
-  const slugN = normalize(slug);
-  return tree.find((r) => {
-    const n = normalize(r.name);
-    const s = normalize(r.slug ?? "");
-    return (
-      names.has(n) ||
-      aliases.some((a) => n.includes(normalize(a))) ||
-      (s.length > 0 && (s === slugN || s.includes(slugN) || slugN.includes(s)))
-    );
-  });
-}
 
 type CategoryCard = {
   key: string;
@@ -55,7 +27,7 @@ type CategoryCard = {
 
 /**
  * Dedicated L1 categories screen for bottom-nav «محصولات».
- * Canonical 12 L1 + designed category-icons — not an overlay sheet.
+ * Live category targets in merchandising order + designed icons — no invented fallback URLs.
  */
 export function CategoriesIndexView({
   initialTree = [],
@@ -66,19 +38,18 @@ export function CategoriesIndexView({
   const resolvedTree = tree?.length ? tree : initialTree;
 
   const cards = useMemo<CategoryCard[]>(() => {
-    return FINAL_L1_CATEGORIES.map((c) => {
-      const live = findLiveRoot(resolvedTree, c.name, c.aliases, c.slug);
+    return resolveCategoryIndexEntries(resolvedTree).map(({ config: c, live }) => {
       const icon =
         CATEGORY_ICON_BY_SLUG[c.iconSlug] ??
         CATEGORY_ICON_BY_SLUG[c.slug] ??
-        (live ? resolveCategoryIconUrl(live) : null) ??
+        resolveCategoryIconUrl(live) ??
         resolveCategoryIconUrl({ name: c.name, slug: c.slug });
       return {
         key: c.key,
         name: c.name,
-        href: live ? categoryHref(live) : `/categories/${c.slug}`,
+        href: categoryHref(live),
         icon,
-        count: live?.product_count ?? null,
+        count: live.product_count ?? null,
       };
     });
   }, [resolvedTree]);
@@ -102,7 +73,7 @@ export function CategoriesIndexView({
             <div className="min-w-0">
               <h1 className="type-section text-foreground">محصولات</h1>
               <p className="type-lede mt-1 text-muted-foreground">
-                ۱۲ دستهٔ اصلی ابزار صنعتی کارزار
+                دسته‌بندی‌های اصلی ابزار صنعتی کارزار
               </p>
             </div>
           </div>
