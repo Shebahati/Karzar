@@ -178,6 +178,12 @@ class ProductService:
         await db.commit()
         logger.info(f"Product updated successfully: {product_id}")
 
+        # The site owns customer pricing. A base-price-only request (including
+        # explicit null on rollback) must never look up, create, or link a
+        # Hesabfa item. Mixed/non-price updates retain the existing behavior.
+        if update_data.model_fields_set == {"base_price"}:
+            return updated_product
+
         try:
             # Deactivating or hiding the site product must not deactivate Hesabfa
             # and must not send shell prices onto an already mapped item.
