@@ -20,7 +20,6 @@ from urllib.parse import quote, unquote, urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 LOCAL_API = "http://127.0.0.1:8010/api/v1"
-LIVE_API = "https://api.karzartools.com/api/v1"
 STAGING_PROJECT = "karzar_catalog_staging"
 STAGING_DB = "karzar_catalog_staging"
 LIVE_DB = "karzar_staging"
@@ -193,6 +192,21 @@ def parse_snapshot(raw):
     return result
 
 
+def resolve_destination(plane, explicit_base):
+    """Category A defaults to loopback; live has no destination default."""
+    if plane == "catalog_staging":
+        require(explicit_base in (None, "", LOCAL_API), "Category A must target isolated loopback")
+        return LOCAL_API
+    require(plane == "live" and bool(explicit_base), "Explicit live KARZAR_API_BASE required")
+    require(explicit_base == explicit_base.strip() and not any(c.isspace() for c in explicit_base),
+            "Malformed live API destination")
+    parsed = urlsplit(explicit_base)
+    require(parsed.scheme == "https" and parsed.netloc == "api.karzartools.com"
+            and parsed.path == "/api/v1" and not parsed.query and not parsed.fragment
+            and parsed.geturl() == explicit_base, "Unapproved live API destination")
+    return explicit_base
+
+
 def require_local_docker():
     # An SSH/TCP Docker context could validate one host while loopback HTTP
     # targets another. Never use a remote Docker context for this job.
@@ -205,10 +219,10 @@ def require_local_docker():
 
 class Runtime:
     def __init__(self, plane, profile):
+        self.base = resolve_destination(plane, os.environ.get("KARZAR_API_BASE"))
         require_local_docker()
         self.plane = plane
         self.profile = profile
-        self.base = LOCAL_API if plane == "catalog_staging" else LIVE_API
         self.api_id = container_for("app") if plane == "catalog_staging" else "lathe_api"
         self.db_id = container_for("db") if plane == "catalog_staging" else "lathe_postgres"
         self.db_name = STAGING_DB if plane == "catalog_staging" else LIVE_DB
