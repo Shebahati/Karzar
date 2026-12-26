@@ -254,6 +254,108 @@ def test_update_deactivation_keeps_hesabfa_active(
 
 
 @pytest.mark.usefixtures("override_database")
+def test_base_price_only_update_and_rollback_leave_unmapped_hesabfa_untouched(
+    monkeypatch: pytest.MonkeyPatch, valid_product_data: dict
+) -> None:
+    from decimal import Decimal
+
+    from app.db.models.hesabfa import HesabfaItemMapping
+    from app.db.models.platform import ProductChangeLog
+    from sqlalchemy import select
+
+    async def run() -> None:
+        async with TestingSessionLocal() as session:
+            # Create an unmapped product without any real accounting activity.
+            monkeypatch.setattr(settings, "HESABFA_ENABLED", False)
+            created = await ProductService.create_product_with_validation(
+                session,
+                ProductCreate(
+                    **{
+                        **valid_product_data,
+                        "sku": "PRICE-ONLY-UNMAPPED-1",
+                        "is_available": False,
+                        "base_price": None,
+                    }
+                ),
+            )
+            product_id = created.id
+            mapping_query = select(HesabfaItemMapping).where(
+                HesabfaItemMapping.product_id == product_id
+            )
+            assert (await session.execute(mapping_query)).scalar_one_or_none() is None
+
+            client = _mock_hesabfa(monkeypatch)
+            # Guard even the ensure call: a mapping check alone is not permitted.
+            ensure = AsyncMock(side_effect=AssertionError("price-only must not ensure item"))
+            monkeypatch.setattr("app.services.hesabfa.item_push.ensure_product_in_hesabfa", ensure)
+
+            updated = await ProductService.update_product_with_validation(
+                session, product_id, ProductUpdate(base_price=Decimal("1234567.00"))
+            )
+            assert updated is not None
+            assert updated.base_price == Decimal("1234567.00")
+            assert updated.is_available is False
+            unchanged = await ProductService.update_product_with_validation(
+                session, product_id, ProductUpdate(base_price=Decimal("1234567.00"))
+            )
+            assert unchanged is not None
+            assert unchanged.base_price == Decimal("1234567.00")
+            restored = await ProductService.update_product_with_validation(
+                session, product_id, ProductUpdate(base_price=None)
+            )
+            assert restored is not None
+            assert restored.base_price is None
+            assert restored.is_available is False
+            assert (await session.execute(mapping_query)).scalar_one_or_none() is None
+            ensure.assert_not_awaited()
+            client.get_items.assert_not_awaited()
+            client.save_item.assert_not_awaited()
+
+            logs = (
+                await session.execute(
+                    select(ProductChangeLog)
+                    .where(ProductChangeLog.product_id == product_id)
+                    .order_by(ProductChangeLog.id)
+                )
+            ).scalars().all()
+            assert [log.field_name for log in logs] == ["base_price", "base_price"]
+            assert [(log.old_value, log.new_value) for log in logs] == [
+                (None, "1234567.00"),
+                ("1234567.00", None),
+            ]
+
+    asyncio.run(run())
+
+
+@pytest.mark.usefixtures("override_database")
+def test_mixed_price_and_name_update_retains_item_ensure(
+    monkeypatch: pytest.MonkeyPatch, valid_product_data: dict
+) -> None:
+    from decimal import Decimal
+
+    async def run() -> None:
+        async with TestingSessionLocal() as session:
+            monkeypatch.setattr(settings, "HESABFA_ENABLED", False)
+            created = await ProductService.create_product_with_validation(
+                session, ProductCreate(**{**valid_product_data, "sku": "PRICE-MIXED-1"})
+            )
+            _mock_hesabfa(monkeypatch)
+            ensure = AsyncMock()
+            monkeypatch.setattr("app.services.hesabfa.item_push.ensure_product_in_hesabfa", ensure)
+            updated = await ProductService.update_product_with_validation(
+                session,
+                created.id,
+                ProductUpdate(name="Updated name", base_price=Decimal("2000000")),
+            )
+            assert updated is not None
+            assert updated.name == "Updated name"
+            assert updated.base_price == Decimal("2000000")
+            ensure.assert_awaited_once()
+
+    asyncio.run(run())
+
+
+@pytest.mark.usefixtures("override_database")
 def test_soft_delete_does_not_call_hesabfa(
     monkeypatch: pytest.MonkeyPatch, valid_product_data: dict
 ) -> None:
