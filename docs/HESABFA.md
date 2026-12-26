@@ -150,6 +150,7 @@ The push backfill's population is every non-deleted site product. Only a proven-
 - Site: `is_available` boolean. Storefront shows **موجود** / **ناموجود**.
 - Do **not** import `GetQuantity` into the site (worker removed; `/stock/sync` is a no-op).
 - Product create may create a new Hesabfa shell when integration is enabled and no ProductCode exists. The create payload omits quantity fields and sets `active` true. Product update, availability changes, price removal, and soft delete do not save an already mapped item.
+- A product update containing only `base_price` is site-only (including explicit null to remove or restore a price): it does not invoke Hesabfa item ensure, lookup, linking, creation, or save. Non-price and mixed updates retain the existing behavior.
 - Legacy `stock_quantity` column is kept at `0` (cleared after older pulls).
 
 ## Categories
