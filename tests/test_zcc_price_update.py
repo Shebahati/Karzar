@@ -102,6 +102,21 @@ class GateTest(unittest.TestCase):
         self.assertEqual(job.canonical_url("https://zcc.ir/product/example/"), "https://zcc.ir/product/example/")
         self.assertEqual(job.canonical_url("https://evil.example/product/example/"), "")
 
+    def test_destination_is_explicit_and_exact(self):
+        live = "https://api.karzartools.com/api/v1"
+        self.assertEqual(job.resolve_destination("catalog_staging", None), job.LOCAL_API)
+        self.assertEqual(job.resolve_destination("catalog_staging", job.LOCAL_API), job.LOCAL_API)
+        self.assertEqual(job.resolve_destination("live", live), live)
+        for bad in (None, "", job.LOCAL_API, "http://api.karzartools.com/api/v1",
+                    "https://api.karzartools.com.example/api/v1", live + "?x=1",
+                    live + "#x", live + "/", " " + live, "https://user@api.karzartools.com/api/v1"):
+            with self.assertRaises(RuntimeError, msg=str(bad)):
+                job.resolve_destination("live", bad)
+        with self.assertRaises(RuntimeError):
+            job.resolve_destination("catalog_staging", live)
+        with self.assertRaises(RuntimeError):
+            job.resolve_destination("unknown", live)
+
     def test_no_put_on_concurrent_drift(self):
         before = fixture()
         with patch.object(job.Runtime, "snapshot", return_value={1: {**before, "base_price": "1"}}):
