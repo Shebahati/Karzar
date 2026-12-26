@@ -293,6 +293,13 @@ documents:
     status: current
     owner_role: R-DOC-ARCH
 
+  - id: ZCC-SUPPLIER-PRICE-UPDATE-RUNBOOK
+    path: docs/runbooks/zcc-price-update.md
+    class: REFERENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+
   - id: ZCC-CATEGORY-B-ALLOWLIST-20260919
     path: docs/operations/ZCC-CATEGORY-B-ALLOWLIST-20260919.md
     class: REFERENCE
