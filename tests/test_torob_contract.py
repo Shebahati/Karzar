@@ -4,8 +4,16 @@ import base64
 import json
 import unittest
 from decimal import Decimal
+from unittest.mock import patch
 
-from app.services.torob.auth import TOROB_PUBLIC_KEY, verify_torob_token
+from app.core.logging import request_id_ctx_var
+from app.services.torob import auth
+from app.services.torob.auth import (
+    TOROB_PUBLIC_KEY,
+    AuthFailure,
+    torob_token_rejection_reason,
+    verify_torob_token,
+)
 from app.services.torob.contract import (
     TorobRequestError,
     integer_price,
@@ -77,6 +85,60 @@ class TorobAuthTest(unittest.TestCase):
         body = b64(b'{"aud":"api.karzartools.com","aud":"evil","exp":100,"nbf":10}')
         data = f"{head}.{body}"
         self.assertFalse(self.verified(f"{data}.{b64(self.key.sign(data.encode()))}"))
+
+    def test_rejection_reason_classes(self):
+        token = sign(self.key, self.claims)
+        cases = [
+            (token, "2", 50, AuthFailure.VERSION_UNSUPPORTED),
+            ("not-a-jwt", "1", 50, AuthFailure.TOKEN_FORMAT),
+            ("a" * 8193, "1", 50, AuthFailure.TOKEN_TOO_LONG),
+            ("a.b.c", "1", 50, AuthFailure.JWT_HEADER_MALFORMED),
+            (sign(self.key, self.claims, {"alg": "none"}), "1", 50, AuthFailure.JWT_ALGORITHM),
+            (sign(self.key, self.claims, {"alg": "EdDSA", "v": 1}), "1", 50, AuthFailure.JWT_TYPE),
+            (sign(self.key, self.claims, {"alg": "EdDSA", "typ": "JWT", "v": "1"}), "1", 50,
+             AuthFailure.JWT_HEADER_VERSION),
+            (sign(self.key, self.claims, {"alg": "EdDSA", "typ": "JWT", "v": 1, "crit": []}), "1", 50,
+             AuthFailure.JWT_UNSUPPORTED_HEADER),
+            (sign(Ed25519PrivateKey.generate(), self.claims), "1", 50, AuthFailure.JWT_SIGNATURE_INVALID),
+            (sign(self.key, self.claims | {"aud": "other.example"}), "1", 50, AuthFailure.JWT_AUDIENCE_MISMATCH),
+            (sign(self.key, self.claims | {"nbf": "10"}), "1", 50, AuthFailure.JWT_TIME_CLAIM_TYPE),
+            (sign(self.key, self.claims | {"exp": 5}), "1", 50, AuthFailure.JWT_TIME_WINDOW_INVALID),
+            (token, "1", 9, AuthFailure.JWT_NOT_YET_VALID),
+            (token, "1", 100, AuthFailure.JWT_EXPIRED),
+            (token, "1", 50, None),
+        ]
+        for raw, version, now, reason in cases:
+            with self.subTest(reason=reason):
+                actual = torob_token_rejection_reason(
+                    raw, version, "api.karzartools.com", public_key_pem=self.pem, now=now
+                )
+                self.assertEqual(actual, reason)
+                self.assertEqual(self.verified(raw, version=version, now=now), reason is None)
+
+    def test_rejection_log_only_fixed_code_and_rate_limited(self):
+        rejected = sign(self.key, self.claims | {"aud": "DO_NOT_LOG_CLAIM"})
+        marker = request_id_ctx_var.set("DO_NOT_LOG_REQUEST_ID")
+        captured = []
+
+        def capture(*args):
+            captured.append((args, request_id_ctx_var.get()))
+
+        try:
+            with (
+                patch.object(auth, "_LAST_LOG", {}),
+                patch.object(auth.time, "monotonic", side_effect=[10, 11, 41]),
+                patch.object(auth._LOG, "warning", side_effect=capture),
+            ):
+                self.assertFalse(self.verified(rejected))
+                self.assertFalse(self.verified(rejected))
+                self.assertFalse(self.verified(rejected))
+            self.assertEqual(request_id_ctx_var.get(), "DO_NOT_LOG_REQUEST_ID")
+            self.assertEqual(captured, [
+                (("torob_auth_rejected reason=%s", "jwt_audience_mismatch"), "-"),
+                (("torob_auth_rejected reason=%s", "jwt_audience_mismatch"), "-"),
+            ])
+        finally:
+            request_id_ctx_var.reset(marker)
 
 
 class TorobRequestTest(unittest.TestCase):
