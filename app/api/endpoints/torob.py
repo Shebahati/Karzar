@@ -8,7 +8,7 @@ from app.core.config import settings
 from app.core.request_throttle import enforce_public_throttle
 from app.db.database import get_db
 from app.schemas.torob import TorobError, TorobProductsResponse
-from app.services.torob.auth import verify_torob_token
+from app.services.torob.auth import AuthFailure, record_auth_rejection, verify_torob_token
 from app.services.torob.contract import TorobRequestError, parse_request, public_origin
 from app.services.torob.service import TorobCatalogDrift, list_products
 
@@ -55,11 +55,19 @@ async def torob_products(request: Request, db: AsyncSession = Depends(get_db)):
     host = request.headers.getlist("host")
     tokens = request.headers.getlist("x-torob-token")
     versions = request.headers.getlist("x-torob-token-version")
-    if (
-        len(host) != 1 or host[0] != audience
-        or len(tokens) != 1 or len(versions) != 1
-        or not verify_torob_token(tokens[0], versions[0], audience)
-    ):
+    reason = None
+    if len(host) != 1:
+        reason = AuthFailure.HOST_COUNT
+    elif host[0] != audience:
+        reason = AuthFailure.HOST_MISMATCH
+    elif len(tokens) != 1:
+        reason = AuthFailure.TOKEN_HEADER_MISSING if not tokens else AuthFailure.TOKEN_HEADER_DUPLICATE
+    elif len(versions) != 1:
+        reason = AuthFailure.VERSION_HEADER_MISSING if not versions else AuthFailure.VERSION_HEADER_DUPLICATE
+    if reason is not None:
+        record_auth_rejection(reason)
+        return _error(401, "unauthorized")
+    if not verify_torob_token(tokens[0], versions[0], audience):
         return _error(401, "unauthorized")
     try:
         public_origin(settings.TOROB_PUBLIC_SITE_ORIGIN)

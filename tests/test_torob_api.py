@@ -3,7 +3,7 @@
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from app.api.endpoints import torob
@@ -11,6 +11,7 @@ from app.core.config import settings
 from app.db.database import get_db
 from app.main import app
 from app.schemas.torob import TorobProductsResponse
+from app.services.torob.auth import AuthFailure
 from app.services.torob.contract import Query
 from app.services.torob.presenter import present_product
 from app.services.torob.service import list_products
@@ -96,6 +97,28 @@ def test_http_disabled_and_unauthorized(http, monkeypatch):
     monkeypatch.setattr(settings, "TOROB_API_ENABLED", True)
     assert http.post(ENDPOINT, json={}).status_code == 401
     assert http.post(ENDPOINT, json={}, headers={"X-Torob-Token": "invalid", "X-Torob-Token-Version": "1"}).status_code == 401
+    called.assert_not_awaited()
+
+
+def test_http_rejection_diagnostics_do_not_change_response(http, monkeypatch):
+    log = Mock()
+    called = AsyncMock()
+    monkeypatch.setattr(torob, "record_auth_rejection", log)
+    monkeypatch.setattr(torob, "list_products", called)
+    for headers, reason in (
+        ({}, AuthFailure.TOKEN_HEADER_MISSING),
+        ({"X-Torob-Token": "DO_NOT_LOG_TOKEN"}, AuthFailure.VERSION_HEADER_MISSING),
+        ([("X-Torob-Token", "a"), ("X-Torob-Token", "b"), ("X-Torob-Token-Version", "1")],
+         AuthFailure.TOKEN_HEADER_DUPLICATE),
+        ([("X-Torob-Token", "a"), ("X-Torob-Token-Version", "1"), ("X-Torob-Token-Version", "1")],
+         AuthFailure.VERSION_HEADER_DUPLICATE),
+        ({"Host": "wrong.example", "X-Torob-Token": "DO_NOT_LOG_TOKEN",
+          "X-Torob-Token-Version": "1"}, AuthFailure.HOST_MISMATCH),
+    ):
+        response = http.post(ENDPOINT, json={}, headers=headers)
+        assert response.status_code == 401
+        assert response.json() == {"error": "unauthorized"}
+        log.assert_called_with(reason)
     called.assert_not_awaited()
 
 
