@@ -31,6 +31,7 @@ from app.api.endpoints import (
     product_types,
     shipping,
     storefront,
+    torob,
     users,
 )
 
@@ -110,6 +111,11 @@ api_router.include_router(
     emalls.router,
     prefix="/integrations/emalls",
     tags=["Integrations — Emalls"],
+)
+api_router.include_router(
+    torob.router,
+    prefix="/integrations/torob",
+    tags=["Integrations — Torob"],
 )
 api_router.include_router(storefront.router, tags=["Storefront"])
 api_router.include_router(shipping.router, tags=["Shipping"])

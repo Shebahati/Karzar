@@ -2,7 +2,7 @@
 
 from typing import Self
 
-from pydantic import Field, computed_field, field_validator, model_validator
+from pydantic import Field, SecretStr, computed_field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -220,6 +220,20 @@ class Settings(BaseSettings):
     EMALLS_COMPAT_VERSION: str = "1.3.0"
     # Internal Karzar adapter software version (logs/docs only — not the validator).
     EMALLS_ADAPTER_SOFTWARE_VERSION: str = "1.0.0"
+
+    # Torob Product API v3 (read only; activation requires explicit approval).
+    TOROB_API_ENABLED: bool = False
+    TOROB_API_AUDIENCE: str = "api.karzartools.com"
+    TOROB_PUBLIC_SITE_ORIGIN: str = "https://www.karzartools.com"
+    # W2: no runtime scheduling until change capture and rollout are approved.
+    TOROB_WEBHOOK_ENABLED: bool = False
+    TOROB_WEBHOOK_TOKEN: SecretStr | None = None
+    TOROB_WEBHOOK_TIMEOUT_SECONDS: float = Field(default=10.0, ge=1.0, le=20.0)
+    TOROB_WORKER_ENABLED: bool = False
+    TOROB_WORKER_POLL_SECONDS: float = Field(default=1.0, ge=1.0, le=30.0)
+    TOROB_RECONCILE_INTERVAL_SECONDS: int = Field(default=900, ge=300, le=86400)
+    PUBLIC_THROTTLE_TOROB_MAX: int = Field(default=120, ge=1, le=5000)
+    PUBLIC_THROTTLE_TOROB_WINDOW: int = Field(default=60, ge=10, le=3600)
 
     # Security middleware
     MAX_REQUEST_BODY_BYTES: int = Field(default=1_048_576, ge=1024, le=10_485_760)

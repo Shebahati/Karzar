@@ -3259,3 +3259,19 @@ documents:
     status: current
     owner_role: R-DOC-ARCH
     notes: Operational reference only; registration does not grant live execution authority.
+
+  - id: TOROB-CATALOG-CAPTURE
+    path: docs/operations/TOROB_CATALOG_CAPTURE.md
+    class: REFERENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    notes: Operational reference only; registration does not grant live execution authority.
+
+  - id: TOROB-WORKER
+    path: docs/operations/TOROB_WORKER.md
+    class: REFERENCE
+    rank: 6
+    status: current
+    owner_role: R-DOC-ARCH
+    notes: Operational reference only; registration does not grant live execution authority.
