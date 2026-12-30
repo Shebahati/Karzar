@@ -26,10 +26,10 @@ Non-breaking additions (new optional fields, new endpoints, new error codes) are
 
 - Candidate authenticated read-only endpoint: `POST /api/v1/integrations/torob/products`.
 - Uses the Torob v1 Ed25519 JWT headers, configured API hostname, and public product data only.
-- Supports URL and stable product ID lookup, 100-row page pagination, and ID cursor pagination.
+- Supports URL and stable page_unique lookup, 100-row page pagination, and internal ID cursor pagination. Preserves 12 reviewed historical shop identities in both the API and webhook; all other products use their database ID.
 - Prices are exact whole Toman; unpriced, nonpositive, fractional, or unavailable offers are returned with availability false and price zero (never advertised as free).
 - Proposed marketplace eligibility: active, not soft-deleted, valid non-placeholder/non-family image, valid canonical URL and timestamps. Activation requires existing-listing identity and eligibility verification with Torob.
-- No webhook, catalog write, migration, production activation or change to Emalls behavior.
+- Durable webhook/capture/reconciliation infrastructure remains disabled by default; no production activation or change to Emalls behavior.
 
 ### 2026-12-05 — Product image roles (minor)
 

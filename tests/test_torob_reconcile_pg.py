@@ -202,3 +202,51 @@ class PostgreSQLReconcileTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((result.result,result.claimed,result.finalized), ("accepted",1,1))
                 sender.assert_awaited_once()
                 self.assertEqual(await self.queue(), [(1,ORIGIN+"/product/one",1,"accepted")])
+
+    async def test_legacy_identity_survives_rename_and_deletion(self):
+        await self.product(3474, "old-legacy")
+        await self.product(6533, "legacy-excluded")
+        await self.conn.execute("DELETE FROM product_images WHERE product_id=6533")
+        await self.product(42, "normal")
+        await self.switch(True)
+        await self.sweep()
+
+        async def lookup(query):
+            async with self.sessions() as db:
+                return (await list_products(db, query)).products
+
+        rows = await lookup(Query(mode="uniques", values=("1106-1002", "3474", "42", "CBN-DR230")))
+        self.assertEqual([r.page_unique for r in rows], ["1106-1002", "42"])
+        self.assertEqual(await lookup(Query(mode="uniques", values=("3474",))), [])
+        for url in (ORIGIN + "/product/old-legacy", ORIGIN + "/product/3474"):
+            rows = await lookup(Query(mode="urls", values=(url,)))
+            self.assertEqual([r.page_unique for r in rows], ["1106-1002"])
+        rows = await lookup(Query(mode="cursor"))
+        self.assertEqual([r.page_unique for r in rows], ["1106-1002", "42"])
+        await self.conn.execute("UPDATE products SET slug='new-legacy',base_price=123 WHERE id=3474")
+        rows = await lookup(Query(mode="uniques", values=("1106-1002",)))
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0].page_url, ORIGIN + "/product/new-legacy")
+        self.assertEqual(rows[0].current_price, 123)
+        await self.conn.execute("DELETE FROM products WHERE id=3474")
+        self.assertEqual(await lookup(Query(mode="uniques", values=("1106-1002",))), [])
+        queue = await self.queue()
+        self.assertEqual({(r[0], r[1]) for r in queue}, {
+            (42, ORIGIN + "/product/normal"),
+            (3474, ORIGIN + "/product/old-legacy"),
+            (3474, ORIGIN + "/product/new-legacy"),
+        })
+        with patch.multiple(settings, TOROB_WORKER_ENABLED=True, TOROB_API_ENABLED=True,
+                            TOROB_WEBHOOK_ENABLED=True, TOROB_WEBHOOK_TOKEN=SecretStr("synthetic-token")):
+            with patch("app.services.torob.dispatcher.send_webhook", new_callable=AsyncMock) as sender:
+                sender.return_value = Outcome("accepted", "accepted")
+                result = await dispatch_configured_once(self.sessions)
+                self.assertEqual((result.result, result.claimed, result.finalized), ("accepted", 3, 3))
+                sender.assert_awaited_once()
+                self.assertEqual({
+                    (item.wire()["page_unique"], item.page_url) for item in sender.call_args.args[0]
+                }, {
+                    ("42", ORIGIN + "/product/normal"),
+                    ("1106-1002", ORIGIN + "/product/old-legacy"),
+                    ("1106-1002", ORIGIN + "/product/new-legacy"),
+                })

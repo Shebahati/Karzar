@@ -43,6 +43,23 @@ The Torob API uses a read-only REPEATABLE READ transaction, selects only require
 public presenter fields, and sorts and returns date_updated using the later of
 the source product timestamp and W3A/W3B change marker. No API wire shape change.
 
+## Existing listing identity
+
+The reviewed 2026-12-30 shop inventory has 12 nonnumeric historical
+page_unique values. The immutable mapping in the Torob contract is the
+shared identity source for reads, exact page_unique lookup, and webhook
+serialization. All other products use their numeric database ID.
+Internal numeric IDs, URL lookup, keyset cursors, capture and outbox storage
+are unchanged. Never recycle database IDs or remove reserved aliases when
+products become unavailable, hidden, deleted, or lose eligible images.
+Changing a URL or SKU does not change the partner identity. Numeric
+page_unique lookup does not expose a second identity for a mapped product.
+The five initially ineligible legacy listings remain reserved; the mapping
+does not bypass public or image eligibility. Before activation, confirm with
+Torob how to retire those five previously listed products and review existing
+availability differences. Do not silently drop old identities or send
+unsolicited update notifications for pre-baseline exclusions.
+
 ## Before staging/live activation
 
 - Verify actual restored schema and DB role grants, migration ordering, background

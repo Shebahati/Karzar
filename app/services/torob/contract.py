@@ -6,7 +6,8 @@ import json
 import re
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Any, Literal
+from types import MappingProxyType
+from typing import Any, Final, Literal
 from urllib.parse import unquote, urlsplit
 
 PAGE_SIZE = 100
@@ -16,6 +17,31 @@ MAX_PAGE = 100000
 MAX_PRODUCT_ID = 2_147_483_647
 SORTS = frozenset({"date_added_desc", "date_updated_desc", "product_id_desc"})
 _ID = re.compile(r"[1-9][0-9]{0,9}\Z")
+
+# Reviewed against the existing Karzar shop inventory (2026-12-30).
+# Permanent, case-sensitive exceptions: never derive from a mutable SKU/slug,
+# remove on hiding/deletion, or assign an alias to another product.
+LEGACY_PAGE_UNIQUES: Final = MappingProxyType({
+    1486: "4911-8105",
+    3470: "1205-1502",
+    3474: "1106-1002",
+    3647: "3647_oldpWTkmE",
+    3896: "1106-1005",
+    3899: "1110-150A",
+    3900: "1110-300A",
+    3904: "1205-150S",
+    6532: "SDC-DR230",
+    6533: "CBN-DR230",
+    6534: "CBN-DR313",
+    6535: "SDC-DR313",
+})
+_LEGACY_PRODUCT_IDS = MappingProxyType({
+    unique: pid for pid, unique in LEGACY_PAGE_UNIQUES.items()
+})
+if len(_LEGACY_PRODUCT_IDS) != len(LEGACY_PAGE_UNIQUES) or any(
+    not unique or unique.isdigit() or len(unique) > 200 for unique in _LEGACY_PRODUCT_IDS
+):
+    raise RuntimeError("invalid Torob legacy identity mapping")
 
 
 class TorobRequestError(ValueError):
@@ -54,6 +80,20 @@ def _id(value: str) -> int | None:
 
 def product_id(value: str) -> int | None:
     return _id(value)
+
+
+def page_unique_for_product(pid: int) -> str:
+    """One permanent partner identity per internal product ID."""
+    return LEGACY_PAGE_UNIQUES.get(pid, str(pid))
+
+
+def product_id_for_page_unique(value: str) -> int | None:
+    """Exact opaque identity lookup; numeric URL/cursor lookup stays separate."""
+    legacy = _LEGACY_PRODUCT_IDS.get(value)
+    if legacy is not None:
+        return legacy
+    pid = product_id(value)
+    return pid if pid is not None and pid not in LEGACY_PAGE_UNIQUES else None
 
 
 def parse_request(raw: bytes) -> Query:

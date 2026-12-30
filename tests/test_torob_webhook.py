@@ -69,3 +69,24 @@ class WebhookTests(unittest.IsolatedAsyncioTestCase):
         for url in (ORIGIN + "/product/a?x=1", ORIGIN + "/product/a#x", ORIGIN + "/product/a%2Fb", ORIGIN + "/product/a/", ORIGIN + "/other/"):
             with self.assertRaises(ValueError):
                 validate_item(Item(17, url), ORIGIN)
+
+    async def test_preserve_old_identity_across_urls(self):
+        items = (
+            Item(3474, ORIGIN + "/product/old"),
+            Item(3474, ORIGIN + "/product/renamed"),
+            Item(6533, ORIGIN + "/product/last-known"),
+            Item(3647, ORIGIN + "/product/mixed-case-id"),
+        )
+        def handler(request):
+            self.assertEqual(json.loads(request.content), {"items": [
+                {"page_unique": "1106-1002", "page_url": items[0].page_url},
+                {"page_unique": "1106-1002", "page_url": items[1].page_url},
+                {"page_unique": "CBN-DR230", "page_url": items[2].page_url},
+                {"page_unique": "3647_oldpWTkmE", "page_url": items[3].page_url},
+            ]})
+            return httpx.Response(200, json={"message": "success"})
+        result = await send_webhook(
+            items, token="fixture", site_origin=ORIGIN, timeout_seconds=2,
+            transport=httpx.MockTransport(handler),
+        )
+        self.assertEqual(result, Outcome("accepted", "accepted"))

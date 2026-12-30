@@ -12,7 +12,7 @@ from app.core.config import settings
 from app.db.models.product import Category, Product, ProductImage
 from app.db.models.torob import TorobProductChange
 from app.schemas.torob import TorobProductsResponse
-from app.services.torob.contract import PAGE_SIZE, Query, lookup_url, product_id
+from app.services.torob.contract import PAGE_SIZE, Query, lookup_url, product_id_for_page_unique
 from app.services.torob.presenter import image_url, page_url, present_product, valid_dates
 from app.utils.public_catalog import storefront_public_product_filters
 
@@ -23,7 +23,7 @@ class TorobCatalogDrift(RuntimeError):
 
 def _lookup_filters(query: Query):
     if query.mode == "uniques":
-        ids = [value for raw in query.values if (value := product_id(raw)) is not None]
+        ids = [value for raw in query.values if (value := product_id_for_page_unique(raw)) is not None]
         return Product.id.in_(ids)
     if query.mode == "urls":
         keys = [

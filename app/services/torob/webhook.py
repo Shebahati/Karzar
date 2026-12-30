@@ -11,7 +11,7 @@ from urllib.parse import quote, unquote, urlsplit
 
 import httpx
 
-from app.services.torob.contract import MAX_PRODUCT_ID, lookup_url, public_origin
+from app.services.torob.contract import MAX_PRODUCT_ID, lookup_url, page_unique_for_product, public_origin
 
 WEBHOOK_URL = "https://api.torob.com/update/webhook/v1/"
 MAX_BATCH = 100
@@ -24,7 +24,7 @@ class Item:
     page_url: str
 
     def wire(self) -> dict[str, str]:
-        return {"page_unique": str(self.product_id), "page_url": self.page_url}
+        return {"page_unique": page_unique_for_product(self.product_id), "page_url": self.page_url}
 
 
 @dataclass(frozen=True)

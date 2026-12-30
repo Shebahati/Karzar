@@ -8,7 +8,7 @@ from urllib.parse import quote, urlsplit
 from app.core.config import settings
 from app.db.models.product import Product
 from app.schemas.torob import TorobProduct
-from app.services.torob.contract import integer_price, public_origin
+from app.services.torob.contract import integer_price, page_unique_for_product, public_origin
 from app.utils.product_presenter import absolutize_asset_url
 from app.utils.public_catalog import (
     is_placeholder_image_url,
@@ -87,7 +87,7 @@ def present_product(product: Product, *, source_updated_at: datetime | None = No
     available = bool(product.is_available and base is not None)
     old = integer_price(product.original_price)
     return TorobProduct(
-        page_unique=str(product.id),
+        page_unique=page_unique_for_product(product.id),
         page_url=url,
         title=product.name.strip()[:500],
         current_price=base if available else 0,

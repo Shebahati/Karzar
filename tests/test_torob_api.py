@@ -144,3 +144,48 @@ def test_source_timestamp_uses_latest():
     assert present_product(product(), source_updated_at=later).date_updated == later
     assert present_product(product(updated_at=later), source_updated_at=NOW).date_updated == later
     assert present_product(product(id=0)) is None
+
+
+def test_reviewed_legacy_identity_mapping():
+    from app.services.torob.contract import (
+        LEGACY_PAGE_UNIQUES,
+        page_unique_for_product,
+        product_id_for_page_unique,
+    )
+    from app.services.torob.service import _lookup_filters
+    from app.services.torob.webhook import Item
+
+    expected = {
+        1486: "4911-8105",
+        3470: "1205-1502",
+        3474: "1106-1002",
+        3647: "3647_oldpWTkmE",
+        3896: "1106-1005",
+        3899: "1110-150A",
+        3900: "1110-300A",
+        3904: "1205-150S",
+        6532: "SDC-DR230",
+        6533: "CBN-DR230",
+        6534: "CBN-DR313",
+        6535: "SDC-DR313",
+    }
+    assert dict(LEGACY_PAGE_UNIQUES) == expected
+    assert len(set(expected.values())) == 12
+    for pid, unique in expected.items():
+        row = present_product(product(pid, slug="renamed", sku="new-sku", is_available=False))
+        assert row.page_unique == unique and row.availability is False
+        assert Item(pid, row.page_url).wire()["page_unique"] == unique
+        assert product_id_for_page_unique(unique) == pid
+        assert product_id_for_page_unique(str(pid)) is None
+        assert product_id_for_page_unique(" " + unique) is None
+        assert present_product(product(pid, images=[])) is None
+        assert present_product(product(pid, is_active=False)) is None
+    assert product_id_for_page_unique("3647_oldpwtkme") is None
+    assert product_id_for_page_unique("1110-150a") is None
+    assert product_id_for_page_unique("17") == 17
+    assert page_unique_for_product(17) == "17"
+    assert product_id_for_page_unique("017") is None
+    assert product_id_for_page_unique("unknown") is None
+    query = Query(mode="uniques", values=("1106-1002", "3474", "17", "unknown"))
+    assert list(_lookup_filters(query).compile().params.values()) == [[3474, 17]]
+    assert list(_lookup_filters(Query(mode="uniques", values=("3474",))).compile().params.values()) == [[]]
