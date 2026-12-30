@@ -22,6 +22,15 @@ Non-breaking additions (new optional fields, new endpoints, new error codes) are
 **Status:** Active  
 **Contract references:** [API_CONTRACT.md](API_CONTRACT.md), [`../openapi/v1.json`](../openapi/v1.json)
 
+### 2026-12-29 — Torob Product API v3 (minor; disabled by default)
+
+- Candidate authenticated read-only endpoint: `POST /api/v1/integrations/torob/products`.
+- Uses the Torob v1 Ed25519 JWT headers, configured API hostname, and public product data only.
+- Supports URL and stable product ID lookup, 100-row page pagination, and ID cursor pagination.
+- Prices are exact whole Toman; unpriced, nonpositive, fractional, or unavailable offers are returned with availability false and price zero (never advertised as free).
+- Proposed marketplace eligibility: active, not soft-deleted, valid non-placeholder/non-family image, valid canonical URL and timestamps. Activation requires existing-listing identity and eligibility verification with Torob.
+- No webhook, catalog write, migration, production activation or change to Emalls behavior.
+
 ### 2026-12-05 — Product image roles (minor)
 
 - Product images expose optional `image_role`: `legacy_unknown`, `exact_model`, or `family_representative`.

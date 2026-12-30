@@ -82,10 +82,24 @@ from app.db.models.product_type import (
     ProductTypeDefinitionStatus,
     ProductTypeStatus,
 )
+from app.db.models.torob import (
+    TorobCaptureControl,
+    TorobDispatchGate,
+    TorobOutbox,
+    TorobProductChange,
+    TorobReconcileSnapshot,
+    TorobReconcileState,
+)
 from app.db.models.user import User, UserRole
 
 __all__ = [
     "Base",
+    "TorobOutbox",
+    "TorobDispatchGate",
+    "TorobCaptureControl",
+    "TorobProductChange",
+    "TorobReconcileSnapshot",
+    "TorobReconcileState",
     "Category",
     "Brand",
     "BrandPriceOperation",

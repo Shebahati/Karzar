@@ -33,6 +33,7 @@ from app.services.logistics.booking_worker import process_shipment_bookings
 from app.services.logistics.tracking_worker import process_tracking_sync
 from app.services.order_expiry_service import cancel_expired_pending_payment_orders
 from app.services.sep_verify_retry_service import process_sep_verify_retries
+from app.services.torob.worker import run_dispatch_worker, run_reconcile_worker
 
 # Register before StaticFiles mount so FileResponse guesses image/* for uploads.
 ensure_image_static_mime_types()
@@ -154,16 +155,22 @@ async def lifespan(app: FastAPI):
     sep_retry_task = None
     postex_booking_task = None
     postex_tracking_task = None
+    torob_dispatch_task = None
+    torob_reconcile_task = None
     if not _background_workers_disabled():
         expiry_task = asyncio.create_task(_order_expiry_worker(stop_event))
         sep_retry_task = asyncio.create_task(_sep_verify_retry_worker(stop_event))
         postex_booking_task = asyncio.create_task(_postex_booking_worker(stop_event))
         postex_tracking_task = asyncio.create_task(_postex_tracking_worker(stop_event))
+        if settings.TOROB_WORKER_ENABLED:
+            torob_dispatch_task = asyncio.create_task(run_dispatch_worker(stop_event))
+            torob_reconcile_task = asyncio.create_task(run_reconcile_worker(stop_event))
     try:
         yield
     finally:
         stop_event.set()
-        for task in (expiry_task, sep_retry_task, postex_booking_task, postex_tracking_task):
+        for task in (expiry_task, sep_retry_task, postex_booking_task, postex_tracking_task,
+                     torob_dispatch_task, torob_reconcile_task):
             if task is None:
                 continue
             task.cancel()
