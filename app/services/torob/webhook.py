@@ -11,7 +11,12 @@ from urllib.parse import quote, unquote, urlsplit
 
 import httpx
 
-from app.services.torob.contract import MAX_PRODUCT_ID, lookup_url, page_unique_for_product, public_origin
+from app.services.torob.contract import (
+    MAX_PRODUCT_ID,
+    lookup_url,
+    page_unique_for_product,
+    public_origin,
+)
 
 WEBHOOK_URL = "https://api.torob.com/update/webhook/v1/"
 MAX_BATCH = 100
