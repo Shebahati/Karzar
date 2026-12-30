@@ -292,6 +292,58 @@ describe("category slug HTTP 301 (middleware)", () => {
     );
   });
 
+  it.each([
+    ["دستگاه-ابزار-تیزکن-عمومی", "دستگاه-ابزار-تیزکن"],
+    ["هلیکویل-helicoil-عمومی", "هلی‌کویل-(helicoil)"],
+    ["اینسرت-فرز-cnc-عمومی", "اینسرت-فرز-cnc"],
+    ["حدیده-عمومی", "حدیده"],
+    ["دستگاه-اسپارک-پرتابل-عمومی", "دستگاه-اسپارک-پرتابل"],
+    ["دستگاه-دریل-مگنت-عمومی", "دستگاه-دریل-مگنت"],
+    ["قلاویز-دستی-عمومی", "قلاویز-دستی"],
+    ["مته-مرغک-عمومی", "مته-مرغک"],
+    ["مته-کاربایدالماس-عمومی", "مته-کارباید"],
+  ])(
+    "redirects owner-approved padding-leaf alias %s to %s in one hop and keeps the query",
+    async (oldSlug, newSlug) => {
+      vi.stubEnv("NEXT_PUBLIC_USE_MOCK", "false");
+      vi.resetModules();
+
+      const { middleware: categoryMiddleware } =
+        await import("./middleware");
+
+      const origin = "https://www.karzartools.com";
+      const query = "?page=2&sort=price_asc";
+      const canonical = `${origin}/categories/${encodeURIComponent(newSlug)}${query}`;
+      const res = await categoryMiddleware(
+        new NextRequest(
+          `${origin}/categories/${encodeURIComponent(oldSlug)}${query}`,
+        ),
+      );
+
+      expect(res.status).toBe(301);
+      expect(res.headers.get("location")).toBe(canonical);
+
+      const target = await categoryMiddleware(new NextRequest(canonical));
+      expect(target.headers.get("location")).toBeNull();
+      expect(target.status).toBe(200);
+    },
+  );
+
+  it("does not redirect the owner-retained dastgah-sanati exception", async () => {
+    vi.stubEnv("NEXT_PUBLIC_USE_MOCK", "false");
+    vi.resetModules();
+
+    const { middleware: categoryMiddleware } =
+      await import("./middleware");
+
+    const res = await categoryMiddleware(
+      new NextRequest("https://www.karzartools.com/categories/dastgah-sanati"),
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("location")).toBeNull();
+  });
+
   it("preserves legacy Latin fixture slugs in mock mode", async () => {
     vi.stubEnv("NEXT_PUBLIC_USE_MOCK", "true");
     vi.resetModules();
@@ -301,6 +353,23 @@ describe("category slug HTTP 301 (middleware)", () => {
 
     const res = await categoryMiddleware(
       new NextRequest("https://www.karzartools.com/categories/insert"),
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("location")).toBeNull();
+  });
+
+  it("preserves mock handling of owner-approved padding-leaf aliases", async () => {
+    vi.stubEnv("NEXT_PUBLIC_USE_MOCK", "true");
+    vi.resetModules();
+
+    const { middleware: categoryMiddleware } =
+      await import("./middleware");
+
+    const res = await categoryMiddleware(
+      new NextRequest(
+        `https://www.karzartools.com/categories/${encodeURIComponent("حدیده-عمومی")}`,
+      ),
     );
 
     expect(res.status).toBe(200);
