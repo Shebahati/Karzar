@@ -12,7 +12,8 @@ import {
   CATEGORY_ICON_BY_SLUG,
   resolveCategoryIconUrl,
 } from "@/config/category-icons";
-import { resolveCategoryIndexEntries } from "@/lib/category-index-routing";
+import { categoryIndexCardCapacity, resolveCategoryIndexEntries } from "@/lib/category-index-routing";
+import { env } from "@/config/env";
 import { categoryHref } from "@/config/nav-groups";
 import { useCategoryTree } from "@/features/catalog/queries";
 import type { CategoryTreeNode } from "@/types/category";
@@ -38,15 +39,15 @@ export function CategoriesIndexView({
   const resolvedTree = tree?.length ? tree : initialTree;
 
   const cards = useMemo<CategoryCard[]>(() => {
-    return resolveCategoryIndexEntries(resolvedTree).map(({ config: c, live }) => {
+    return resolveCategoryIndexEntries(resolvedTree, env.USE_MOCK).map(({ key, name, config: c, live }) => {
       const icon =
         CATEGORY_ICON_BY_SLUG[c.iconSlug] ??
         CATEGORY_ICON_BY_SLUG[c.slug] ??
         resolveCategoryIconUrl(live) ??
         resolveCategoryIconUrl({ name: c.name, slug: c.slug });
       return {
-        key: c.key,
-        name: c.name,
+        key,
+        name,
         href: categoryHref(live),
         icon,
         count: live.product_count ?? null,
@@ -89,7 +90,7 @@ export function CategoriesIndexView({
 
         {waiting ? (
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-            {Array.from({ length: 12 }).map((_, i) => (
+            {Array.from({ length: categoryIndexCardCapacity(env.USE_MOCK) }).map((_, i) => (
               <MobileCategoryCardSkeleton key={i} />
             ))}
           </div>
