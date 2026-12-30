@@ -35,6 +35,18 @@ export const LEGACY_CONTENT_CATEGORY_SLUGS: Readonly<Record<string, string>> = {
   "heli-coil": "هلی‌کویل-(helicoil)", // live category 55
   "insert": "اینسرت", // live category 165
   "insert-تراش-cnc": "اینسرت-تراش-cnc", // live category 166
+  // Owner-approved Step 37 closeout: deleted «استاندارد — Parent» padding
+  // leaves remap to the live parent hub. Exact aliases only.
+  // dastgah-sanati is intentionally omitted and must remain HTTP 404.
+  "دستگاه-ابزار-تیزکن-عمومی": "دستگاه-ابزار-تیزکن", // historical 149 → live 121
+  "هلیکویل-helicoil-عمومی": "هلی‌کویل-(helicoil)", // historical 148 → live 55
+  "اینسرت-فرز-cnc-عمومی": "اینسرت-فرز-cnc", // historical 127 → live 168
+  "حدیده-عمومی": "حدیده", // historical 147 → live 54
+  "دستگاه-اسپارک-پرتابل-عمومی": "دستگاه-اسپارک-پرتابل", // historical 152 → live 124
+  "دستگاه-دریل-مگنت-عمومی": "دستگاه-دریل-مگنت", // historical 151 → live 123
+  "قلاویز-دستی-عمومی": "قلاویز-دستی", // historical 143 → live 50
+  "مته-مرغک-عمومی": "مته-مرغک", // historical 139 → live 46
+  "مته-کاربایدالماس-عمومی": "مته-کارباید", // historical 134 → live 41
 };
 
 export function resolveLegacyContentCategorySlug(slug: string): string | null {

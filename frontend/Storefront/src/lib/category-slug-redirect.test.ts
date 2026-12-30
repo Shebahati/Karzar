@@ -59,6 +59,15 @@ describe("Step 37 legacy content aliases", () => {
     ["heli-coil", "هلی‌کویل-(helicoil)"],
     ["insert", "اینسرت"],
     ["insert-تراش-cnc", "اینسرت-تراش-cnc"],
+    ["دستگاه-ابزار-تیزکن-عمومی", "دستگاه-ابزار-تیزکن"],
+    ["هلیکویل-helicoil-عمومی", "هلی‌کویل-(helicoil)"],
+    ["اینسرت-فرز-cnc-عمومی", "اینسرت-فرز-cnc"],
+    ["حدیده-عمومی", "حدیده"],
+    ["دستگاه-اسپارک-پرتابل-عمومی", "دستگاه-اسپارک-پرتابل"],
+    ["دستگاه-دریل-مگنت-عمومی", "دستگاه-دریل-مگنت"],
+    ["قلاویز-دستی-عمومی", "قلاویز-دستی"],
+    ["مته-مرغک-عمومی", "مته-مرغک"],
+    ["مته-کاربایدالماس-عمومی", "مته-کارباید"],
   ])("maps %s only in live mode", (oldSlug, newSlug) => {
     expect(resolveStorefrontCategoryRedirect(oldSlug, false)).toBe(newSlug);
     expect(resolveStorefrontCategoryRedirect(oldSlug, true)).toBeNull();
@@ -67,12 +76,20 @@ describe("Step 37 legacy content aliases", () => {
       .toBe(categoryHubPath(newSlug) + "?page=2#x");
     expect(canonicalArticleCategoryHref(`/categories/${oldSlug}`, true)).toBe(`/categories/${oldSlug}`);
   });
-  it.each(["abzar-kargahi", "فنر-هلی-کویل", "قلاویز-هلی-کویل", "کیت-کامل-هلی-کویل", "constructor"])(
+  it.each(["abzar-kargahi", "فنر-هلی-کویل", "قلاویز-هلی-کویل", "کیت-کامل-هلی-کویل", "constructor", "dastgah-sanati"])(
     "does not redirect a non-equivalent or unknown slug %s", (slug) => {
       expect(resolveStorefrontCategoryRedirect(slug, false)).toBeNull();
+      expect(resolveStorefrontCategoryRedirect(slug, true)).toBeNull();
       expect(canonicalArticleCategoryHref(`/categories/${slug}`, false)).toBe(`/categories/${slug}`);
     },
   );
+  it("does not fuzzy-match padding-leaf aliases or redirect dastgah-sanati", () => {
+    expect(resolveStorefrontCategoryRedirect("دستگاه-ابزار-تیزکن-عمومی-2", false)).toBeNull();
+    expect(resolveStorefrontCategoryRedirect("حدیده عمومی", false)).toBeNull();
+    expect(resolveStorefrontCategoryRedirect("dastgah-sanati", false)).toBeNull();
+    expect(resolveCategorySlugRedirect("dastgah-sanati")).toBeNull();
+    expect(resolveStorefrontCategoryRedirect("دستگاه‌های-صنعتی", false)).toBeNull();
+  });
   it("does not rewrite external or malformed links", () => {
     for (const href of ["https://example.com/categories/insert", "/categories/%zz", "/product/insert"]) {
       expect(canonicalArticleCategoryHref(href, false)).toBe(href);
