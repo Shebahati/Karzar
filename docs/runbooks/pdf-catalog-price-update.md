@@ -9,6 +9,7 @@ Issue #756. See ADR-012, data-ingestion-policy §5–7, CATALOG_STAGING_ISOLATIO
 - Input apply-candidates SHA-256: `050ceb02fc9cb9261acdf3868c89c2274633e19c4c2d01741d48a05d950c7112`
 - Retail policy: printed list Rial / 10 Toman; no cash-discount deduction; decreases included
 - Private 340-row manifest SHA-256: `3e732366b38382b370bf0f4f858375e120821d6aa759ee98ad5aa8f36b06f36d`
+- The job hard-pins that approved manifest SHA-256; a self-consistent alternative manifest/profile pair is rejected.
 - Private profile SHA-256: `308f50888a7a855053f80ff3ce7c4e1bfef55bdc1ba47ad71174d677a173814b`
 
 ## Private inputs

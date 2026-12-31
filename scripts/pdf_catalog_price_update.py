@@ -37,6 +37,7 @@ TARGET_COUNT = 340
 EXCLUDED_IDS = {5877, 5878}
 ALLOWED_BRANDS = {"4", "13", "33"}
 INPUT_CANDIDATES_SHA256 = "050ceb02fc9cb9261acdf3868c89c2274633e19c4c2d01741d48a05d950c7112"
+APPROVED_MANIFEST_SHA256 = "3e732366b38382b370bf0f4f858375e120821d6aa759ee98ad5aa8f36b06f36d"
 TICKET = "756"
 HEX40 = re.compile(r"[0-9a-f]{40}")
 HEX64 = re.compile(r"[0-9a-f]{64}")
@@ -91,7 +92,8 @@ def load_inputs(args):
     require(p["live_compose_root"] == "/opt/karzar/Karzar", "Bad approved compose root")
     require(isinstance(p.get("source_pdf_sha256"), dict) and p["source_pdf_sha256"]
             and all(HEX64.fullmatch(v) for v in p["source_pdf_sha256"].values()), "Bad source PDF hashes")
-    m = read_pinned(args.manifest, p["manifest_sha256"])
+    require(p.get("manifest_sha256") == APPROVED_MANIFEST_SHA256, "Unapproved manifest checksum")
+    m = read_pinned(args.manifest, APPROVED_MANIFEST_SHA256)
     require(m.get("task") == TASK and m.get("input_candidates_sha256") == INPUT_CANDIDATES_SHA256,
             "Manifest task or input checksum mismatch")
     require(set(m.get("excluded_ids") or []) == {str(x) for x in EXCLUDED_IDS}, "Manifest exclusion mismatch")

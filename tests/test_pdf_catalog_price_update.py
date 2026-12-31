@@ -11,7 +11,6 @@ from unittest.mock import patch
 
 from scripts import pdf_catalog_price_update as job
 
-
 PDF_NAME = "synthetic.pdf"
 PDF_SHA = "a" * 64
 
@@ -177,22 +176,43 @@ class GateTest(unittest.TestCase):
                 change.assert_not_called()
 
     def test_decrease_and_rial_binding(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.object(job, "TARGET_COUNT", 1):
+        with tempfile.TemporaryDirectory() as tmp:
             args = write_inputs(tmp)
-            _, _, targets = job.load_inputs(args)
+            with patch.object(job, "TARGET_COUNT", 1), patch.object(
+                    job, "APPROVED_MANIFEST_SHA256", job.sha(args.manifest)):
+                _, _, targets = job.load_inputs(args)
             self.assertEqual(targets[1]["new_price_toman"], "1000")
             self.assertLess(job.money(targets[1]["new_price_toman"]), job.money(targets[1]["old_price_toman"]))
 
     def test_rejects_excluded_identity_and_cash_discount(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.object(job, "TARGET_COUNT", 1):
-            with self.assertRaises(RuntimeError):
-                job.load_inputs(write_inputs(tmp, target_row(product_id="5877")))
-        with tempfile.TemporaryDirectory() as tmp, patch.object(job, "TARGET_COUNT", 1):
-            with self.assertRaises(RuntimeError):
-                job.load_inputs(write_inputs(tmp, target_row(new_price_toman="900", pdf_list_rial="10000")))
-        with tempfile.TemporaryDirectory() as tmp, patch.object(job, "TARGET_COUNT", 1):
-            with self.assertRaises(RuntimeError):
-                job.load_inputs(write_inputs(tmp, target_row(brand_id="99")))
+        with tempfile.TemporaryDirectory() as tmp:
+            args = write_inputs(tmp, target_row(product_id="5877"))
+            with patch.object(job, "TARGET_COUNT", 1), patch.object(
+                    job, "APPROVED_MANIFEST_SHA256", job.sha(args.manifest)):
+                with self.assertRaises(RuntimeError):
+                    job.load_inputs(args)
+        with tempfile.TemporaryDirectory() as tmp:
+            args = write_inputs(tmp, target_row(new_price_toman="900", pdf_list_rial="10000"))
+            with patch.object(job, "TARGET_COUNT", 1), patch.object(
+                    job, "APPROVED_MANIFEST_SHA256", job.sha(args.manifest)):
+                with self.assertRaises(RuntimeError):
+                    job.load_inputs(args)
+        with tempfile.TemporaryDirectory() as tmp:
+            args = write_inputs(tmp, target_row(brand_id="99"))
+            with patch.object(job, "TARGET_COUNT", 1), patch.object(
+                    job, "APPROVED_MANIFEST_SHA256", job.sha(args.manifest)):
+                with self.assertRaises(RuntimeError):
+                    job.load_inputs(args)
+
+    def test_rejects_self_consistent_unapproved_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            args = write_inputs(tmp, target_row(sku="AST-ALTERNATE", slug="alternate"))
+            profile = json.loads(args.profile.read_text())
+            self.assertEqual(profile["manifest_sha256"], job.sha(args.manifest))
+            self.assertEqual(args.profile_sha256, job.sha(args.profile))
+            self.assertNotEqual(job.sha(args.manifest), job.APPROVED_MANIFEST_SHA256)
+            with patch.object(job, "TARGET_COUNT", 1), self.assertRaises(RuntimeError):
+                job.load_inputs(args)
 
     def test_baseline_identity_and_unavailable_flag(self):
         row = target_row(is_available="f")
